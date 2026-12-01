@@ -343,7 +343,10 @@ final class ModelDiscoveryService implements ModelDiscoveryServiceInterface
             return false;
         }
 
-        return in_array('tools', $model['supported_parameters'] ?? [], true);
+        $parameters = $model['supported_parameters'] ?? [];
+
+        // A model that takes tools but no max_tokens can only answer with a tool call, never with text
+        return in_array('tools', $parameters, true) && in_array('max_tokens', $parameters, true);
     }
 
     private function fetchEmbeddingModels(): ModelIdCollection

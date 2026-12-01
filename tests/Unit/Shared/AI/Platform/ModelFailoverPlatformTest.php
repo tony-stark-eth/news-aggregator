@@ -13,6 +13,8 @@ use Psr\Log\NullLogger;
 use Symfony\AI\Platform\Exception\RateLimitExceededException;
 use Symfony\AI\Platform\Model;
 use Symfony\AI\Platform\PlatformInterface;
+use Symfony\AI\Platform\Result\ToolCall;
+use Symfony\AI\Platform\Result\ToolCallResult;
 use Symfony\AI\Platform\Test\MockPlatformFactory;
 
 #[CoversClass(ModelFailoverPlatform::class)]
@@ -58,6 +60,30 @@ final class ModelFailoverPlatformTest extends TestCase
         $result = $platform->invoke(new Model('openrouter/free'), 'test prompt');
 
         self::assertSame('answer', $result->asText());
+    }
+
+    public function testAToolCallAnswerIsNotAFailure(): void
+    {
+        $toolCall = new ToolCallResult([new ToolCall('call-1', 'article_search', [
+            'query' => 'Germany',
+        ])]);
+
+        $innerPlatform = $this->createMock(PlatformInterface::class);
+        $innerPlatform->expects(self::once())->method('invoke')
+            ->with('free/tool-model')
+            ->willReturn(MockPlatformFactory::createPlatform([
+                'free/tool-model' => $toolCall,
+            ])->invoke('free/tool-model', 'test'));
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::never())->method('info');
+
+        $platform = new ModelFailoverPlatform($innerPlatform, ['free/other-model'], logger: $logger);
+
+        $result = $platform->invoke('free/tool-model', 'Find one article about Germany');
+
+        self::assertSame($toolCall, $result->getResult());
+        self::assertSame('free/tool-model', $result->getMetadata()->get('actual_model'));
     }
 
     public function testPaidFallbackSkippedWhenEnvVarEmpty(): void

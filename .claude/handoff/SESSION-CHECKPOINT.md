@@ -6,7 +6,7 @@
 
 ## Where We Stopped
 
-*Updated 2026-12-01, during package 3 (package 2 complete; #258 symfony/ai 0.15 in review; next: the two follow-ups listed under item 3).*
+*Updated 2026-12-01, during package 3 (package 2 complete; #258 merged; #259 agent chat in review; next: #247 embeddings).*
 
 Claude leads development autonomously since 2026-12-01 (PRs and merges without asking; the user contributes ideas). Rollback tag before this phase: `pre-upgrade-2026-12-01`.
 
@@ -32,8 +32,8 @@ Package order (one PR each, CI green, browser check, then merge; strictly one af
    - ~~#246 Mercure~~ — merged (#255): all workers publish to `http://php/.well-known/mercure` with the hub's secret (dev and prod, `ComposeMercureTest`), `MERCURE_PUBLIC_URL` is the path `/.well-known/mercure`, `HubPublishTest` publishes to the real hub.
    - ~~#256 Mercure protocol 1.0~~ — merged (#257): Caddyfile `issuer https://news-aggregator.internal { publisher/subscriber jwt }` without compatibility mode, bundle `jwt.claims` (iss, sub, client_id), browser `match=` instead of `topic=` (dashboard and chat), `MercureProtocolTest`. Hub and workers must restart together.
 3. `symfony/ai-*` 0.6 → 0.15, in three PRs:
-   - #258 the upgrade itself — PR open: `TextDelta` streaming, `Agent(toolbox:)`, `asText()`, `Model|string` in `ModelFailoverPlatform`, tests on `MockPlatformFactory` + `tests/Support/MockPayload`. `symfony/ai-chat` stays (abandoned on Packagist, but its replacement only comes with 1.0, which also makes `MessageBag` immutable and moves the message store).
-   - #259 agent chat (`POST /chat/message`, not used by the UI) fails for every model that answers with a tool call: `ModelFailoverPlatform::invoke()` forces `asText()`, which throws for a `ToolCallResult`. Same code on 0.6. Own PR after #258.
+   - ~~#258 the upgrade itself~~ — merged (#261): `TextDelta` streaming, `Agent(toolbox:)`, `asText()`, `Model|string` in `ModelFailoverPlatform`, tests on `MockPlatformFactory` + `tests/Support/MockPayload`. `symfony/ai-chat` stays (abandoned on Packagist, but its replacement only comes with 1.0, which also makes `MessageBag` immutable and moves the message store).
+   - #259 agent chat (`POST /chat/message`, not used by the UI) — PR open: `ModelFailoverPlatform` forces evaluation with `getResult()` instead of `asText()` (a tool call is a valid answer); tool-only models (tools but no `max_tokens` in `supported_parameters`) are filtered from the tool-calling list; `maxToolCalls` 5; `set_time_limit(120)`. Open finding, noted in #112: the failover stops the whole chain on any 429, but OpenRouter also returns 429 when only one model's upstream provider is rate limited ("Rate limit exceeded. Provider returned error"); the streaming chat tries the next model, the failover (agent chat, enrichment) gives up.
    - #247 embeddings: OpenRouter renamed the free models. `nvidia/nemotron-3.5-embed-1b:free` returns 2048 dimensions and fits the `vector(2048)` column (`…-8b:free` has 4096, `nemotron-3-embed-1b:free` is end of life). The model list is at `GET https://openrouter.ai/api/v1/embeddings/models`. Vectors of different models are not comparable: store the model per article, search only within the current model, re-embed the rest (11.3k old vectors, none since 2026-04-20), stop retrying a dead model on every article.
 4. PHP 8.5, pin the FrankenPHP base image (the floating `1-php8.4` tag caused the hub 1.x surprise), GitHub Actions bumps (Dependabot #16–#19, #232).
 5. Product-owner agent with the five personas from the analysis; commit the analysis; update PITCH.md claims that no longer hold (section 7 of the analysis).

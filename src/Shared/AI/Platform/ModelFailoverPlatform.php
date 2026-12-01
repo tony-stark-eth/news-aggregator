@@ -61,8 +61,9 @@ final class ModelFailoverPlatform implements PlatformInterface
         foreach ($modelsToTry as $candidateModel) {
             try {
                 $result = $this->innerPlatform->invoke($candidateModel, $input, $options);
-                // Force eager evaluation — DeferredResult throws on asText(), not invoke()
-                $result->asText();
+                // Force eager evaluation — DeferredResult throws when the result is read, not on invoke().
+                // getResult() and not asText(): a tool call is a valid answer, not a failure.
+                $result->getResult();
 
                 // Capture the actual model used (OpenRouter resolves openrouter/free to a real model)
                 $actualModel = $result->getRawResult()->getData()['model'] ?? $candidateModel;
