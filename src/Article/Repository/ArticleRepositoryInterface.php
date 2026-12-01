@@ -58,6 +58,20 @@ interface ArticleRepositoryInterface
 
     public function save(Article $article, bool $flush = false): void;
 
+    /**
+     * IDs of articles fetched before the cutoff that no user has bookmarked, oldest first.
+     *
+     * @return list<int>
+     */
+    public function findExpiredIds(\DateTimeImmutable $cutoff, int $limit): array;
+
+    /**
+     * Deletes the articles together with the read states and notification logs that point at them.
+     *
+     * @param list<int> $ids
+     */
+    public function deleteByIds(array $ids): void;
+
     public function flush(): void;
 
     /**

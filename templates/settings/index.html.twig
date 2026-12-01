@@ -97,9 +97,9 @@
                     <input type="number" id="setting-retention-articles" name="retention_articles"
                            value="{{ settings.retention_articles.value }}"
                            class="input input-bordered input-sm"
-                           min="1" max="365">
+                           min="1" max="3650">
                     <label class="label">
-                        <span class="label-text-alt text-base-content/50">Days to keep articles before cleanup</span>
+                        <span class="label-text-alt text-base-content/50">Days to keep articles before the daily cleanup removes them. Bookmarked articles are always kept.</span>
                     </label>
                 </div>
 
@@ -115,7 +115,7 @@
                     <input type="number" id="setting-retention-logs" name="retention_logs"
                            value="{{ settings.retention_logs.value }}"
                            class="input input-bordered input-sm"
-                           min="1" max="365">
+                           min="1" max="3650">
                     <label class="label">
                         <span class="label-text-alt text-base-content/50">Days to keep notification and digest logs</span>
                     </label>

@@ -161,6 +161,24 @@ final class SealArticleSearchServiceTest extends TestCase
         new SealArticleSearchService($engine)->remove(42);
     }
 
+    public function testRemoveBatchDeletesAllIdsInOneBulkCall(): void
+    {
+        $engine = $this->createMock(EngineInterface::class);
+        $engine->expects(self::once())
+            ->method('bulk')
+            ->with('articles', [], self::identicalTo(['3', '7', '9']), 3);
+
+        new SealArticleSearchService($engine)->removeBatch([3, 7, 9]);
+    }
+
+    public function testRemoveBatchDoesNothingWithoutIds(): void
+    {
+        $engine = $this->createMock(EngineInterface::class);
+        $engine->expects(self::never())->method('bulk');
+
+        new SealArticleSearchService($engine)->removeBatch([]);
+    }
+
     private function createArticle(?int $id): Article
     {
         $category = new Category('News', 'news', 10, '#3B82F6');

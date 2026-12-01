@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Shared\Command;
 
+use App\Shared\Service\ExpiredArticleRemoverInterface;
 use App\Shared\Service\SettingsServiceInterface;
 use Doctrine\DBAL\Connection;
 use Psr\Clock\ClockInterface;
@@ -23,6 +24,7 @@ final class CleanupCommand extends Command
         private readonly Connection $connection,
         private readonly ClockInterface $clock,
         private readonly SettingsServiceInterface $settingsService,
+        private readonly ExpiredArticleRemoverInterface $expiredArticleRemover,
     ) {
         parent::__construct();
     }
@@ -36,23 +38,9 @@ final class CleanupCommand extends Command
 
         $articleCutoff = $this->clock->now()->modify(sprintf('-%d days', $retentionArticleDays));
 
-        // Delete old user_article_read entries first (FK constraint)
-        $readDeleted = $this->connection->executeStatement(
-            'DELETE FROM user_article_read WHERE read_at < :cutoff',
-            [
-                'cutoff' => $articleCutoff->format('Y-m-d H:i:s'),
-            ],
-        );
-        $io->info(sprintf('Deleted %d old read states.', (int) $readDeleted));
-
-        // Delete old articles
-        $articleDeleted = $this->connection->executeStatement(
-            'DELETE FROM article WHERE fetched_at < :cutoff',
-            [
-                'cutoff' => $articleCutoff->format('Y-m-d H:i:s'),
-            ],
-        );
-        $io->info(sprintf('Deleted %d old articles.', (int) $articleDeleted));
+        // Bookmarked articles are kept regardless of age
+        $articleDeleted = $this->expiredArticleRemover->removeFetchedBefore($articleCutoff);
+        $io->info(sprintf('Deleted %d old articles.', $articleDeleted));
 
         $logCutoff = $this->clock->now()->modify(sprintf('-%d days', $retentionLogDays));
 

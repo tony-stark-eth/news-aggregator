@@ -9,6 +9,9 @@ use App\User\Entity\User;
 use App\User\Entity\UserArticleBookmark;
 use App\User\Entity\UserArticleRead;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -226,6 +229,54 @@ final class ArticleRepository extends ServiceEntityRepository implements Article
         if ($flush) {
             $this->getEntityManager()->flush();
         }
+    }
+
+    public function findExpiredIds(\DateTimeImmutable $cutoff, int $limit): array
+    {
+        $rows = $this->getEntityManager()->getConnection()->fetchFirstColumn(
+            'SELECT a.id FROM article a
+             WHERE a.fetched_at < :cutoff
+               AND NOT EXISTS (SELECT 1 FROM user_article_bookmark b WHERE b.article_id = a.id)
+             ORDER BY a.id ASC
+             LIMIT :limit',
+            [
+                'cutoff' => $cutoff->format('Y-m-d H:i:s'),
+                'limit' => $limit,
+            ],
+            [
+                'limit' => ParameterType::INTEGER,
+            ],
+        );
+
+        $ids = [];
+        foreach ($rows as $row) {
+            if (is_numeric($row)) {
+                $ids[] = (int) $row;
+            }
+        }
+
+        return $ids;
+    }
+
+    public function deleteByIds(array $ids): void
+    {
+        if ($ids === []) {
+            return;
+        }
+
+        $this->getEntityManager()->getConnection()->transactional(static function (Connection $connection) use ($ids): void {
+            $params = [
+                'ids' => $ids,
+            ];
+            $types = [
+                'ids' => ArrayParameterType::INTEGER,
+            ];
+
+            // No ON DELETE rule on these foreign keys, so the dependent rows go first
+            $connection->executeStatement('DELETE FROM user_article_read WHERE article_id IN (:ids)', $params, $types);
+            $connection->executeStatement('DELETE FROM notification_log WHERE article_id IN (:ids)', $params, $types);
+            $connection->executeStatement('DELETE FROM article WHERE id IN (:ids)', $params, $types);
+        });
     }
 
     public function flush(): void

@@ -7,33 +7,69 @@ namespace App\Tests\Unit\Shared\Scheduler;
 use App\Shared\Scheduler\MaintenanceScheduleProvider;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Console\Messenger\RunCommandMessage;
 use Symfony\Component\Scheduler\Generator\MessageContext;
+use Symfony\Component\Scheduler\Generator\MessageGenerator;
 use Symfony\Component\Scheduler\RecurringMessage;
 use Symfony\Component\Scheduler\Trigger\PeriodicalTrigger;
 
 #[CoversClass(MaintenanceScheduleProvider::class)]
 final class MaintenanceScheduleProviderTest extends TestCase
 {
-    public function testScheduleContainsFourRecurringMessages(): void
+    public function testScheduleRunsCleanupBeforeReindex(): void
     {
-        $provider = new MaintenanceScheduleProvider();
-        $schedule = $provider->getSchedule();
+        $schedule = new MaintenanceScheduleProvider(new ArrayAdapter())->getSchedule();
 
-        self::assertCount(4, $schedule->getRecurringMessages());
+        self::assertSame(
+            ['app:cleanup', 'app:search-reindex'],
+            $this->extractCommandInputs($schedule->getRecurringMessages()),
+        );
     }
 
-    public function testScheduleIncludesAllMaintenanceTasks(): void
+    public function testEveryTaskRunsOnceADay(): void
     {
-        $provider = new MaintenanceScheduleProvider();
-        $schedule = $provider->getSchedule();
+        $schedule = new MaintenanceScheduleProvider(new ArrayAdapter())->getSchedule();
 
-        $commands = $this->extractCommandInputs($schedule->getRecurringMessages());
+        foreach ($schedule->getRecurringMessages() as $recurring) {
+            self::assertSame('every 1 day', (string) $recurring->getTrigger());
+        }
+    }
 
-        self::assertContains('app:search-reindex', $commands);
-        self::assertContains('app:cleanup', $commands);
-        self::assertContains('app:embed-articles --limit=500', $commands);
-        self::assertContains('app:backfill-sentiment --limit=500', $commands);
+    public function testScheduleKeepsItsStateAcrossWorkerRestarts(): void
+    {
+        $stateCache = new ArrayAdapter();
+
+        $schedule = new MaintenanceScheduleProvider($stateCache)->getSchedule();
+
+        self::assertSame($stateCache, $schedule->getState());
+        self::assertTrue($schedule->shouldProcessOnlyLastMissedRun());
+    }
+
+    /**
+     * The workers stop after an hour and start again. A schedule that only counts from the
+     * start of its process never reaches a daily task (#250).
+     */
+    public function testDailyTasksComeDueAlthoughTheWorkerRestartsEveryHour(): void
+    {
+        $clock = new MockClock('2026-04-04 12:00:00');
+        $stateCache = new ArrayAdapter();
+        $commands = [];
+
+        for ($hour = 0; $hour <= 25; ++$hour) {
+            // A restarted worker starts with a new provider and a new generator
+            $generator = new MessageGenerator(new MaintenanceScheduleProvider($stateCache), 'maintenance', $clock);
+            foreach ($generator->getMessages() as $message) {
+                if ($message instanceof RunCommandMessage) {
+                    $commands[] = sprintf('%s %s', $clock->now()->format('d H:i'), $message->input);
+                }
+            }
+
+            $clock->sleep(3600);
+        }
+
+        self::assertSame(['05 12:00 app:cleanup', '05 12:00 app:search-reindex'], $commands);
     }
 
     /**

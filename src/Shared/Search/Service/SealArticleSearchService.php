@@ -51,6 +51,17 @@ final readonly class SealArticleSearchService implements ArticleSearchServiceInt
         $this->loupeEngine->deleteDocument(self::INDEX, (string) $articleId);
     }
 
+    public function removeBatch(array $articleIds): void
+    {
+        if ($articleIds === []) {
+            return;
+        }
+
+        $identifiers = array_map(strval(...), $articleIds);
+
+        $this->loupeEngine->bulk(self::INDEX, [], $identifiers, \count($identifiers));
+    }
+
     /**
      * @return list<int>
      */

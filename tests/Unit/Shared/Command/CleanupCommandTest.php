@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Shared\Command;
 
 use App\Shared\Command\CleanupCommand;
+use App\Shared\Service\ExpiredArticleRemoverInterface;
 use App\Shared\Service\SettingsServiceInterface;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -16,168 +16,86 @@ use Symfony\Component\Console\Tester\CommandTester;
 #[CoversClass(CleanupCommand::class)]
 final class CleanupCommandTest extends TestCase
 {
-    private MockObject&Connection $connection;
+    private Connection $connection;
+
+    private ExpiredArticleRemoverInterface $expiredArticleRemover;
 
     private MockClock $clock;
 
     protected function setUp(): void
     {
-        $this->connection = $this->createMock(Connection::class);
+        $this->connection = $this->createStub(Connection::class);
+        $this->expiredArticleRemover = $this->createStub(ExpiredArticleRemoverInterface::class);
         $this->clock = new MockClock('2026-04-04 12:00:00');
     }
 
-    public function testExecutesCleanup(): void
+    public function testReportsRetentionAndSucceeds(): void
     {
-        $this->connection->method('executeStatement')->willReturn(5);
-
-        $command = new CleanupCommand($this->connection, $this->clock, $this->createSettingsService(90, 30));
-        $tester = new CommandTester($command);
-
-        $tester->execute([]);
+        $tester = $this->execute(180, 60);
 
         self::assertSame(0, $tester->getStatusCode());
         self::assertStringContainsString('Cleanup complete', $tester->getDisplay());
-        self::assertStringContainsString('90 days articles', $tester->getDisplay());
-        self::assertStringContainsString('30 days logs', $tester->getDisplay());
+        self::assertStringContainsString('180 days articles', $tester->getDisplay());
+        self::assertStringContainsString('60 days logs', $tester->getDisplay());
     }
 
-    public function testExecutesFourDeleteStatements(): void
+    public function testRemovesArticlesOlderThanTheArticleRetention(): void
     {
-        $this->connection->expects(self::exactly(4))
-            ->method('executeStatement')
-            ->willReturn(0);
+        $remover = $this->createMock(ExpiredArticleRemoverInterface::class);
+        $remover->expects(self::once())
+            ->method('removeFetchedBefore')
+            ->with(self::callback(
+                static fn (\DateTimeImmutable $cutoff): bool => $cutoff->format('Y-m-d H:i:s') === '2026-01-04 12:00:00',
+            ))
+            ->willReturn(12);
+        $this->expiredArticleRemover = $remover;
 
-        $command = new CleanupCommand($this->connection, $this->clock, $this->createSettingsService(90, 30));
-        $tester = new CommandTester($command);
+        $tester = $this->execute(90, 30);
 
-        $tester->execute([]);
-
-        self::assertSame(0, $tester->getStatusCode());
+        self::assertStringContainsString('Deleted 12 old articles', $tester->getDisplay());
     }
 
-    public function testDeletesReadStatesFirst(): void
+    public function testDeletesLogsOlderThanTheLogRetention(): void
     {
-        $callOrder = [];
-        $this->connection->expects(self::exactly(4))
+        $statements = [];
+        $connection = $this->createMock(Connection::class);
+        $connection->expects(self::exactly(2))
             ->method('executeStatement')
-            ->willReturnCallback(function (string $sql) use (&$callOrder): int {
-                $callOrder[] = $sql;
+            ->willReturnCallback(static function (string $sql, array $params) use (&$statements): int {
+                $statements[] = [$sql, $params];
 
-                return 0;
+                return \count($statements) + 3;
             });
+        $this->connection = $connection;
 
-        $command = new CleanupCommand($this->connection, $this->clock, $this->createSettingsService(90, 30));
-        $tester = new CommandTester($command);
-        $tester->execute([]);
+        $tester = $this->execute(90, 30);
 
-        self::assertStringContainsString('user_article_read', $callOrder[0]);
-        self::assertStringContainsString('article', $callOrder[1]);
-        self::assertStringContainsString('notification_log', $callOrder[2]);
-        self::assertStringContainsString('digest_log', $callOrder[3]);
+        self::assertSame([
+            ['DELETE FROM notification_log WHERE sent_at < :cutoff', [
+                'cutoff' => '2026-03-05 12:00:00',
+            ]],
+            ['DELETE FROM digest_log WHERE generated_at < :cutoff', [
+                'cutoff' => '2026-03-05 12:00:00',
+            ]],
+        ], $statements);
+        self::assertStringContainsString('Deleted 4 old notification logs', $tester->getDisplay());
+        self::assertStringContainsString('Deleted 5 old digest logs', $tester->getDisplay());
     }
 
-    public function testUsesArticleRetentionForReadStatesAndArticles(): void
-    {
-        $expectedArticleCutoff = $this->clock->now()->modify('-90 days')->format('Y-m-d H:i:s');
-
-        $sqlParams = [];
-        $this->connection->expects(self::exactly(4))
-            ->method('executeStatement')
-            ->willReturnCallback(function (string $sql, array $params) use (&$sqlParams): int {
-                $sqlParams[] = [
-                    'sql' => $sql,
-                    'params' => $params,
-                ];
-
-                return 0;
-            });
-
-        $command = new CleanupCommand($this->connection, $this->clock, $this->createSettingsService(90, 30));
-        $tester = new CommandTester($command);
-        $tester->execute([]);
-
-        // First two statements use article retention cutoff
-        self::assertSame($expectedArticleCutoff, $sqlParams[0]['params']['cutoff']);
-        self::assertSame($expectedArticleCutoff, $sqlParams[1]['params']['cutoff']);
-    }
-
-    public function testUsesLogRetentionForNotificationAndDigestLogs(): void
-    {
-        $expectedLogCutoff = $this->clock->now()->modify('-30 days')->format('Y-m-d H:i:s');
-
-        $sqlParams = [];
-        $this->connection->expects(self::exactly(4))
-            ->method('executeStatement')
-            ->willReturnCallback(function (string $sql, array $params) use (&$sqlParams): int {
-                $sqlParams[] = [
-                    'sql' => $sql,
-                    'params' => $params,
-                ];
-
-                return 0;
-            });
-
-        $command = new CleanupCommand($this->connection, $this->clock, $this->createSettingsService(90, 30));
-        $tester = new CommandTester($command);
-        $tester->execute([]);
-
-        // Last two statements use log retention cutoff
-        self::assertSame($expectedLogCutoff, $sqlParams[2]['params']['cutoff']);
-        self::assertSame($expectedLogCutoff, $sqlParams[3]['params']['cutoff']);
-    }
-
-    public function testDisplaysDeletedCounts(): void
-    {
-        $callIndex = 0;
-        $this->connection->expects(self::exactly(4))
-            ->method('executeStatement')
-            ->willReturnCallback(function () use (&$callIndex): int {
-                $counts = [3, 10, 5, 2];
-
-                return $counts[$callIndex++];
-            });
-
-        $command = new CleanupCommand($this->connection, $this->clock, $this->createSettingsService(90, 30));
-        $tester = new CommandTester($command);
-        $tester->execute([]);
-
-        $display = $tester->getDisplay();
-        self::assertStringContainsString('3 old read states', $display);
-        self::assertStringContainsString('10 old articles', $display);
-        self::assertStringContainsString('5 old notification logs', $display);
-        self::assertStringContainsString('2 old digest logs', $display);
-    }
-
-    public function testUsesCustomRetentionValues(): void
-    {
-        $this->connection->method('executeStatement')->willReturn(0);
-
-        $command = new CleanupCommand($this->connection, $this->clock, $this->createSettingsService(180, 60));
-        $tester = new CommandTester($command);
-        $tester->execute([]);
-
-        $display = $tester->getDisplay();
-        self::assertStringContainsString('180 days articles', $display);
-        self::assertStringContainsString('60 days logs', $display);
-    }
-
-    public function testAlwaysReturnsSuccess(): void
-    {
-        $this->connection->method('executeStatement')->willReturn(0);
-
-        $command = new CleanupCommand($this->connection, $this->clock, $this->createSettingsService(90, 30));
-        $tester = new CommandTester($command);
-        $tester->execute([]);
-
-        self::assertSame(0, $tester->getStatusCode());
-    }
-
-    private function createSettingsService(int $retentionArticles, int $retentionLogs): SettingsServiceInterface
+    private function execute(int $retentionArticles, int $retentionLogs): CommandTester
     {
         $settings = $this->createStub(SettingsServiceInterface::class);
         $settings->method('getRetentionArticles')->willReturn($retentionArticles);
         $settings->method('getRetentionLogs')->willReturn($retentionLogs);
 
-        return $settings;
+        $tester = new CommandTester(new CleanupCommand(
+            $this->connection,
+            $this->clock,
+            $settings,
+            $this->expiredArticleRemover,
+        ));
+        $tester->execute([]);
+
+        return $tester;
     }
 }
