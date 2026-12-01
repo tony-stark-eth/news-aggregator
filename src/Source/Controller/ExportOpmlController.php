@@ -8,10 +8,10 @@ use App\Source\Service\OpmlExportServiceInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
-final class ExportOpmlController
+final readonly class ExportOpmlController
 {
     public function __construct(
-        private readonly OpmlExportServiceInterface $opmlExportService,
+        private OpmlExportServiceInterface $opmlExportService,
     ) {
     }
 

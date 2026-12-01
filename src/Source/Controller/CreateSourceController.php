@@ -18,15 +18,15 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
-final class CreateSourceController
+final readonly class CreateSourceController
 {
     public function __construct(
-        private readonly ControllerHelper $controller,
-        private readonly SourceRepositoryInterface $sourceRepository,
-        private readonly CategoryRepositoryInterface $categoryRepository,
-        private readonly ClockInterface $clock,
-        private readonly UrlGeneratorInterface $urlGenerator,
-        private readonly RequestStack $requestStack,
+        private ControllerHelper $controller,
+        private SourceRepositoryInterface $sourceRepository,
+        private CategoryRepositoryInterface $categoryRepository,
+        private ClockInterface $clock,
+        private UrlGeneratorInterface $urlGenerator,
+        private RequestStack $requestStack,
     ) {
     }
 

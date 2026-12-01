@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/tony-stark-eth/news-aggregator/actions/workflows/ci.yml/badge.svg)](https://github.com/tony-stark-eth/news-aggregator/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![PHP 8.4](https://img.shields.io/badge/PHP-8.4-blue.svg)](https://php.net)
+[![PHP 8.5](https://img.shields.io/badge/PHP-8.5-blue.svg)](https://php.net)
 
 Self-hosted, AI-enhanced RSS/Atom news aggregator built with Symfony 8 + FrankenPHP.
 
@@ -51,8 +51,8 @@ Self-hosted, AI-enhanced RSS/Atom news aggregator built with Symfony 8 + Franken
 
 ## Tech Stack
 
-- **Backend**: Symfony 8.0, PHP 8.4, Doctrine ORM
-- **Server**: FrankenPHP + Caddy (automatic HTTPS, HTTP/3)
+- **Backend**: Symfony 8.2, PHP 8.5, Doctrine ORM
+- **Server**: FrankenPHP 1.14 + Caddy (automatic HTTPS, HTTP/3)
 - **Database**: PostgreSQL 17 + PgBouncer (connection pooling)
 - **Frontend**: Twig + DaisyUI + plain TypeScript (via Bun + AssetMapper)
 - **AI**: Symfony AI Bundle + OpenRouter (free models, ModelFailoverPlatform)

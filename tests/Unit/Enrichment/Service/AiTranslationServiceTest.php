@@ -86,14 +86,12 @@ final class AiTranslationServiceTest extends TestCase
         $logger->expects(self::once())->method('warning')
             ->with(
                 self::stringContains('AI translation failed'),
-                self::callback(static function (array $context): bool {
-                    return isset($context['attempt'])
-                        && isset($context['max'])
-                        && isset($context['error'])
-                        && isset($context['model'])
-                        && $context['error'] === 'API error'
-                        && $context['model'] === 'openrouter/free';
-                }),
+                self::callback(static fn (array $context): bool => isset($context['attempt'])
+                    && isset($context['max'])
+                    && isset($context['error'])
+                    && isset($context['model'])
+                    && $context['error'] === 'API error'
+                    && $context['model'] === 'openrouter/free'),
             );
 
         $service = new AiTranslationService($platform, $fallback, $logger, new AiTextCleanupService());
@@ -112,13 +110,11 @@ final class AiTranslationServiceTest extends TestCase
         $logger->expects(self::once())->method('info')
             ->with(
                 self::stringContains('rejected'),
-                self::callback(static function (array $context): bool {
-                    return isset($context['original_length'])
-                        && isset($context['translated_length'])
-                        && isset($context['model'])
-                        && isset($context['attempt'])
-                        && $context['model'] === 'openrouter/free';
-                }),
+                self::callback(static fn (array $context): bool => isset($context['original_length'])
+                    && isset($context['translated_length'])
+                    && isset($context['model'])
+                    && isset($context['attempt'])
+                    && $context['model'] === 'openrouter/free'),
             );
 
         $fallback = $this->createMock(TranslationServiceInterface::class);
@@ -146,13 +142,11 @@ final class AiTranslationServiceTest extends TestCase
         $logger->expects(self::once())->method('info')
             ->with(
                 self::stringContains('rejected'),
-                self::callback(static function (array $context): bool {
-                    return isset($context['original_length'])
-                        && isset($context['translated_length'])
-                        && isset($context['model'])
-                        && isset($context['attempt'])
-                        && $context['model'] === 'openrouter/free';
-                }),
+                self::callback(static fn (array $context): bool => isset($context['original_length'])
+                    && isset($context['translated_length'])
+                    && isset($context['model'])
+                    && isset($context['attempt'])
+                    && $context['model'] === 'openrouter/free'),
             );
 
         $fallback = $this->createMock(TranslationServiceInterface::class);
@@ -254,11 +248,9 @@ final class AiTranslationServiceTest extends TestCase
         $logger->expects(self::once())->method('info')
             ->with(
                 self::stringContains('rejected'),
-                self::callback(static function (array $context): bool {
-                    return $context['original_length'] === 18
-                        && $context['translated_length'] === 0
-                        && $context['model'] === 'openrouter/free';
-                }),
+                self::callback(static fn (array $context): bool => $context['original_length'] === 18
+                    && $context['translated_length'] === 0
+                    && $context['model'] === 'openrouter/free'),
             );
 
         $fallback = $this->createStub(TranslationServiceInterface::class);

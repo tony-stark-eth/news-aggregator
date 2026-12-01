@@ -2,7 +2,7 @@
 
 ## Project
 
-News Aggregator — self-hosted, AI-enhanced RSS/Atom aggregator. Symfony 8.0 + FrankenPHP + PostgreSQL.
+News Aggregator — self-hosted, AI-enhanced RSS/Atom aggregator. Symfony 8.2 + FrankenPHP 1.14 (PHP 8.5) + PostgreSQL. The base image tag in the `Dockerfile` pins the FrankenPHP and the PHP minor version; `composer.json`, `phpstan.neon` and `rector.php` must name the same PHP version (`BaseImageTest`).
 
 See `PITCH.md` for full project overview.
 

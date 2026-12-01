@@ -300,10 +300,10 @@ final class StreamingChatServiceTest extends TestCase
         $store = $this->createMock(ConversationMessageStoreInterface::class);
         $store->expects(self::once())->method('load')->willReturn($history);
         $store->expects(self::once())->method('save')
-            ->with(self::callback(static function (MessageBag $bag): bool {
+            ->with(self::callback(
                 // History (2) + new user + new assistant = 4
-                return \count($bag->getMessages()) === 4;
-            }));
+                static fn (MessageBag $bag): bool => \count($bag->getMessages()) === 4
+            ));
 
         $searchTool = $this->createStub(ArticleSearchToolInterface::class);
         $searchTool->method('search')->willReturn([]);
@@ -312,11 +312,11 @@ final class StreamingChatServiceTest extends TestCase
         $platform->expects(self::once())->method('invoke')
             ->with(
                 self::anything(),
-                self::callback(static function (MessageBag $bag): bool {
+                self::callback(
                     // System + 2 history + 1 new user = 4
-                    return \count($bag->getMessages()) === 4
-                        && $bag->getSystemMessage() instanceof SystemMessage;
-                }),
+                    static fn (MessageBag $bag): bool => \count($bag->getMessages()) === 4
+                    && $bag->getSystemMessage() instanceof SystemMessage
+                ),
                 self::anything(),
             )
             ->willReturn($this->createDeferredForText(new TextResult('Reply')));

@@ -13,12 +13,12 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
-final class ViewDigestLogController
+final readonly class ViewDigestLogController
 {
     public function __construct(
-        private readonly ControllerHelper $controller,
-        private readonly DigestLogRepositoryInterface $digestLogRepository,
-        private readonly UrlGeneratorInterface $urlGenerator,
+        private ControllerHelper $controller,
+        private DigestLogRepositoryInterface $digestLogRepository,
+        private UrlGeneratorInterface $urlGenerator,
     ) {
     }
 

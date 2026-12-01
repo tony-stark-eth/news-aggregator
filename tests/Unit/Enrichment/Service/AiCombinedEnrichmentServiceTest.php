@@ -88,12 +88,10 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
         $logger->expects(self::once())->method('info')
             ->with(
                 'Combined AI enrichment JSON parse failed',
-                self::callback(static function (array $context): bool {
-                    return array_key_exists('response', $context)
-                        && array_key_exists('model', $context)
-                        && is_string($context['response'])
-                        && is_string($context['model']);
-                }),
+                self::callback(static fn (array $context): bool => array_key_exists('response', $context)
+                    && array_key_exists('model', $context)
+                    && is_string($context['response'])
+                    && is_string($context['model'])),
             );
         // Must NOT trigger the exception catch path (no warning logged)
         $logger->expects(self::never())->method('warning');
@@ -115,10 +113,8 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
         $logger->expects(self::once())->method('warning')
             ->with(
                 'Combined AI enrichment failed: {error}',
-                self::callback(static function (array $context): bool {
-                    return $context['error'] === 'API down'
-                        && $context['model'] === 'openrouter/free';
-                }),
+                self::callback(static fn (array $context): bool => $context['error'] === 'API down'
+                    && $context['model'] === 'openrouter/free'),
             );
 
         $service = $this->createService($platform, logger: $logger);
@@ -474,11 +470,11 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
         $logger->expects(self::once())->method('info')
             ->with(
                 self::anything(),
-                self::callback(static function (array $context): bool {
+                self::callback(
                     // mb_substr truncates to 200 multibyte chars, not 200 bytes
-                    return is_string($context['response'])
-                        && mb_strlen($context['response']) === 200;
-                }),
+                    static fn (array $context): bool => is_string($context['response'])
+                    && mb_strlen($context['response']) === 200
+                ),
             );
 
         $service = $this->createService($platform, $tracker, $logger);
@@ -812,12 +808,10 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
         $logger->expects(self::once())->method('info')
             ->with(
                 'Combined AI enrichment JSON parse failed',
-                self::callback(static function (array $context): bool {
-                    return array_key_exists('response', $context)
-                        && array_key_exists('model', $context)
-                        && is_string($context['response'])
-                        && str_contains($context['response'], 'bad json');
-                }),
+                self::callback(static fn (array $context): bool => array_key_exists('response', $context)
+                    && array_key_exists('model', $context)
+                    && is_string($context['response'])
+                    && str_contains($context['response'], 'bad json')),
             );
 
         $service = $this->createService($platform, $tracker, $logger);
@@ -834,11 +828,9 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
         $logger->expects(self::once())->method('warning')
             ->with(
                 self::anything(),
-                self::callback(static function (array $context): bool {
-                    return array_key_exists('error', $context)
-                        && array_key_exists('model', $context)
-                        && $context['error'] === 'Timeout';
-                }),
+                self::callback(static fn (array $context): bool => array_key_exists('error', $context)
+                    && array_key_exists('model', $context)
+                    && $context['error'] === 'Timeout'),
             );
 
         $service = $this->createService($platform, logger: $logger);

@@ -9,10 +9,10 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
 
-final class LoginController
+final readonly class LoginController
 {
     public function __construct(
-        private readonly ControllerHelper $controller,
+        private ControllerHelper $controller,
     ) {
     }
 

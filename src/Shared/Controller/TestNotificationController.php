@@ -14,13 +14,13 @@ use Symfony\Component\Notifier\NotifierInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
-final class TestNotificationController
+final readonly class TestNotificationController
 {
     public function __construct(
-        private readonly ControllerHelper $controller,
-        private readonly NotifierInterface $notifier,
-        private readonly UrlGeneratorInterface $urlGenerator,
-        private readonly string $notifierDsn,
+        private ControllerHelper $controller,
+        private NotifierInterface $notifier,
+        private UrlGeneratorInterface $urlGenerator,
+        private string $notifierDsn,
     ) {
     }
 

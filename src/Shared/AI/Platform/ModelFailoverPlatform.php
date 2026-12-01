@@ -24,12 +24,12 @@ use Symfony\AI\Platform\Result\DeferredResult;
  * This complements Symfony's FailoverPlatform (which chains platforms,
  * not models) for the case where one provider offers multiple free models.
  */
-final class ModelFailoverPlatform implements PlatformInterface
+final readonly class ModelFailoverPlatform implements PlatformInterface
 {
     /**
      * @var list<string>
      */
-    private readonly array $fallbackModels;
+    private array $fallbackModels;
 
     /**
      * @param list<string> $fallbackModels Models to try after the requested model fails
@@ -38,13 +38,13 @@ final class ModelFailoverPlatform implements PlatformInterface
      * @param int $queueSkipFreeThreshold Above this depth, skip free models entirely and use paid directly
      */
     public function __construct(
-        private readonly PlatformInterface $innerPlatform,
+        private PlatformInterface $innerPlatform,
         array $fallbackModels = [],
-        private readonly string $paidFallbackModel = '',
-        private readonly LoggerInterface $logger = new NullLogger(),
-        private readonly ?QueueDepthServiceInterface $queueDepthService = null,
-        private readonly int $queueAccelerateThreshold = 20,
-        private readonly int $queueSkipFreeThreshold = 50,
+        private string $paidFallbackModel = '',
+        private LoggerInterface $logger = new NullLogger(),
+        private ?QueueDepthServiceInterface $queueDepthService = null,
+        private int $queueAccelerateThreshold = 20,
+        private int $queueSkipFreeThreshold = 50,
     ) {
         if ($this->paidFallbackModel !== '') {
             $fallbackModels[] = $this->paidFallbackModel;

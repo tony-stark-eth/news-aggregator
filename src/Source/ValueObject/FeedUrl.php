@@ -6,7 +6,7 @@ namespace App\Source\ValueObject;
 
 use App\Source\Exception\InvalidFeedUrlException;
 
-final readonly class FeedUrl
+final readonly class FeedUrl implements \Stringable
 {
     public string $value;
 

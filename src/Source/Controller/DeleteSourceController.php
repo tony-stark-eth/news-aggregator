@@ -14,12 +14,12 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
-final class DeleteSourceController
+final readonly class DeleteSourceController
 {
     public function __construct(
-        private readonly ControllerHelper $controller,
-        private readonly SourceRepositoryInterface $sourceRepository,
-        private readonly UrlGeneratorInterface $urlGenerator,
+        private ControllerHelper $controller,
+        private SourceRepositoryInterface $sourceRepository,
+        private UrlGeneratorInterface $urlGenerator,
     ) {
     }
 

@@ -246,14 +246,12 @@ final class SendNotificationHandlerTest extends TestCase
         $logger->expects(self::once())->method('info')
             ->with(
                 self::stringContains('Notification sent'),
-                self::callback(static function (array $context): bool {
-                    return array_key_exists('rule', $context)
-                        && array_key_exists('rule_id', $context)
-                        && array_key_exists('article', $context)
-                        && array_key_exists('article_id', $context)
-                        && $context['rule'] === 'Test Rule'
-                        && $context['article'] === 'Test Article';
-                }),
+                self::callback(static fn (array $context): bool => array_key_exists('rule', $context)
+                    && array_key_exists('rule_id', $context)
+                    && array_key_exists('article', $context)
+                    && array_key_exists('article_id', $context)
+                    && $context['rule'] === 'Test Rule'
+                    && $context['article'] === 'Test Article'),
             );
 
         $handler = new SendNotificationHandler(
@@ -282,15 +280,13 @@ final class SendNotificationHandlerTest extends TestCase
         $logger->expects(self::once())->method('info')
             ->with(
                 self::stringContains('skipped'),
-                self::callback(static function (array $context): bool {
-                    return array_key_exists('rule', $context)
-                        && array_key_exists('rule_id', $context)
-                        && array_key_exists('article_id', $context)
-                        && array_key_exists('severity', $context)
-                        && array_key_exists('threshold', $context)
-                        && $context['severity'] === 3
-                        && $context['threshold'] === 7;
-                }),
+                self::callback(static fn (array $context): bool => array_key_exists('rule', $context)
+                    && array_key_exists('rule_id', $context)
+                    && array_key_exists('article_id', $context)
+                    && array_key_exists('severity', $context)
+                    && array_key_exists('threshold', $context)
+                    && $context['severity'] === 3
+                    && $context['threshold'] === 7),
             );
 
         $handler = new SendNotificationHandler(

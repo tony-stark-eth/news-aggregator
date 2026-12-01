@@ -13,12 +13,12 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
 use Symfony\Component\Routing\Attribute\Route;
 
-final class NotificationLogController
+final readonly class NotificationLogController
 {
     public function __construct(
-        private readonly ControllerHelper $controller,
-        private readonly NotificationLogRepositoryInterface $notificationLogRepository,
-        private readonly AlertRuleRepositoryInterface $alertRuleRepository,
+        private ControllerHelper $controller,
+        private NotificationLogRepositoryInterface $notificationLogRepository,
+        private AlertRuleRepositoryInterface $alertRuleRepository,
     ) {
     }
 

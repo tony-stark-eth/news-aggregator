@@ -19,7 +19,7 @@ make test      # All tests
 
 - **PHPStan**: Level max with strict extensions (zero ignoreErrors)
 - **ECS**: PSR-12 + strict + cleanCode
-- **Rector**: PHP 8.4 + Symfony 8 + Doctrine sets
+- **Rector**: PHP 8.5 + Symfony 8 + Doctrine sets
 - **PHPUnit**: Unit + integration suites, Xdebug path coverage
 - **Infection**: MSI >= 80%, covered MSI >= 90% (unit suite)
 

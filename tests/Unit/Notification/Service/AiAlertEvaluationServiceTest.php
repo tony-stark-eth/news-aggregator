@@ -680,17 +680,15 @@ final class AiAlertEvaluationServiceTest extends TestCase
         $logger->expects(self::once())->method('warning')
             ->with(
                 self::stringContains('AI alert evaluation failed'),
-                self::callback(static function (array $context): bool {
-                    return array_key_exists('rule', $context)
-                        && array_key_exists('rule_id', $context)
-                        && array_key_exists('article', $context)
-                        && array_key_exists('article_id', $context)
-                        && array_key_exists('model', $context)
-                        && array_key_exists('error', $context)
-                        && $context['rule'] === 'Security Alert'
-                        && $context['model'] === 'openrouter/free'
-                        && $context['error'] === 'API down';
-                }),
+                self::callback(static fn (array $context): bool => array_key_exists('rule', $context)
+                    && array_key_exists('rule_id', $context)
+                    && array_key_exists('article', $context)
+                    && array_key_exists('article_id', $context)
+                    && array_key_exists('model', $context)
+                    && array_key_exists('error', $context)
+                    && $context['rule'] === 'Security Alert'
+                    && $context['model'] === 'openrouter/free'
+                    && $context['error'] === 'API down'),
             );
 
         $service = new AiAlertEvaluationService($platform, $logger);

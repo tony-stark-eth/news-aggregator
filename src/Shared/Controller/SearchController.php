@@ -12,12 +12,12 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
 use Symfony\Component\Routing\Attribute\Route;
 
-final class SearchController
+final readonly class SearchController
 {
     public function __construct(
-        private readonly ControllerHelper $controller,
-        private readonly ArticleRepositoryInterface $articleRepository,
-        private readonly ArticleSearchServiceInterface $searchService,
+        private ControllerHelper $controller,
+        private ArticleRepositoryInterface $articleRepository,
+        private ArticleSearchServiceInterface $searchService,
     ) {
     }
 

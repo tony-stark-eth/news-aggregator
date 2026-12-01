@@ -46,11 +46,9 @@ final class AiKeywordExtractionServiceTest extends TestCase
         $logger->expects(self::once())->method('warning')
             ->with(
                 self::stringContains('AI keyword extraction failed'),
-                self::callback(static function (array $context): bool {
-                    return isset($context['error'])
-                        && isset($context['model'])
-                        && $context['model'] === 'openrouter/free';
-                }),
+                self::callback(static fn (array $context): bool => isset($context['error'])
+                    && isset($context['model'])
+                    && $context['model'] === 'openrouter/free'),
             );
 
         $service = new AiKeywordExtractionService(
@@ -77,11 +75,9 @@ final class AiKeywordExtractionServiceTest extends TestCase
         $logger->expects(self::once())->method('info')
             ->with(
                 self::stringContains('no valid keywords'),
-                self::callback(static function (array $context): bool {
-                    return isset($context['response'])
-                        && isset($context['model'])
-                        && $context['model'] === 'openrouter/free';
-                }),
+                self::callback(static fn (array $context): bool => isset($context['response'])
+                    && isset($context['model'])
+                    && $context['model'] === 'openrouter/free'),
             );
 
         $service = new AiKeywordExtractionService(

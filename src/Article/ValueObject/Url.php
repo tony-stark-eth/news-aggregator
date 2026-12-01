@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Article\ValueObject;
 
-final readonly class Url
+final readonly class Url implements \Stringable
 {
     private const array TRACKING_PARAMS = [
         'utm_source',

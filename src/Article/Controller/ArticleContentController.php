@@ -11,11 +11,11 @@ use Symfony\Bundle\FrameworkBundle\Controller\ControllerHelper;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
-final class ArticleContentController
+final readonly class ArticleContentController
 {
     public function __construct(
-        private readonly ControllerHelper $controller,
-        private readonly ArticleRepositoryInterface $articleRepository,
+        private ControllerHelper $controller,
+        private ArticleRepositoryInterface $articleRepository,
     ) {
     }
 

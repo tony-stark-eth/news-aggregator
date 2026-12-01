@@ -130,11 +130,9 @@ final class MercurePublisherServiceTest extends TestCase
             ->method('warning')
             ->with(
                 self::stringContains('Mercure publish failed'),
-                self::callback(static function (array $ctx): bool {
-                    return $ctx['id'] === 3
-                        && $ctx['error'] === 'Connection refused'
-                        && $ctx['topic'] === '/articles';
-                }),
+                self::callback(static fn (array $ctx): bool => $ctx['id'] === 3
+                    && $ctx['error'] === 'Connection refused'
+                    && $ctx['topic'] === '/articles'),
             );
 
         $service = new MercurePublisherService($hub, $logger);

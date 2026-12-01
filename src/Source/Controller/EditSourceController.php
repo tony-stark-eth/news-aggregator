@@ -19,14 +19,14 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
-final class EditSourceController
+final readonly class EditSourceController
 {
     public function __construct(
-        private readonly ControllerHelper $controller,
-        private readonly SourceRepositoryInterface $sourceRepository,
-        private readonly CategoryRepositoryInterface $categoryRepository,
-        private readonly UrlGeneratorInterface $urlGenerator,
-        private readonly RequestStack $requestStack,
+        private ControllerHelper $controller,
+        private SourceRepositoryInterface $sourceRepository,
+        private CategoryRepositoryInterface $categoryRepository,
+        private UrlGeneratorInterface $urlGenerator,
+        private RequestStack $requestStack,
     ) {
     }
 

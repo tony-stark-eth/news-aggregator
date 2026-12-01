@@ -9,12 +9,12 @@ use App\Article\Service\ScoringServiceInterface;
 use Twig\Attribute\AsTwigFilter;
 use Twig\Attribute\AsTwigFunction;
 
-final class ArticleExtension
+final readonly class ArticleExtension
 {
     private const int WORDS_PER_MINUTE = 200;
 
     public function __construct(
-        private readonly ScoringServiceInterface $scoringService,
+        private ScoringServiceInterface $scoringService,
     ) {
     }
 

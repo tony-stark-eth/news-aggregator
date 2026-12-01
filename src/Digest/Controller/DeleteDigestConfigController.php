@@ -14,12 +14,12 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
-final class DeleteDigestConfigController
+final readonly class DeleteDigestConfigController
 {
     public function __construct(
-        private readonly ControllerHelper $controller,
-        private readonly DigestConfigRepositoryInterface $digestConfigRepository,
-        private readonly UrlGeneratorInterface $urlGenerator,
+        private ControllerHelper $controller,
+        private DigestConfigRepositoryInterface $digestConfigRepository,
+        private UrlGeneratorInterface $urlGenerator,
     ) {
     }
 

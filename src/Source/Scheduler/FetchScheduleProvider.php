@@ -15,13 +15,13 @@ use Symfony\Component\Scheduler\ScheduleProviderInterface;
 use Symfony\Contracts\Cache\CacheInterface;
 
 #[AsSchedule('fetch')]
-final class FetchScheduleProvider implements ScheduleProviderInterface
+final readonly class FetchScheduleProvider implements ScheduleProviderInterface
 {
     public function __construct(
-        private readonly SourceRepositoryInterface $sourceRepository,
-        private readonly SettingsServiceInterface $settingsService,
+        private SourceRepositoryInterface $sourceRepository,
+        private SettingsServiceInterface $settingsService,
         #[Autowire(service: 'scheduler_state.cache')]
-        private readonly CacheInterface $stateCache,
+        private CacheInterface $stateCache,
     ) {
     }
 

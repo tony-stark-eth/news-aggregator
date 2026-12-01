@@ -64,10 +64,8 @@ final class AiDeduplicationServiceTest extends TestCase
         $logger->expects(self::once())->method('warning')
             ->with(
                 self::stringContains('AI dedup check failed'),
-                self::callback(static function (array $context): bool {
-                    return array_key_exists('error', $context)
-                        && $context['error'] === 'API down';
-                }),
+                self::callback(static fn (array $context): bool => array_key_exists('error', $context)
+                    && $context['error'] === 'API down'),
             );
 
         $service = new AiDeduplicationService($ruleBased, $platform, $logger);

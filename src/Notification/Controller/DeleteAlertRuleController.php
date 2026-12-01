@@ -14,12 +14,12 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
-final class DeleteAlertRuleController
+final readonly class DeleteAlertRuleController
 {
     public function __construct(
-        private readonly ControllerHelper $controller,
-        private readonly AlertRuleRepositoryInterface $alertRuleRepository,
-        private readonly UrlGeneratorInterface $urlGenerator,
+        private ControllerHelper $controller,
+        private AlertRuleRepositoryInterface $alertRuleRepository,
+        private UrlGeneratorInterface $urlGenerator,
     ) {
     }
 

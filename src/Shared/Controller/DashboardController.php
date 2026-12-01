@@ -20,18 +20,18 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
 use Symfony\Component\Routing\Attribute\Route;
 
-final class DashboardController
+final readonly class DashboardController
 {
     public function __construct(
-        private readonly ControllerHelper $controller,
-        private readonly ArticleRepositoryInterface $articleRepository,
-        private readonly UserArticleReadRepositoryInterface $userArticleReadRepository,
-        private readonly UserArticleBookmarkRepositoryInterface $userArticleBookmarkRepository,
-        private readonly SourceRepositoryInterface $sourceRepository,
-        private readonly CategoryRepositoryInterface $categoryRepository,
-        private readonly NotificationLogRepositoryInterface $notificationLogRepository,
-        private readonly SettingsServiceInterface $settingsService,
-        private readonly ClockInterface $clock,
+        private ControllerHelper $controller,
+        private ArticleRepositoryInterface $articleRepository,
+        private UserArticleReadRepositoryInterface $userArticleReadRepository,
+        private UserArticleBookmarkRepositoryInterface $userArticleBookmarkRepository,
+        private SourceRepositoryInterface $sourceRepository,
+        private CategoryRepositoryInterface $categoryRepository,
+        private NotificationLogRepositoryInterface $notificationLogRepository,
+        private SettingsServiceInterface $settingsService,
+        private ClockInterface $clock,
     ) {
     }
 

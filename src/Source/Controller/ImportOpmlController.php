@@ -11,11 +11,11 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
-final class ImportOpmlController
+final readonly class ImportOpmlController
 {
     public function __construct(
-        private readonly ControllerHelper $controller,
-        private readonly OpmlImportServiceInterface $opmlImportService,
+        private ControllerHelper $controller,
+        private OpmlImportServiceInterface $opmlImportService,
     ) {
     }
 
