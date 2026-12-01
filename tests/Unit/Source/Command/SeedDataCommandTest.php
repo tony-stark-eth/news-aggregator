@@ -10,8 +10,8 @@ use App\Shared\Entity\Category;
 use App\Shared\Repository\CategoryRepositoryInterface;
 use App\Source\Command\SeedDataCommand;
 use App\Source\Entity\Source;
-use App\Source\Message\FetchSourceMessage;
 use App\Source\Repository\SourceRepositoryInterface;
+use App\Source\Service\SourceFetchDispatcherInterface;
 use App\User\Entity\User;
 use App\User\Repository\UserRepositoryInterface;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
@@ -23,8 +23,6 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
-use Symfony\Component\Messenger\Envelope;
-use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 // The repositories are shared mocks; each test sets expectations only on the ones it checks
@@ -34,7 +32,6 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 #[UsesClass(Source::class)]
 #[UsesClass(User::class)]
 #[UsesClass(DigestConfig::class)]
-#[UsesClass(FetchSourceMessage::class)]
 final class SeedDataCommandTest extends TestCase
 {
     private MockObject&CategoryRepositoryInterface $categoryRepository;
@@ -208,12 +205,18 @@ final class SeedDataCommandTest extends TestCase
 
     private function tester(string $environment): CommandTester
     {
-        $bus = $this->createStub(MessageBusInterface::class);
-        $bus->method('dispatch')->willReturnCallback(function (object $message): Envelope {
-            self::assertInstanceOf(FetchSourceMessage::class, $message);
-            $this->fetchedSourceIds[] = $message->sourceId;
+        $dispatcher = $this->createStub(SourceFetchDispatcherInterface::class);
+        $dispatcher->method('dispatch')->willReturnCallback(function (iterable $sources): int {
+            $count = 0;
+            foreach ($sources as $source) {
+                self::assertInstanceOf(Source::class, $source);
+                $id = $source->getId();
+                self::assertNotNull($id, 'the sources are fetched after they are stored');
+                $this->fetchedSourceIds[] = $id;
+                ++$count;
+            }
 
-            return new Envelope($message);
+            return $count;
         });
 
         return new CommandTester(new SeedDataCommand(
@@ -223,7 +226,7 @@ final class SeedDataCommandTest extends TestCase
             $this->digestConfigRepository,
             new MockClock('2026-12-01 10:00:00'),
             $this->passwordHasher,
-            $bus,
+            $dispatcher,
             $environment,
             'demo@localhost',
         ));

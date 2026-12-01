@@ -388,10 +388,10 @@ Two Symfony Scheduler schedules drive all recurring work. A schedule only runs w
 
 | Schedule | Transport | Tasks |
 |----------|-----------|-------|
-| `fetch` | `scheduler_fetch` | One feed fetch per enabled source at its configured interval |
+| `fetch` | `scheduler_fetch` | Every minute: queue a fetch for each enabled source whose interval (source, else category, else default) has passed |
 | `maintenance` | `scheduler_maintenance` | Daily `app:cleanup`, then daily `app:search-reindex` |
 
-The schedules keep their state in PostgreSQL (table `cache_items`), so intervals keep counting across the hourly worker restarts, container rebuilds and `cache:clear`. After downtime each task runs once, not once per missed interval. Keep exactly one consumer per schedule if you write your own compose file.
+The fetch schedule reads the sources and intervals at each run, so new sources and changed intervals count from the next minute; a source created or imported in the UI is fetched at once. The schedules keep their state in PostgreSQL (table `cache_items`), so intervals keep counting across the hourly worker restarts, container rebuilds and `cache:clear`. After downtime each task runs once, not once per missed interval. Keep exactly one consumer per schedule if you write your own compose file.
 
 ```bash
 make sf c="debug:scheduler"   # next run of every task

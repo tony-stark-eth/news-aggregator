@@ -5,14 +5,13 @@ declare(strict_types=1);
 namespace App\Source\Controller;
 
 use App\Source\Entity\Source;
-use App\Source\Message\FetchSourceMessage;
 use App\Source\Repository\SourceRepositoryInterface;
+use App\Source\Service\SourceFetchDispatcherInterface;
 use App\User\Entity\User;
 use Symfony\Bundle\FrameworkBundle\Controller\ControllerHelper;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
@@ -21,7 +20,7 @@ final readonly class TriggerFetchSourceController
     public function __construct(
         private ControllerHelper $controller,
         private SourceRepositoryInterface $sourceRepository,
-        private MessageBusInterface $messageBus,
+        private SourceFetchDispatcherInterface $fetchDispatcher,
         private UrlGeneratorInterface $urlGenerator,
     ) {
     }
@@ -59,9 +58,7 @@ final readonly class TriggerFetchSourceController
             return new RedirectResponse($this->urlGenerator->generate('app_sources'));
         }
 
-        /** @var int $sourceId */
-        $sourceId = $source->getId();
-        $this->messageBus->dispatch(new FetchSourceMessage($sourceId));
+        $this->fetchDispatcher->dispatch([$source]);
 
         if ($isHtmx) {
             return new Response(

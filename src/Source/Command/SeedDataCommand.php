@@ -9,8 +9,8 @@ use App\Digest\Repository\DigestConfigRepositoryInterface;
 use App\Shared\Entity\Category;
 use App\Shared\Repository\CategoryRepositoryInterface;
 use App\Source\Entity\Source;
-use App\Source\Message\FetchSourceMessage;
 use App\Source\Repository\SourceRepositoryInterface;
+use App\Source\Service\SourceFetchDispatcherInterface;
 use App\User\Entity\User;
 use App\User\Repository\UserRepositoryInterface;
 use Psr\Clock\ClockInterface;
@@ -20,7 +20,6 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
-use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 #[AsCommand(
@@ -45,7 +44,7 @@ final class SeedDataCommand extends Command
         private readonly DigestConfigRepositoryInterface $digestConfigRepository,
         private readonly ClockInterface $clock,
         private readonly UserPasswordHasherInterface $passwordHasher,
-        private readonly MessageBusInterface $messageBus,
+        private readonly SourceFetchDispatcherInterface $fetchDispatcher,
         private readonly string $environment,
         private readonly string $adminEmail = 'demo@localhost',
     ) {
@@ -92,23 +91,13 @@ final class SeedDataCommand extends Command
     }
 
     /**
-     * The fetch schedule picks up new sources only when the worker restarts, so a new
-     * installation would show an empty dashboard for up to an hour.
+     * Without waiting for the next minute of the fetch schedule.
      *
      * @param list<Source> $sources
      */
     private function fetchNow(SymfonyStyle $io, array $sources): void
     {
-        $dispatched = 0;
-        foreach ($sources as $source) {
-            $id = $source->getId();
-            if ($id === null) {
-                continue;
-            }
-
-            $this->messageBus->dispatch(new FetchSourceMessage($id));
-            ++$dispatched;
-        }
+        $dispatched = $this->fetchDispatcher->dispatch($sources);
 
         if ($dispatched > 0) {
             $io->info(sprintf('Fetching %d new sources now.', $dispatched));

@@ -8,6 +8,7 @@ use App\Shared\Entity\Category;
 use App\Shared\Repository\CategoryRepositoryInterface;
 use App\Source\Entity\Source;
 use App\Source\Repository\SourceRepositoryInterface;
+use App\Source\Service\SourceFetchDispatcherInterface;
 use App\User\Entity\User;
 use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\ControllerHelper;
@@ -27,6 +28,7 @@ final readonly class CreateSourceController
         private ClockInterface $clock,
         private UrlGeneratorInterface $urlGenerator,
         private RequestStack $requestStack,
+        private SourceFetchDispatcherInterface $fetchDispatcher,
     ) {
     }
 
@@ -74,6 +76,11 @@ final readonly class CreateSourceController
         $this->applyOptionalFields($request, $source);
 
         $this->sourceRepository->save($source, flush: true);
+
+        // Articles right away instead of at the next minute of the fetch schedule
+        if ($source->isEnabled()) {
+            $this->fetchDispatcher->dispatch([$source]);
+        }
 
         $this->controller->addFlash('success', 'Source created.');
 
