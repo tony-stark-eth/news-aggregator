@@ -6,7 +6,7 @@
 
 ## Where We Stopped
 
-*Updated 2026-12-01, during package 3 (package 2 complete; #258 and #259 merged; #247 embeddings in review; next: package 4).*
+*Updated 2026-12-01, during package 4 (packages 1–3 complete; package 4 in progress, see the plan in item 4).*
 
 Claude leads development autonomously since 2026-12-01 (PRs and merges without asking; the user contributes ideas). Rollback tag before this phase: `pre-upgrade-2026-12-01`.
 
@@ -34,8 +34,12 @@ Package order (one PR each, CI green, browser check, then merge; strictly one af
 3. `symfony/ai-*` 0.6 → 0.15, in three PRs:
    - ~~#258 the upgrade itself~~ — merged (#261): `TextDelta` streaming, `Agent(toolbox:)`, `asText()`, `Model|string` in `ModelFailoverPlatform`, tests on `MockPlatformFactory` + `tests/Support/MockPayload`. `symfony/ai-chat` stays (abandoned on Packagist, but its replacement only comes with 1.0, which also makes `MessageBag` immutable and moves the message store).
    - ~~#259 agent chat (`POST /chat/message`, not used by the UI)~~ — merged (#262): `ModelFailoverPlatform` forces evaluation with `getResult()` instead of `asText()` (a tool call is a valid answer); tool-only models (tools but no `max_tokens` in `supported_parameters`) are filtered from the tool-calling list; `maxToolCalls` 5; `set_time_limit(120)`. Open finding, noted in #112: the failover stops the whole chain on any 429, but OpenRouter also returns 429 when only one model's upstream provider is rate limited ("Rate limit exceeded. Provider returned error"); the streaming chat tries the next model, the failover (agent chat, enrichment) gives up.
-   - #247 embeddings — PR open: single model `OPENROUTER_EMBEDDING_MODEL` (default `nvidia/nemotron-3.5-embed-1b:free`, 2048 dimensions), `article.embedding_model` column, search filtered by model, `EmbeddingBreaker` (5 failures → 15 minutes pause), `app:embed-articles` re-embeds vectors of other models. Local stack after the change: 11,333 outdated vectors and ~5,500 articles without one — they are refilled by #253 (queue-aware backfill on the maintenance schedule), do not dispatch them all at once: embedding jobs share the `enrich` queue, and a deep queue switches enrichment to the paid model.
-4. PHP 8.5, pin the FrankenPHP base image (the floating `1-php8.4` tag caused the hub 1.x surprise), GitHub Actions bumps (Dependabot #16–#19, #232).
+   - ~~#247 embeddings~~ — merged (#263): single model `OPENROUTER_EMBEDDING_MODEL` (default `nvidia/nemotron-3.5-embed-1b:free`, 2048 dimensions), `article.embedding_model` column, search filtered by model, `EmbeddingBreaker` (5 failures → 15 minutes pause), `app:embed-articles` re-embeds vectors of other models. Local stack after the change: 11,333 outdated vectors and ~5,500 articles without one — they are refilled by #253 (queue-aware backfill on the maintenance schedule), do not dispatch them all at once: embedding jobs share the `enrich` queue, and a deep queue switches enrichment to the paid model.
+4. Infrastructure, in four PRs (in this order, so that each later step is checked by the earlier ones):
+   - #264 GitHub Actions bumps in one PR (checkout 6, setup-buildx 4, build-push 7, login 4, fetch-metadata 3); then close Dependabot #16–#19 and #232 as superseded.
+   - #260 compose: the OpenRouter key must reach the workers with a plain `docker compose up`; give the workers a healthcheck of their own (they inherit the Caddy one and always report unhealthy, so `make up` exits 1).
+   - Production image in CI: build `frankenphp_prod`, start it with `compose.prod.yaml`, smoke test (`/health`, login page). Needs `.playwright-mcp` in `.dockerignore`.
+   - PHP 8.5 and a pinned FrankenPHP base image (the floating `1-php8.4` tag caused the hub 1.x surprise); the production smoke test from the previous step guards it.
 5. Product-owner agent with the five personas from the analysis; commit the analysis; update PITCH.md claims that no longer hold (section 7 of the analysis).
 6. UX audit with Playwright per persona (desktop and mobile), then a design direction shown to the user as a preview with 2–3 variants — the one point where the user's opinion is asked — then redesign in stages (tokens/theme, article card, navigation, mobile), each PR with before/after screenshots.
 7. Features from the shortlist; small independent starters: PWA, keyboard shortcuts, feed discovery, multi-arch image. Later: own LLM endpoint (Ollama/OpenAI-compatible), outgoing feeds with API tokens, story clustering, Google-Reader-compatible API.
