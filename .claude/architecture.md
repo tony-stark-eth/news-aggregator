@@ -82,8 +82,7 @@ See `docs/article-lifecycle.md` for the full Mermaid flowchart.
 | `APP_SECRET` | Symfony secret | (must set) |
 | `DATABASE_URL` | PgBouncer connection | (auto from compose) |
 | `DATABASE_DIRECT_URL` | Direct PostgreSQL | (auto from compose) |
-| `ADMIN_EMAIL` | Admin login email | (required) |
-| `ADMIN_PASSWORD_HASH` | Bcrypt/argon2 hash | (required) |
+| `ADMIN_EMAIL` | Default account of `app:create-admin`; demo account of `app:seed-data --with-demo-user` (password `demo`, refused in prod) | `demo@localhost` |
 | `OPENROUTER_API_KEY` | OpenRouter API key | (optional — rule-based fallback works without it) |
 | `OPENROUTER_BASE_URL` | OpenRouter base URL | `https://openrouter.ai/api/v1` |
 | `OPENROUTER_BLOCKED_MODELS` | Comma-separated blocked model IDs | (empty) |

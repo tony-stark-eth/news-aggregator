@@ -150,8 +150,7 @@ src/
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `ADMIN_EMAIL` | Admin login email | (required) |
-| `ADMIN_PASSWORD_HASH` | Bcrypt/argon2 hash | (required) |
+| `ADMIN_EMAIL` | Default account of `app:create-admin`; demo account of `app:seed-data --with-demo-user` (password `demo`, refused in prod) | `demo@localhost` |
 | `OPENROUTER_API_KEY` | OpenRouter API key for AI | (optional — rule-based fallback works without it) |
 | `OPENROUTER_BLOCKED_MODELS` | Comma-separated blocked model IDs | (empty) |
 | `OPENROUTER_PAID_FALLBACK_MODEL` | Paid model appended to failover chain (e.g. `google/gemini-2.5-flash-lite`) | (empty) |
@@ -243,7 +242,7 @@ Grep before Read. Never read a whole file to find one thing.
 - Scope lock: when you find unrelated issues during work, log them in `docs/todo/` or create a GitHub issue — do not fix inline
 - Use `make sf c="make:entity"` to scaffold entities — never write entity + repository files manually
 - Always spawn implementation agents in foreground, never background (they need tool approval)
-- **Screenshots required for UI features**: use Playwright MCP tools only (`browser_navigate` + `browser_take_screenshot`) — never use raw headless Chrome CLI. Save to `docs/screenshots/`. In PR descriptions, reference images as `![alt](docs/screenshots/filename.png)` (relative path) — never use `raw.githubusercontent.com` branch URLs (they break after squash-merge). Login: `demo@localhost` / `demo`
+- **Screenshots required for UI features**: use Playwright MCP tools only (`browser_navigate` + `browser_take_screenshot`) — never use raw headless Chrome CLI. Save to `docs/screenshots/`. In PR descriptions, reference images as `![alt](docs/screenshots/filename.png)` (relative path) — never use `raw.githubusercontent.com` branch URLs (they break after squash-merge). Login: `demo@localhost` / `demo` (dev account from `app:seed-data --with-demo-user`)
 
 ## Hard Rules
 

@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+#### First-run account (#270)
+- `app:create-admin [email]` creates the account a new installation signs in with. It asks for the password twice, or reads it with `--password-stdin`; at least 12 characters, no default. `--reset-password` replaces a forgotten password.
+- `app:seed-data` fetches the sources it creates right away, so a new installation shows articles within a minute instead of after the next worker restart.
+
 #### Production smoke test (#266)
 - `tests/smoke/production.sh` starts the production image in a Compose project of its own with the settings of a new installation and checks health, the login page, every asset of the import map, a login, the Mercure hub, the workers and their log output
 - `make prod-build` and `make prod-smoke`; CI runs the smoke test on every pull request, the publish workflow before it pushes an image
@@ -50,6 +54,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Blocked models displayed as red badges for quick visibility
 
 ### Changed
+- `app:seed-data` no longer creates an account (#270). `--with-demo-user` creates `ADMIN_EMAIL` with the password `demo` for development; the production environment refuses it. Digest configs go to the first existing account and are skipped when there is none.
+  - **Upgrade note:** `ADMIN_PASSWORD_HASH` and `ADMIN_PASSWORD` are gone; no code read the hash, and the seed password was always `demo` unless `ADMIN_PASSWORD` was set. An installation that still signs in with `demo` should set a new password: `bin/console app:create-admin --reset-password`.
 - PHP 8.5 and a pinned base image (#267): the image is built from `dunglas/frankenphp:1.14-php8.5` instead of the floating `1-php8.4`, so a rebuild no longer changes the FrankenPHP, Caddy or Mercure hub version; Dependabot proposes the next one. `composer.json` requires PHP 8.5; PHPStan and Rector target it.
   - **Upgrade note:** pull or rebuild the image (`docker compose pull` or `make build`). Running the code outside the image needs PHP 8.5.
 - `symfony/ai-*` 0.6 → 0.15 (#258): streaming chat reads typed `TextDelta` chunks, the chat agent gets its toolbox directly (the tool loop moved into `Agent`, `AgentProcessor` is gone), chat history reads assistant text with `asText()`, and `ModelFailoverPlatform` accepts a `Model` object as well as a model name. Tests use `MockPlatformFactory` instead of the removed `InMemoryPlatform`. No config or data migration; conversations stored before the upgrade still load.

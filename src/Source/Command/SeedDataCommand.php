@@ -9,6 +9,7 @@ use App\Digest\Repository\DigestConfigRepositoryInterface;
 use App\Shared\Entity\Category;
 use App\Shared\Repository\CategoryRepositoryInterface;
 use App\Source\Entity\Source;
+use App\Source\Message\FetchSourceMessage;
 use App\Source\Repository\SourceRepositoryInterface;
 use App\User\Entity\User;
 use App\User\Repository\UserRepositoryInterface;
@@ -16,19 +17,26 @@ use Psr\Clock\ClockInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
+use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 #[AsCommand(
     name: 'app:seed-data',
-    description: 'Seed default categories and sources',
+    description: 'Load the demo categories, sources and digest configs, and fetch the new sources',
 )]
 final class SeedDataCommand extends Command
 {
     /**
+     * The well-known password of the demo account. It exists only outside production; a real
+     * installation creates its account with app:create-admin (#270).
+     */
+    public const string DEMO_PASSWORD = 'demo';
+
+    /**
      * @param non-empty-string $adminEmail
-     * @param non-empty-string $adminPassword
      */
     public function __construct(
         private readonly CategoryRepositoryInterface $categoryRepository,
@@ -37,26 +45,74 @@ final class SeedDataCommand extends Command
         private readonly DigestConfigRepositoryInterface $digestConfigRepository,
         private readonly ClockInterface $clock,
         private readonly UserPasswordHasherInterface $passwordHasher,
+        private readonly MessageBusInterface $messageBus,
+        private readonly string $environment,
         private readonly string $adminEmail = 'demo@localhost',
-        private readonly string $adminPassword = 'demo',
     ) {
         parent::__construct();
+    }
+
+    protected function configure(): void
+    {
+        $this->addOption(
+            'with-demo-user',
+            null,
+            InputOption::VALUE_NONE,
+            sprintf('Also create the account ADMIN_EMAIL with the password "%s" (not in production)', self::DEMO_PASSWORD),
+        );
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $io = new SymfonyStyle($input, $output);
 
+        $withDemoUser = $input->getOption('with-demo-user') === true;
+        if ($withDemoUser && $this->environment === 'prod') {
+            $io->error('The demo account has a well-known password and is not created in production. Create your account with app:create-admin.');
+
+            return Command::FAILURE;
+        }
+
         $categories = $this->seedCategories($io);
-        $this->seedSources($io, $categories);
-        $user = $this->seedDemoUser($io);
-        $this->seedDigestConfigs($io, $user);
+        $sources = $this->seedSources($io, $categories);
+        $user = $withDemoUser ? $this->seedDemoUser($io) : $this->userRepository->findFirst();
+
+        if ($user instanceof User) {
+            $this->seedDigestConfigs($io, $user);
+        } else {
+            $io->note('There is no account yet, so no digest configs were created. Create one with app:create-admin and run app:seed-data again.');
+        }
 
         $this->categoryRepository->flush();
+        $this->fetchNow($io, $sources);
 
         $io->success('Seed data loaded successfully.');
 
         return Command::SUCCESS;
+    }
+
+    /**
+     * The fetch schedule picks up new sources only when the worker restarts, so a new
+     * installation would show an empty dashboard for up to an hour.
+     *
+     * @param list<Source> $sources
+     */
+    private function fetchNow(SymfonyStyle $io, array $sources): void
+    {
+        $dispatched = 0;
+        foreach ($sources as $source) {
+            $id = $source->getId();
+            if ($id === null) {
+                continue;
+            }
+
+            $this->messageBus->dispatch(new FetchSourceMessage($id));
+            ++$dispatched;
+        }
+
+        if ($dispatched > 0) {
+            $io->info(sprintf('Fetching %d new sources now.', $dispatched));
+        }
     }
 
     /**
@@ -125,8 +181,10 @@ final class SeedDataCommand extends Command
 
     /**
      * @param array<string, Category> $categories
+     *
+     * @return list<Source> the sources created by this run
      */
-    private function seedSources(SymfonyStyle $io, array $categories): void
+    private function seedSources(SymfonyStyle $io, array $categories): array
     {
         $definitions = [
             [
@@ -240,6 +298,7 @@ final class SeedDataCommand extends Command
         ];
 
         $now = $this->clock->now();
+        $created = [];
 
         foreach ($definitions as $def) {
             $existing = $this->sourceRepository->findByFeedUrl($def['url']);
@@ -259,25 +318,28 @@ final class SeedDataCommand extends Command
             $source = new Source($def['name'], $def['url'], $category, $now);
             $source->setLanguage($def['language']);
             $this->sourceRepository->save($source);
+            $created[] = $source;
             $io->info(sprintf('Created source: %s', $def['name']));
         }
+
+        return $created;
     }
 
     private function seedDemoUser(SymfonyStyle $io): User
     {
         $existing = $this->userRepository->findFirst();
         if ($existing instanceof User) {
-            $io->note('Demo user already exists, skipping.');
+            $io->note('An account already exists, no demo account created.');
 
             return $existing;
         }
 
         $user = new User($this->adminEmail, '');
-        $hashedPassword = $this->passwordHasher->hashPassword($user, $this->adminPassword);
+        $hashedPassword = $this->passwordHasher->hashPassword($user, self::DEMO_PASSWORD);
         $user->setPassword($hashedPassword);
         $user->setRoles(['ROLE_ADMIN']);
         $this->userRepository->save($user);
-        $io->info(sprintf('Created admin user: %s', $this->adminEmail));
+        $io->info(sprintf('Created demo account: %s (password "%s")', $this->adminEmail, self::DEMO_PASSWORD));
 
         return $user;
     }
