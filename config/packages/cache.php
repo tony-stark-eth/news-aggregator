@@ -21,6 +21,14 @@ return static function (ContainerConfigurator $container): void {
     // 'pools' => ['my.dedicated.cache' => []],
 
     $container->extension('framework', [
-        'cache' => [],
+        'cache' => [
+            'pools' => [
+                // Scheduler checkpoints. Kept in PostgreSQL so they survive cache:clear,
+                // worker restarts and container rebuilds.
+                'scheduler_state.cache' => [
+                    'adapter' => 'cache.adapter.doctrine_dbal',
+                ],
+            ],
+        ],
     ]);
 };

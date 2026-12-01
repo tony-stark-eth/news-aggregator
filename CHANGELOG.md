@@ -104,6 +104,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Auto-fill language field when validation detects a language and the field is empty (#97)
 
 ### Fixed
+- Scheduled work silently never ran (#250):
+  - No worker consumed the `maintenance` schedule, and the production worker did not consume the `fetch` schedule either. The `worker` service now consumes `scheduler_fetch` and `scheduler_maintenance` in both compose files
+  - The workers restart every hour and the schedules counted their intervals from process start, so anything with an interval of an hour or more never came due: sources with the default 60-minute interval were never fetched, and the daily tasks would not have run even with a consumer. Both schedules now keep their state in PostgreSQL (new `cache_items` table) and run a task once after downtime instead of once per missed interval
+  - `app:cleanup` failed on the foreign keys from read states, notification logs and bookmarks as soon as an expired article had any of them. It now deletes in batches, removes the dependent read states and notification logs first, keeps bookmarked articles regardless of age, and removes deleted articles from the search index
+  - **Upgrade note:** the first cleanup, one day after the worker starts, deletes every article older than `RETENTION_ARTICLES` (default 90 days). Raise the retention on the Settings page first to keep them; the form now accepts up to 3650 days
+  - The embedding and sentiment backfills are no longer part of the maintenance schedule. They never ran, and at 500 jobs every 10 minutes they would flood the enrichment queue and push enrichment past the free-model thresholds
 - New articles were not searchable until the web container restarted (#249): the workers wrote to a private search index. All workers now mount the `loupe_data` volume, in the development and the production compose file
 - Production image: the search index volume was owned by root and not writable for `www-data`, so nothing could be indexed. The image now ships `/app/var/loupe` owned by `www-data`; existing empty volumes pick this up
 - Workers run with an explicit PHP `memory_limit=512M` and stop gracefully at 256 MB. The enrichment worker's `--memory-limit=256M` was above PHP's own 128 MB limit and never took effect

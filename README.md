@@ -46,7 +46,7 @@ Self-hosted, AI-enhanced RSS/Atom news aggregator built with Symfony 8 + Franken
 - **Settings UI** — runtime configuration of display languages, fetch interval, retention periods
 - **Dynamic paid model routing** — automatic acceleration when enrichment queue is deep
 - **Data retention** with configurable cleanup intervals
-- **Scheduled maintenance** — daily search reindex + cleanup via Symfony Scheduler
+- **Scheduled maintenance** — daily cleanup + search reindex via Symfony Scheduler, with schedule state that survives worker restarts
 - Single-user auth, multi-user ready architecture
 
 ## Tech Stack
@@ -345,17 +345,38 @@ Monitor progress on the Pipeline Status page (`/settings/pipelines`).
 
 ## Data Retention
 
-Old articles and logs are pruned automatically by the `app:cleanup` command (run daily via the maintenance scheduler).
+Old articles and logs are pruned by the `app:cleanup` command, which the maintenance schedule runs once a day.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `RETENTION_ARTICLES` | `90` | Articles older than this are deleted |
+| `RETENTION_ARTICLES` | `90` | Articles fetched longer ago than this are deleted, together with their read states and notification logs. Bookmarked articles are kept regardless of age |
 | `RETENTION_LOGS` | `30` | Notification and digest logs older than this are deleted |
+
+Both values can be changed on the Settings page (1 to 3650 days). Deleted articles are also removed from the search index.
+
+> **Upgrading:** before this was fixed (#250) the cleanup never ran, so an existing installation holds every article it ever fetched. The first run, one day after the worker starts with this version, deletes everything older than the retention period. Raise the retention on the Settings page first if you want to keep those articles.
 
 Run manually:
 ```bash
 make sf c="app:cleanup"
 ```
+
+## Scheduled Tasks
+
+Two Symfony Scheduler schedules drive all recurring work. A schedule only runs while a worker consumes its transport; the `worker` service does that for both.
+
+| Schedule | Transport | Tasks |
+|----------|-----------|-------|
+| `fetch` | `scheduler_fetch` | One feed fetch per enabled source at its configured interval |
+| `maintenance` | `scheduler_maintenance` | Daily `app:cleanup`, then daily `app:search-reindex` |
+
+The schedules keep their state in PostgreSQL (table `cache_items`), so intervals keep counting across the hourly worker restarts, container rebuilds and `cache:clear`. After downtime each task runs once, not once per missed interval. Keep exactly one consumer per schedule if you write your own compose file.
+
+```bash
+make sf c="debug:scheduler"   # next run of every task
+```
+
+The embedding and sentiment backfills (`app:embed-articles`, `app:backfill-sentiment`) are not scheduled; run them manually.
 
 ## Architecture
 

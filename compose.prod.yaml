@@ -20,7 +20,7 @@ services:
     environment:
       APP_SECRET: ${APP_SECRET}
       DATABASE_URL: postgresql://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-!ChangeMe!}@database:5432/${POSTGRES_DB:-app}?serverVersion=${POSTGRES_VERSION:-17}&charset=${POSTGRES_CHARSET:-utf8}
-    command: ["php", "-d", "memory_limit=512M", "bin/console", "messenger:consume", "async", "--time-limit=3600", "--memory-limit=256M"]
+    command: ["php", "-d", "memory_limit=512M", "bin/console", "messenger:consume", "async", "scheduler_fetch", "scheduler_maintenance", "--time-limit=3600", "--memory-limit=256M"]
     depends_on:
       - php
 

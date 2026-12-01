@@ -112,7 +112,7 @@ src/
     ├── Repository/  # CategoryRepositoryInterface, SettingRepositoryInterface + Doctrine implementations
     ├── Service/     # SettingsService (hybrid env-var defaults + DB overrides), QueueDepthService
     ├── ValueObject/ # EnrichmentMethod (cross-domain)
-    ├── Scheduler/   # MaintenanceScheduleProvider (daily reindex + cleanup)
+    ├── Scheduler/   # MaintenanceScheduleProvider (daily cleanup + reindex, state in PostgreSQL)
     ├── Command/     # app:cleanup, app:search-reindex, app:check-sources, app:process-digests
     ├── Controller/  # DashboardController, HealthController, SettingsController
     └── Twig/        # Extensions, NavigationExtension
@@ -134,6 +134,7 @@ src/
 - **Alert fixtures**: YAML-based alert rule definitions, loadable via `app:load-alert-rules`
 - **Keyword-first**: Alert rules always run keyword matching first; AI evaluation only on keyword matches (~10-20 calls/day)
 - **Auto-reindex**: Doctrine listener indexes articles on persist/update; daily full reindex via maintenance scheduler
+- **Schedules**: `fetch` and `maintenance` are consumed by the `worker` service (`scheduler_fetch`, `scheduler_maintenance`). Both are stateful (`scheduler_state.cache` pool, DBAL adapter, table `cache_items`) because the workers restart hourly; a new `#[AsSchedule]` must be stateful and added to the worker command in both compose files (`ComposeScheduleTest` enforces the latter)
 - **Model quality tracking**: `ModelQualityTracker` records accept/reject per model across three categories (`enrichment`, `chat`, `embedding`). Chat and embedding services auto-instrument. `app:ai-model-stats` and `/stats/ai` show per-category quality tables.
 - **Blocked models**: `OPENROUTER_BLOCKED_MODELS` env var (comma-separated) for persistent manual overrides
 - **Sentiment scoring**: AI extracts sentiment (-1.0 to +1.0) in the same enrichment API call (zero extra cost). Rule-based fallback uses ~30 positive/negative keyword lists with title weighted 2x, capped at +/-0.8. DaisyUI range slider in navbar (-10 to +10) re-ranks dashboard articles by sentiment preference; values +/-6-10 also filter opposite sentiment. Chat system prompts adapt tone based on slider position. `app:backfill-sentiment` dispatches async Messenger jobs for existing articles. Pipeline status page tracks scoring progress.
