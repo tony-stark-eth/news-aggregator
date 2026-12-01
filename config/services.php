@@ -254,7 +254,7 @@ return static function (ContainerConfigurator $container): void {
         ->arg('$summarization', service(RuleBasedSummarizationService::class))
         ->arg('$keywordExtraction', service(RuleBasedKeywordExtractionService::class));
 
-    // Search: SEAL/Loupe engine wired by argument name (loupeEngine → cmsig_seal.engine.loupe alias)
+    // Search: SEAL/Loupe engine selected via #[Target('loupeEngine')] (→ cmsig_seal.engine.loupe alias)
     $services->alias(ArticleSearchServiceInterface::class, SealArticleSearchService::class);
 
     // Chat: Toolbox wrapping the ArticleSearchTool for the agent
