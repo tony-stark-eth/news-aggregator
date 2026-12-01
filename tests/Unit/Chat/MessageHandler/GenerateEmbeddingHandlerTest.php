@@ -33,6 +33,7 @@ final class GenerateEmbeddingHandlerTest extends TestCase
         $embeddingService->expects(self::once())->method('embed')
             ->with('Test Title Test Summary php symfony')
             ->willReturn([0.1, 0.2, 0.3]);
+        $embeddingService->expects(self::once())->method('getModel')->willReturn('embed-model');
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('debug')
@@ -45,6 +46,7 @@ final class GenerateEmbeddingHandlerTest extends TestCase
         $handler(new GenerateEmbeddingMessage(42));
 
         self::assertSame('[0.1,0.2,0.3]', $article->getEmbedding());
+        self::assertSame('embed-model', $article->getEmbeddingModel());
     }
 
     public function testHandlerLogsWarningWhenArticleNotFound(): void

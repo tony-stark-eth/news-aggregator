@@ -4,247 +4,321 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Chat\Service;
 
+use App\Chat\Service\EmbeddingBreaker;
+use App\Chat\Service\EmbeddingBreakerInterface;
 use App\Chat\Service\EmbeddingService;
-use App\Shared\AI\Service\ModelDiscoveryServiceInterface;
 use App\Shared\AI\Service\ModelQualityTrackerInterface;
-use App\Shared\AI\ValueObject\ModelId;
-use App\Shared\AI\ValueObject\ModelIdCollection;
 use App\Shared\AI\ValueObject\ModelQualityCategory;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
 #[CoversClass(EmbeddingService::class)]
-#[UsesClass(ModelId::class)]
-#[UsesClass(ModelIdCollection::class)]
+#[UsesClass(EmbeddingBreaker::class)]
 #[UsesClass(ModelQualityCategory::class)]
 final class EmbeddingServiceTest extends TestCase
 {
-    public function testEmbedReturnsVectorOnSuccess(): void
-    {
-        $expectedEmbedding = [0.1, 0.2, 0.3];
-        $httpClient = new MockHttpClient(new MockResponse(json_encode([
-            'data' => [[
-                'embedding' => $expectedEmbedding,
-            ]],
-        ], JSON_THROW_ON_ERROR)));
+    private const string MODEL = 'vendor/embed-model:free';
 
-        $discovery = $this->createStub(ModelDiscoveryServiceInterface::class);
-        $discovery->method('discoverEmbeddingModels')->willReturn(
-            new ModelIdCollection([new ModelId('test-model')]),
-        );
+    public function testGetModelReturnsConfiguredModel(): void
+    {
+        $service = $this->createService(new MockHttpClient());
+
+        self::assertSame(self::MODEL, $service->getModel());
+    }
+
+    public function testEmbedSendsConfiguredModelAndReturnsVector(): void
+    {
+        $expectedEmbedding = array_fill(0, EmbeddingService::DIMENSIONS, 0.1);
+        $captured = [];
+        $httpClient = new MockHttpClient(static function (string $method, string $url, array $options) use (&$captured, $expectedEmbedding): MockResponse {
+            $captured = [
+                'method' => $method,
+                'url' => $url,
+                'options' => $options,
+            ];
+
+            return self::vectorResponse($expectedEmbedding);
+        });
+
+        $breaker = $this->createMock(EmbeddingBreakerInterface::class);
+        $breaker->expects(self::once())->method('isPaused')->with(self::MODEL)->willReturn(false);
+        $breaker->expects(self::once())->method('recordSuccess')->with(self::MODEL);
+        $breaker->expects(self::never())->method('recordFailure');
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
         $tracker->expects(self::once())->method('recordAcceptance')
-            ->with('test-model', ModelQualityCategory::Embedding);
+            ->with(self::MODEL, ModelQualityCategory::Embedding);
+        $tracker->expects(self::never())->method('recordRejection');
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('debug')
             ->with(
-                self::stringContains('Generated embedding'),
-                self::callback(static fn (array $ctx): bool => $ctx['model'] === 'test-model' && $ctx['dimensions'] === 3),
+                'Generated embedding via {model} ({dimensions}d)',
+                self::callback(static fn (array $ctx): bool => $ctx['model'] === self::MODEL && $ctx['dimensions'] === 2048),
             );
 
-        $service = new EmbeddingService($httpClient, $discovery, $tracker, $logger, 'test-api-key');
-        $result = $service->embed('test text');
+        $result = $this->createService($httpClient, $breaker, $tracker, $logger)->embed('  test text  ');
 
         self::assertSame($expectedEmbedding, $result);
+        self::assertSame('POST', $captured['method']);
+        self::assertSame('https://openrouter.ai/api/v1/embeddings', $captured['url']);
+        /** @var array{body: string, normalized_headers: array<string, list<string>>} $options */
+        $options = $captured['options'];
+        self::assertSame([
+            'model' => self::MODEL,
+            'input' => 'test text',
+        ], json_decode($options['body'], true, 512, JSON_THROW_ON_ERROR));
+        self::assertSame(['Authorization: Bearer test-api-key'], $options['normalized_headers']['authorization']);
     }
 
     public function testEmbedReturnsNullWhenNoApiKey(): void
     {
         $httpClient = new MockHttpClient();
-        $discovery = $this->createStub(ModelDiscoveryServiceInterface::class);
-        $tracker = $this->createStub(ModelQualityTrackerInterface::class);
+        $breaker = $this->createMock(EmbeddingBreakerInterface::class);
+        $breaker->expects(self::never())->method('isPaused');
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('debug')
-            ->with(self::stringContains('no OpenRouter API key'));
+            ->with('Embedding skipped: no OpenRouter API key configured');
 
-        $service = new EmbeddingService($httpClient, $discovery, $tracker, $logger);
+        $service = new EmbeddingService($httpClient, $breaker, $this->createStub(ModelQualityTrackerInterface::class), $logger, self::MODEL);
 
         self::assertNull($service->embed('some text'));
+        self::assertSame(0, $httpClient->getRequestsCount());
     }
 
     public function testEmbedReturnsNullForEmptyText(): void
     {
-        $httpClient = new MockHttpClient();
-        $discovery = $this->createStub(ModelDiscoveryServiceInterface::class);
-        $tracker = $this->createMock(ModelQualityTrackerInterface::class);
-        $tracker->expects(self::never())->method('recordAcceptance');
-        $tracker->expects(self::never())->method('recordRejection');
-
-        $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects(self::never())->method('warning');
-
-        $service = new EmbeddingService($httpClient, $discovery, $tracker, $logger, 'test-api-key');
-
-        self::assertNull($service->embed(''));
+        $this->assertSkipsBlankText('');
     }
 
     public function testEmbedReturnsNullForWhitespaceOnlyText(): void
     {
-        $httpClient = new MockHttpClient();
-        $discovery = $this->createStub(ModelDiscoveryServiceInterface::class);
-        $tracker = $this->createMock(ModelQualityTrackerInterface::class);
-        $tracker->expects(self::never())->method('recordAcceptance');
-        $tracker->expects(self::never())->method('recordRejection');
-
-        $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects(self::never())->method('warning');
-
-        $service = new EmbeddingService($httpClient, $discovery, $tracker, $logger, 'test-api-key');
-
-        self::assertNull($service->embed('   '));
+        $this->assertSkipsBlankText('   ');
     }
 
-    public function testEmbedReturnsNullWhenNoModelsAvailable(): void
+    public function testEmbedReturnsNullWithoutRequestWhilePaused(): void
     {
         $httpClient = new MockHttpClient();
-        $discovery = $this->createStub(ModelDiscoveryServiceInterface::class);
-        $discovery->method('discoverEmbeddingModels')->willReturn(new ModelIdCollection());
+        $breaker = $this->createStub(EmbeddingBreakerInterface::class);
+        $breaker->method('isPaused')->willReturn(true);
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
-        $tracker->expects(self::never())->method('recordAcceptance');
         $tracker->expects(self::never())->method('recordRejection');
 
-        $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects(self::once())->method('warning')
-            ->with('No embedding models available');
-
-        $service = new EmbeddingService($httpClient, $discovery, $tracker, $logger, 'test-api-key');
-
-        self::assertNull($service->embed('some text'));
+        self::assertNull($this->createService($httpClient, $breaker, $tracker)->embed('some text'));
+        self::assertSame(0, $httpClient->getRequestsCount());
     }
 
-    public function testEmbedFailsOverToNextModel(): void
+    public function testEmbedFailureReturnsNullAndRecordsRejection(): void
     {
-        $expectedEmbedding = [0.4, 0.5];
-        $responses = [
-            new MockResponse('', [
-                'error' => 'timeout',
-            ]),
-            new MockResponse(json_encode([
-                'data' => [[
-                    'embedding' => $expectedEmbedding,
-                ]],
-            ], JSON_THROW_ON_ERROR)),
-        ];
-        $httpClient = new MockHttpClient($responses);
+        $httpClient = new MockHttpClient(new MockResponse('{"error":"not found"}', [
+            'http_code' => 404,
+        ]));
 
-        $discovery = $this->createStub(ModelDiscoveryServiceInterface::class);
-        $discovery->method('discoverEmbeddingModels')->willReturn(
-            new ModelIdCollection([new ModelId('failing-model'), new ModelId('working-model')]),
-        );
+        $breaker = $this->createMock(EmbeddingBreakerInterface::class);
+        $breaker->method('isPaused')->willReturn(false);
+        $breaker->expects(self::once())->method('recordFailure')->with(self::MODEL);
+        $breaker->expects(self::never())->method('recordSuccess');
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
         $tracker->expects(self::once())->method('recordRejection')
-            ->with('failing-model', ModelQualityCategory::Embedding);
-        $tracker->expects(self::once())->method('recordAcceptance')
-            ->with('working-model', ModelQualityCategory::Embedding);
+            ->with(self::MODEL, ModelQualityCategory::Embedding);
+        $tracker->expects(self::never())->method('recordAcceptance');
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('warning')
             ->with(
-                self::stringContains('Embedding request failed'),
-                self::callback(static fn (array $ctx): bool => $ctx['model'] === 'failing-model'),
-            );
-        $logger->expects(self::once())->method('debug')
-            ->with(
-                self::stringContains('Generated embedding'),
-                self::callback(static fn (array $ctx): bool => $ctx['model'] === 'working-model' && $ctx['dimensions'] === 2),
+                'Embedding request failed for {model}: {error}',
+                self::callback(static fn (array $ctx): bool => $ctx['model'] === self::MODEL && \is_string($ctx['error']) && str_contains($ctx['error'], '404')),
             );
 
-        $service = new EmbeddingService($httpClient, $discovery, $tracker, $logger, 'test-api-key');
-        $result = $service->embed('test text');
-
-        self::assertSame($expectedEmbedding, $result);
-    }
-
-    public function testEmbedReturnsNullWhenAllModelsFail(): void
-    {
-        $responses = [
-            new MockResponse('', [
-                'error' => 'timeout',
-            ]),
-            new MockResponse('', [
-                'error' => 'timeout',
-            ]),
-        ];
-        $httpClient = new MockHttpClient($responses);
-
-        $discovery = $this->createStub(ModelDiscoveryServiceInterface::class);
-        $discovery->method('discoverEmbeddingModels')->willReturn(
-            new ModelIdCollection([new ModelId('model-1'), new ModelId('model-2')]),
-        );
-
-        $tracker = $this->createMock(ModelQualityTrackerInterface::class);
-        $tracker->expects(self::exactly(2))->method('recordRejection');
-
-        $logger = $this->createMock(LoggerInterface::class);
-        // Two per-model failure warnings + one "all failed" warning
-        $logger->expects(self::exactly(3))->method('warning');
-
-        $service = new EmbeddingService($httpClient, $discovery, $tracker, $logger, 'test-api-key');
-
-        self::assertNull($service->embed('test text'));
+        self::assertNull($this->createService($httpClient, $breaker, $tracker, $logger)->embed('test text'));
     }
 
     public function testEmbedReturnsNullOnEmptyEmbeddingResponse(): void
     {
-        $httpClient = new MockHttpClient(new MockResponse(json_encode([
-            'data' => [[
-                'embedding' => [],
-            ]],
-        ], JSON_THROW_ON_ERROR)));
-
-        $discovery = $this->createStub(ModelDiscoveryServiceInterface::class);
-        $discovery->method('discoverEmbeddingModels')->willReturn(
-            new ModelIdCollection([new ModelId('test-model')]),
-        );
-
-        $tracker = $this->createMock(ModelQualityTrackerInterface::class);
-        $tracker->expects(self::once())->method('recordRejection')
-            ->with('test-model', ModelQualityCategory::Embedding);
-
-        /** @var list<string> $warningMessages */
-        $warningMessages = [];
-        $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects(self::exactly(2))->method('warning')
-            ->willReturnCallback(static function (string $message) use (&$warningMessages): void {
-                $warningMessages[] = $message;
-            });
-
-        $service = new EmbeddingService($httpClient, $discovery, $tracker, $logger, 'test-api-key');
-
-        self::assertNull($service->embed('test text'));
-        self::assertStringContainsString('Embedding request failed', $warningMessages[0]);
-        self::assertStringContainsString('All embedding models failed', $warningMessages[1]);
+        $this->assertRejectsResponse(self::vectorResponse([]));
     }
 
     public function testEmbedReturnsNullOnMissingDataKey(): void
     {
-        $httpClient = new MockHttpClient(new MockResponse(json_encode([
+        $this->assertRejectsResponse(new MockResponse(json_encode([
             'other' => 'value',
         ], JSON_THROW_ON_ERROR)));
+    }
 
-        $discovery = $this->createStub(ModelDiscoveryServiceInterface::class);
-        $discovery->method('discoverEmbeddingModels')->willReturn(
-            new ModelIdCollection([new ModelId('test-model')]),
-        );
+    public function testEmbedRejectsAVectorThatDoesNotFitTheColumn(): void
+    {
+        $tooShort = array_fill(0, EmbeddingService::DIMENSIONS - 1, 0.1);
+        $tooLong = array_fill(0, EmbeddingService::DIMENSIONS + 1, 0.1);
+
+        foreach ([[$tooShort, 2047], [$tooLong, 2049]] as [$vector, $count]) {
+            $breaker = $this->createMock(EmbeddingBreakerInterface::class);
+            $breaker->method('isPaused')->willReturn(false);
+            $breaker->expects(self::once())->method('recordFailure')->with(self::MODEL);
+            $breaker->expects(self::never())->method('recordSuccess');
+
+            $logger = $this->createMock(LoggerInterface::class);
+            $logger->expects(self::once())->method('warning')
+                ->with(
+                    'Embedding request failed for {model}: {error}',
+                    self::callback(static fn (array $ctx): bool => $ctx['error'] === \sprintf(
+                        'The model returned %d dimensions, the article.embedding column stores 2048',
+                        $count,
+                    )),
+                );
+
+            $httpClient = new MockHttpClient(static fn (): MockResponse => self::vectorResponse($vector));
+
+            self::assertNull($this->createService($httpClient, $breaker, logger: $logger)->embed('text'));
+        }
+    }
+
+    public function testFourFailuresDoNotPause(): void
+    {
+        $httpClient = $this->failingClient();
+        $service = $this->serviceWithRealBreaker($httpClient, new MockClock());
+
+        for ($i = 0; $i < 5; $i++) {
+            $service->embed('text');
+        }
+
+        self::assertSame(5, $httpClient->getRequestsCount());
+    }
+
+    public function testFiveFailuresPauseAndSixthCallSendsNoRequest(): void
+    {
+        $httpClient = $this->failingClient();
+        $service = $this->serviceWithRealBreaker($httpClient, new MockClock());
+
+        for ($i = 0; $i < 5; $i++) {
+            $service->embed('text');
+        }
+
+        self::assertNull($service->embed('text'));
+        self::assertSame(5, $httpClient->getRequestsCount());
+    }
+
+    public function testPauseExpiresAfterFifteenMinutes(): void
+    {
+        $httpClient = $this->failingClient();
+        $clock = new MockClock('2026-12-01 10:00:00');
+        $service = $this->serviceWithRealBreaker($httpClient, $clock);
+
+        for ($i = 0; $i < 5; $i++) {
+            $service->embed('text');
+        }
+
+        $clock->modify('+899 seconds');
+        $service->embed('text');
+        self::assertSame(5, $httpClient->getRequestsCount());
+
+        $clock->modify('+1 second');
+        $service->embed('text');
+        self::assertSame(6, $httpClient->getRequestsCount());
+    }
+
+    public function testSuccessResetsFailureCounter(): void
+    {
+        $calls = 0;
+        $httpClient = new MockHttpClient(static function () use (&$calls): MockResponse {
+            $calls++;
+
+            return $calls === 5 ? self::vectorResponse(array_fill(0, EmbeddingService::DIMENSIONS, 0.5)) : new MockResponse('', [
+                'http_code' => 500,
+            ]);
+        });
+        $service = $this->serviceWithRealBreaker($httpClient, new MockClock());
+
+        // 4 failures, 1 success, 4 failures: never 5 in a row, so the 10th call still goes out
+        for ($i = 0; $i < 10; $i++) {
+            $service->embed('text');
+        }
+
+        self::assertSame(10, $httpClient->getRequestsCount());
+    }
+
+    private function assertSkipsBlankText(string $text): void
+    {
+        $httpClient = new MockHttpClient();
+        $breaker = $this->createMock(EmbeddingBreakerInterface::class);
+        $breaker->expects(self::never())->method('isPaused');
+
+        $tracker = $this->createMock(ModelQualityTrackerInterface::class);
+        $tracker->expects(self::never())->method('recordAcceptance');
+        $tracker->expects(self::never())->method('recordRejection');
+
+        self::assertNull($this->createService($httpClient, $breaker, $tracker)->embed($text));
+        self::assertSame(0, $httpClient->getRequestsCount());
+    }
+
+    private function assertRejectsResponse(MockResponse $response): void
+    {
+        $breaker = $this->createMock(EmbeddingBreakerInterface::class);
+        $breaker->method('isPaused')->willReturn(false);
+        $breaker->expects(self::once())->method('recordFailure')->with(self::MODEL);
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
         $tracker->expects(self::once())->method('recordRejection')
-            ->with('test-model', ModelQualityCategory::Embedding);
+            ->with(self::MODEL, ModelQualityCategory::Embedding);
 
         $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects(self::atLeastOnce())->method('warning');
+        $logger->expects(self::once())->method('warning')
+            ->with(
+                'Embedding request failed for {model}: {error}',
+                self::callback(static fn (array $ctx): bool => $ctx['model'] === self::MODEL && $ctx['error'] === 'Empty embedding response'),
+            );
 
-        $service = new EmbeddingService($httpClient, $discovery, $tracker, $logger, 'test-api-key');
+        self::assertNull($this->createService(new MockHttpClient($response), $breaker, $tracker, $logger)->embed('test text'));
+    }
 
-        self::assertNull($service->embed('test text'));
+    private function failingClient(): MockHttpClient
+    {
+        return new MockHttpClient(static fn (): MockResponse => new MockResponse('', [
+            'http_code' => 404,
+        ]));
+    }
+
+    private function serviceWithRealBreaker(MockHttpClient $httpClient, MockClock $clock): EmbeddingService
+    {
+        $breaker = new EmbeddingBreaker(new ArrayAdapter(), $clock, new NullLogger());
+
+        return $this->createService($httpClient, $breaker);
+    }
+
+    /**
+     * @param list<float> $embedding
+     */
+    private static function vectorResponse(array $embedding): MockResponse
+    {
+        return new MockResponse(json_encode([
+            'data' => [[
+                'embedding' => $embedding,
+            ]],
+        ], JSON_THROW_ON_ERROR));
+    }
+
+    private function createService(
+        MockHttpClient $httpClient,
+        ?EmbeddingBreakerInterface $breaker = null,
+        ?ModelQualityTrackerInterface $tracker = null,
+        ?LoggerInterface $logger = null,
+    ): EmbeddingService {
+        return new EmbeddingService(
+            $httpClient,
+            $breaker ?? $this->createStub(EmbeddingBreakerInterface::class),
+            $tracker ?? $this->createStub(ModelQualityTrackerInterface::class),
+            $logger ?? $this->createStub(LoggerInterface::class),
+            self::MODEL,
+            'test-api-key',
+        );
     }
 }

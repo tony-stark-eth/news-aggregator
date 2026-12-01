@@ -94,14 +94,18 @@ interface ArticleRepositoryInterface
     public function getEnrichmentStats(): array;
 
     /**
-     * @return array{total: int, with_embedding: int, without_embedding: int}
+     * with_embedding counts vectors of $model, outdated counts vectors of other models.
+     *
+     * @return array{total: int, with_embedding: int, outdated: int, without_embedding: int}
      */
-    public function getEmbeddingStats(): array;
+    public function getEmbeddingStats(string $model): array;
 
     /**
+     * Ids of articles without a vector or with a vector of another model, newest first.
+     *
      * @return list<int>
      */
-    public function findIdsWithoutEmbeddings(int $limit): array;
+    public function findIdsNeedingEmbedding(string $model, int $limit): array;
 
     /**
      * @return list<Article>

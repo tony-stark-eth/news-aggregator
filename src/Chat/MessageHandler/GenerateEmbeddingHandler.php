@@ -43,7 +43,7 @@ final readonly class GenerateEmbeddingHandler
             return;
         }
 
-        $article->setEmbedding($this->encodeEmbedding($embedding));
+        $article->setEmbedding($this->encodeEmbedding($embedding), $this->embeddingService->getModel());
         $this->articleRepository->save($article, flush: true);
 
         $this->logger->debug('Stored embedding for article {id}', [

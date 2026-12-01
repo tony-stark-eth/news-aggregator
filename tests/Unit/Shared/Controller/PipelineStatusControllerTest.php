@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Shared\Controller;
 
 use App\Article\Repository\ArticleRepositoryInterface;
+use App\Chat\Service\EmbeddingServiceInterface;
 use App\Shared\AI\Service\ModelQualityTrackerInterface;
 use App\Shared\AI\ValueObject\ModelQualityStatsMap;
 use App\Shared\Controller\PipelineStatusController;
@@ -39,6 +40,8 @@ final class PipelineStatusControllerTest extends TestCase
         $this->articleRepository = $this->createMock(ArticleRepositoryInterface::class);
         $this->queueDepthService = $this->createMock(QueueDepthServiceInterface::class);
         $this->modelQualityTracker = $this->createMock(ModelQualityTrackerInterface::class);
+        $embeddingService = $this->createStub(EmbeddingServiceInterface::class);
+        $embeddingService->method('getModel')->willReturn('embed-model');
 
         $this->controller = new PipelineStatusController(
             $this->controllerHelper,
@@ -47,6 +50,7 @@ final class PipelineStatusControllerTest extends TestCase
             $this->queueDepthService,
             $this->modelQualityTracker,
             new MockClock(new \DateTimeImmutable('2026-04-12 12:00:00')),
+            $embeddingService,
         );
     }
 
@@ -78,11 +82,14 @@ final class PipelineStatusControllerTest extends TestCase
             'complete' => 90,
             'no_method' => 10,
         ]);
-        $this->articleRepository->method('getEmbeddingStats')->willReturn([
-            'total' => 100,
-            'with_embedding' => 0,
-            'without_embedding' => 100,
-        ]);
+        $this->articleRepository->expects(self::once())->method('getEmbeddingStats')
+            ->with('embed-model')
+            ->willReturn([
+                'total' => 100,
+                'with_embedding' => 50,
+                'outdated' => 30,
+                'without_embedding' => 20,
+            ]);
         $this->articleRepository->method('getSentimentStats')->willReturn([
             'total' => 100,
             'scored' => 40,
@@ -107,12 +114,16 @@ final class PipelineStatusControllerTest extends TestCase
                 $feedStats = $params['feedStats'];
                 /** @var array{successRate: float} $fullTextStats */
                 $fullTextStats = $params['fullTextStats'];
+                /** @var array{outdated: int} $embeddingStats */
+                $embeddingStats = $params['embeddingStats'];
 
                 return isset($params['feedStats'], $params['sources'], $params['fullTextStats'], $params['enrichmentStats'], $params['enrichQueueDepth'], $params['modelStats'], $params['embeddingStats'], $params['sentimentStats'], $params['sentimentDistribution'])
                     && $feedStats['total'] === 5
                     && $feedStats['enabled'] === 4
                     && $fullTextStats['successRate'] === 94.1
-                    && $params['enrichQueueDepth'] === 3;
+                    && $params['enrichQueueDepth'] === 3
+                    && $params['embeddingModel'] === 'embed-model'
+                    && $embeddingStats['outdated'] === 30;
             }))
             ->willReturn($expectedResponse);
 
@@ -152,6 +163,7 @@ final class PipelineStatusControllerTest extends TestCase
         $this->articleRepository->method('getEmbeddingStats')->willReturn([
             'total' => 0,
             'with_embedding' => 0,
+            'outdated' => 0,
             'without_embedding' => 0,
         ]);
         $this->articleRepository->method('getSentimentStats')->willReturn([

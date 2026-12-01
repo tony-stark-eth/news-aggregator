@@ -57,7 +57,7 @@ final class ArticleEmbeddingListenerTest extends TestCase
     public function testSkipsDispatchWhenArticleAlreadyHasEmbedding(): void
     {
         $article = $this->createArticleWithId(42);
-        $article->setEmbedding('[0.1,0.2,0.3]');
+        $article->setEmbedding('[0.1,0.2,0.3]', 'test-model');
 
         $bus = $this->createMock(MessageBusInterface::class);
         $bus->expects(self::never())->method('dispatch');

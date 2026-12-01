@@ -18,15 +18,11 @@ final class ModelDiscoveryService implements ModelDiscoveryServiceInterface
 
     private const string CACHE_KEY_TOOL_CALLING = 'openrouter_tool_calling_models';
 
-    private const string CACHE_KEY_EMBEDDING = 'openrouter_embedding_models';
-
     private const int CACHE_TTL = 3600;
 
     private const string BREAKER_KEY_FREE = 'openrouter_cb';
 
     private const string BREAKER_KEY_TOOL_CALLING = 'openrouter_tool_calling_cb';
-
-    private const string BREAKER_KEY_EMBEDDING = 'openrouter_embedding_cb';
 
     private const int BREAKER_THRESHOLD = 3;
 
@@ -60,16 +56,6 @@ final class ModelDiscoveryService implements ModelDiscoveryServiceInterface
             self::BREAKER_KEY_TOOL_CALLING,
             'tool-calling',
             $this->fetchToolCallingModels(...),
-        );
-    }
-
-    public function discoverEmbeddingModels(): ModelIdCollection
-    {
-        return $this->discoverModels(
-            self::CACHE_KEY_EMBEDDING,
-            self::BREAKER_KEY_EMBEDDING,
-            'embedding',
-            $this->fetchEmbeddingModels(...),
         );
     }
 
@@ -347,31 +333,6 @@ final class ModelDiscoveryService implements ModelDiscoveryServiceInterface
 
         // A model that takes tools but no max_tokens can only answer with a tool call, never with text
         return in_array('tools', $parameters, true) && in_array('max_tokens', $parameters, true);
-    }
-
-    private function fetchEmbeddingModels(): ModelIdCollection
-    {
-        // OpenRouter does not list embedding models in /api/v1/models at all.
-        // Use hardcoded known free embedding models, filtering only by blocked list.
-        $knownEmbeddingModels = [
-            'nvidia/llama-nemotron-embed-vl-1b-v2:free',
-            'qwen/qwen3-embedding-0.6b:free',
-        ];
-
-        $blockedList = $this->blockedModels !== ''
-            ? array_map('trim', explode(',', $this->blockedModels))
-            : [];
-
-        $embeddingModels = [];
-        foreach ($knownEmbeddingModels as $modelId) {
-            if (in_array($modelId, $blockedList, true)) {
-                continue;
-            }
-
-            $embeddingModels[] = new ModelId($modelId);
-        }
-
-        return new ModelIdCollection($embeddingModels);
     }
 
     /**

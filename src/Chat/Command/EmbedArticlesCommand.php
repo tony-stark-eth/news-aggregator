@@ -6,6 +6,7 @@ namespace App\Chat\Command;
 
 use App\Article\Repository\ArticleRepositoryInterface;
 use App\Chat\Message\GenerateEmbeddingMessage;
+use App\Chat\Service\EmbeddingServiceInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -16,7 +17,7 @@ use Symfony\Component\Messenger\MessageBusInterface;
 
 #[AsCommand(
     name: 'app:embed-articles',
-    description: 'Dispatch embedding jobs for articles that do not have one',
+    description: 'Dispatch embedding jobs for articles without an embedding of the configured model',
 )]
 final class EmbedArticlesCommand extends Command
 {
@@ -25,6 +26,7 @@ final class EmbedArticlesCommand extends Command
     public function __construct(
         private readonly ArticleRepositoryInterface $articleRepository,
         private readonly MessageBusInterface $messageBus,
+        private readonly EmbeddingServiceInterface $embeddingService,
     ) {
         parent::__construct();
     }
@@ -44,16 +46,17 @@ final class EmbedArticlesCommand extends Command
         $dryRun = $input->getOption('dry-run') === true;
 
         $effectiveLimit = $limit > 0 ? $limit : 10_000;
-        $ids = $this->articleRepository->findIdsWithoutEmbeddings($effectiveLimit);
+        $model = $this->embeddingService->getModel();
+        $ids = $this->articleRepository->findIdsNeedingEmbedding($model, $effectiveLimit);
 
         if ($ids === []) {
-            $io->success('No articles need embeddings.');
+            $io->success(\sprintf('No articles need embeddings from %s.', $model));
 
             return Command::SUCCESS;
         }
 
         if ($dryRun) {
-            $io->info(\sprintf('Found %d articles without embeddings (dry run).', \count($ids)));
+            $io->info(\sprintf('Found %d articles without an embedding from %s (dry run).', \count($ids), $model));
 
             return Command::SUCCESS;
         }
@@ -62,7 +65,7 @@ final class EmbedArticlesCommand extends Command
             $this->messageBus->dispatch(new GenerateEmbeddingMessage($id));
         }
 
-        $io->success(\sprintf('Dispatched %d embedding jobs.', \count($ids)));
+        $io->success(\sprintf('Dispatched %d embedding jobs for %s.', \count($ids), $model));
 
         return Command::SUCCESS;
     }
