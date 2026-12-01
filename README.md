@@ -115,8 +115,8 @@ Copy `.env.example` to `.env.local` and adjust:
 | `NOTIFIER_CHATTER_DSN` | Notification transport DSN | see below |
 | `FETCH_DEFAULT_INTERVAL_MINUTES` | How often to fetch feeds | `60` |
 | `DISPLAY_LANGUAGES` | Comma-separated display languages | `en` |
-| `MERCURE_URL` | Internal Mercure hub URL (for publishing) | `https://php/.well-known/mercure` |
-| `MERCURE_PUBLIC_URL` | Public Mercure hub URL (for browser SSE) | `https://localhost:8443/.well-known/mercure` |
+| `MERCURE_URL` | Internal Mercure hub URL (for publishing) | `http://php/.well-known/mercure` |
+| `MERCURE_PUBLIC_URL` | Hub URL for browser SSE; a path is resolved against the page origin | `/.well-known/mercure` |
 | `MERCURE_JWT_SECRET` | JWT secret for Mercure publishing | `!ChangeThisMercureHubJWTSecretKey!` |
 | `QUEUE_ACCELERATE_THRESHOLD` | Queue depth to start using paid model | `20` |
 | `QUEUE_SKIP_FREE_THRESHOLD` | Queue depth to skip free models entirely | `50` |
@@ -294,6 +294,8 @@ New articles and enrichment completions are pushed to the browser in real time v
 - **In-place enrichment** — article cards update live when AI enrichment completes (category, summary, keywords appear without page reload)
 
 The browser connects via the native `EventSource` API. No WebSocket server or polling required.
+
+The web container and all three workers publish to the hub at `MERCURE_URL` (plain HTTP inside the compose network) and sign with `MERCURE_JWT_SECRET`; both must be the same for every service (`CADDY_MERCURE_URL` and `CADDY_MERCURE_JWT_SECRET` set them for all at once). The browser subscribes on the page's own origin, so the hub works under any host name or port without further configuration.
 
 ## Full-text Article Fetch
 

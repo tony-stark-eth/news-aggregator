@@ -22,7 +22,8 @@ function getMercureUrl(): string | null {
 }
 
 function subscribeToArticles(hubUrl: string): void {
-    const url = new URL(hubUrl);
+    // The hub URL is usually a path ("/.well-known/mercure"): resolve it against the page origin
+    const url = new URL(hubUrl, window.location.origin);
     url.searchParams.append('topic', TOPIC_ARTICLES);
 
     // Subscribe to enrichment updates for all visible articles

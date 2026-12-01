@@ -121,7 +121,7 @@ src/
 ## AI Integration
 
 - **Three-phase enrichment**: Phase 1 (sync in FetchSourceHandler) applies rule-based categorization, summarization, keywords, scoring. Phase 1.5 (async via `async_fulltext` transport) fetches full article content using Readability.php with per-domain rate limiting. Phase 2 (async via `async_enrich` transport) runs full AI enrichment + translation. Articles appear instantly with rule-based data, get full-text content, then upgrade in-place when AI completes. Full-text fetch failures never block the pipeline.
-- **Mercure SSE**: Real-time push via built-in FrankenPHP/Caddy Mercure hub. `MercurePublisherService` publishes article creation and enrichment completion events. Frontend uses native `EventSource` API to update article cards in-place and show "new articles" banner.
+- **Mercure SSE**: Real-time push via built-in FrankenPHP/Caddy Mercure hub. `MercurePublisherService` publishes article creation and enrichment completion events. Frontend uses native `EventSource` API to update article cards in-place and show "new articles" banner. Every worker must set `MERCURE_URL` and `MERCURE_JWT_SECRET` exactly like the `php` service (`ComposeMercureTest` enforces it; `HubPublishTest` publishes to the real hub).
 - **Primary model**: `openrouter/free` — auto-routes to best available free model, zero maintenance
 - **Fallback chain**: `ModelFailoverPlatform` (PlatformInterface decorator) chains free → minimax → glm → gpt-oss → qwen → nemotron → optional paid model
 - **Queue-aware routing**: When enrichment queue is deep, `ModelFailoverPlatform` skips free models to accelerate processing (configurable thresholds via `QUEUE_ACCELERATE_THRESHOLD` / `QUEUE_SKIP_FREE_THRESHOLD`)
@@ -151,8 +151,8 @@ src/
 | `NOTIFIER_CHATTER_DSN` | Notifier transport DSN | (optional — matches logged as `skipped` without it) |
 | `FETCH_DEFAULT_INTERVAL_MINUTES` | Default fetch interval (overridable via Settings UI) | `60` |
 | `DISPLAY_LANGUAGES` | Comma-separated display languages (overridable via Settings UI) | `en` |
-| `MERCURE_URL` | Internal Mercure hub URL (for publishing) | `https://php/.well-known/mercure` |
-| `MERCURE_PUBLIC_URL` | Public Mercure hub URL (for browser SSE) | `https://localhost:8443/.well-known/mercure` |
+| `MERCURE_URL` | Internal Mercure hub URL (for publishing) | `http://php/.well-known/mercure` |
+| `MERCURE_PUBLIC_URL` | Hub URL for browser SSE; a path is resolved against the page origin | `/.well-known/mercure` |
 | `MERCURE_JWT_SECRET` | JWT secret for Mercure publishing | `!ChangeThisMercureHubJWTSecretKey!` |
 | `FULL_TEXT_FETCH_ENABLED` | Enable full-text article fetching | `true` |
 | `FULL_TEXT_FETCH_TIMEOUT` | HTTP timeout for full-text fetch (seconds) | `15` |
