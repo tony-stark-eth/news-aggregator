@@ -104,6 +104,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Auto-fill language field when validation detects a language and the field is empty (#97)
 
 ### Fixed
+- Real-time updates never reached the browser (#246):
+  - The workers published to `https://php/.well-known/mercure`, but the hub has no certificate for that name, so every publish failed with "Failed to send an update". New-article banners and in-place card updates only appeared after a reload. All workers now use `http://php/.well-known/mercure`, the address the web container already used; the `.env` default changed accordingly.
+  - In production the `worker` and `fulltext-worker` services did not receive `MERCURE_JWT_SECRET`, so with a custom secret the hub would have rejected their updates. Every worker now gets the hub address and secret of the `php` service, in development and production.
+  - `MERCURE_PUBLIC_URL` now defaults to the path `/.well-known/mercure`, which the browser resolves against the page origin. The old default was built from `SERVER_NAME` and `HTTPS_PORT` and broke when `SERVER_NAME` listed several names or the app was opened under another host name.
+  - A compose regression test and an integration test that publishes to the real hub now fail when a service cannot publish.
 - Scheduled work silently never ran (#250):
   - No worker consumed the `maintenance` schedule, and the production worker did not consume the `fetch` schedule either. The `worker` service now consumes `scheduler_fetch` and `scheduler_maintenance` in both compose files
   - The workers restart every hour and the schedules counted their intervals from process start, so anything with an interval of an hour or more never came due: sources with the default 60-minute interval were never fetched, and the daily tasks would not have run even with a consumer. Both schedules now keep their state in PostgreSQL (new `cache_items` table) and run a task once after downtime instead of once per missed interval

@@ -90,8 +90,8 @@ See `docs/article-lifecycle.md` for the full Mermaid flowchart.
 | `OPENROUTER_PAID_FALLBACK_MODEL` | Paid model appended to failover chain | (empty) |
 | `NOTIFIER_CHATTER_DSN` | Notification transport DSN | `null://null` |
 | `DISPLAY_LANGUAGES` | Comma-separated display languages | `en` |
-| `MERCURE_URL` | Internal Mercure hub URL | `https://php/.well-known/mercure` |
-| `MERCURE_PUBLIC_URL` | Public Mercure hub URL (browser SSE) | `https://localhost:8443/.well-known/mercure` |
+| `MERCURE_URL` | Internal Mercure hub URL | `http://php/.well-known/mercure` |
+| `MERCURE_PUBLIC_URL` | Hub URL for browser SSE; a path is resolved against the page origin | `/.well-known/mercure` |
 | `MERCURE_JWT_SECRET` | JWT secret for Mercure publishing | (must set) |
 | `FULL_TEXT_FETCH_ENABLED` | Enable full-text article fetching | `true` |
 | `QUEUE_ACCELERATE_THRESHOLD` | Queue depth to start accelerating | `20` |
