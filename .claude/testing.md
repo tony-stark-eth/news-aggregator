@@ -65,7 +65,7 @@ Infection mutates code and checks if tests still pass. Common escaped mutants an
 4. **Test with multibyte strings** when code uses `mb_*` functions — choose input where `strlen` vs `mb_strlen` or `strtolower` vs `mb_strtolower` give different results
 5. **Test boundary values** for numeric comparisons — if code checks `$percent > 90`, test with exactly 90 (boundary) and 91 (above)
 6. **Verify return values from every code path** — if a method returns early on failure, assert that specific return
-7. **Closure-based `InMemoryPlatform`** — when you need to verify prompt content, use a closure that captures the input and asserts on it
+7. **Closure-based `MockPlatformFactory::createPlatform()`** — when you need to verify prompt content, pass a closure and read the prompt with `App\Tests\Support\MockPayload::userPrompt($payload)`. The closure receives the request payload (an array with a `messages` list), not the `MessageBag`; a closure that type-hints `MessageBag` throws, the service catches it and the test fails with an empty prompt
 
 ## CI Pipeline Order
 

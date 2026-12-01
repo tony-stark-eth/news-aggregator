@@ -11,15 +11,16 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Symfony\AI\Platform\Exception\RateLimitExceededException;
+use Symfony\AI\Platform\Model;
 use Symfony\AI\Platform\PlatformInterface;
-use Symfony\AI\Platform\Test\InMemoryPlatform;
+use Symfony\AI\Platform\Test\MockPlatformFactory;
 
 #[CoversClass(ModelFailoverPlatform::class)]
 final class ModelFailoverPlatformTest extends TestCase
 {
     public function testPaidFallbackIsUsedWhenAllFreeModelsFail(): void
     {
-        $paidPlatform = new InMemoryPlatform('paid response');
+        $paidPlatform = MockPlatformFactory::createPlatform('paid response');
 
         $innerPlatform = $this->createMock(PlatformInterface::class);
         $innerPlatform->method('invoke')
@@ -45,6 +46,20 @@ final class ModelFailoverPlatformTest extends TestCase
         self::assertSame('paid response', $result->asText());
     }
 
+    public function testAModelObjectContributesItsNameToTheChain(): void
+    {
+        $innerPlatform = $this->createMock(PlatformInterface::class);
+        $innerPlatform->expects(self::once())->method('invoke')
+            ->with('openrouter/free', 'test prompt')
+            ->willReturn(MockPlatformFactory::createPlatform('answer')->invoke('openrouter/free', 'test'));
+
+        $platform = new ModelFailoverPlatform($innerPlatform);
+
+        $result = $platform->invoke(new Model('openrouter/free'), 'test prompt');
+
+        self::assertSame('answer', $result->asText());
+    }
+
     public function testPaidFallbackSkippedWhenEnvVarEmpty(): void
     {
         $innerPlatform = $this->createMock(PlatformInterface::class);
@@ -64,7 +79,7 @@ final class ModelFailoverPlatformTest extends TestCase
     public function testPaidFallbackNotTriedWhenFreeModelSucceeds(): void
     {
         $platform = new ModelFailoverPlatform(
-            new InMemoryPlatform('free response'),
+            MockPlatformFactory::createPlatform('free response'),
             ['free/model-a'],
             'paid/model',
         );
@@ -100,7 +115,7 @@ final class ModelFailoverPlatformTest extends TestCase
             ->willReturnOnConsecutiveCalls(
                 self::throwException(new \RuntimeException('Some error with Rate limit in message')),
                 self::throwException(new \RuntimeException('Another error')),
-                new InMemoryPlatform('paid response')->invoke('paid/model', 'test'),
+                MockPlatformFactory::createPlatform('paid response')->invoke('paid/model', 'test'),
             );
 
         $logger = $this->createStub(LoggerInterface::class);
@@ -131,7 +146,7 @@ final class ModelFailoverPlatformTest extends TestCase
                 self::throwException(new \RuntimeException('fail 1')),
                 self::throwException(new \RuntimeException('fail 2')),
                 self::throwException(new \RuntimeException('fail 3')),
-                new InMemoryPlatform('paid response')->invoke('paid/model', 'test'),
+                MockPlatformFactory::createPlatform('paid response')->invoke('paid/model', 'test'),
             );
 
         $logger = $this->createStub(LoggerInterface::class);
@@ -161,7 +176,7 @@ final class ModelFailoverPlatformTest extends TestCase
         $innerPlatform->expects(self::exactly(2))->method('invoke')
             ->willReturnOnConsecutiveCalls(
                 self::throwException(new \RuntimeException('free failed')),
-                new InMemoryPlatform('paid response')->invoke('paid/model', 'test'),
+                MockPlatformFactory::createPlatform('paid response')->invoke('paid/model', 'test'),
             );
 
         $logger = $this->createMock(LoggerInterface::class);
@@ -192,7 +207,7 @@ final class ModelFailoverPlatformTest extends TestCase
         $queueDepth->expects(self::once())->method('getEnrichQueueDepth')->willReturn(35);
 
         // Accelerated: primary free succeeds, paid never tried
-        $innerPlatform = new InMemoryPlatform('free response');
+        $innerPlatform = MockPlatformFactory::createPlatform('free response');
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('info')
@@ -222,7 +237,7 @@ final class ModelFailoverPlatformTest extends TestCase
         $queueDepth->expects(self::once())->method('getEnrichQueueDepth')->willReturn(50);
 
         // Only paid model tried — exactly 1 invoke
-        $paidResult = new InMemoryPlatform('paid response')->invoke('paid/model', 'test');
+        $paidResult = MockPlatformFactory::createPlatform('paid response')->invoke('paid/model', 'test');
         $innerPlatform = $this->createMock(PlatformInterface::class);
         $innerPlatform->expects(self::once())->method('invoke')
             ->with('paid/model', 'test prompt', [])
@@ -255,7 +270,7 @@ final class ModelFailoverPlatformTest extends TestCase
         $queueDepth = $this->createMock(QueueDepthServiceInterface::class);
         $queueDepth->expects(self::once())->method('getEnrichQueueDepth')->willReturn(365);
 
-        $paidResult = new InMemoryPlatform('paid response')->invoke('paid/model', 'test');
+        $paidResult = MockPlatformFactory::createPlatform('paid response')->invoke('paid/model', 'test');
         $innerPlatform = $this->createMock(PlatformInterface::class);
         $innerPlatform->expects(self::once())->method('invoke')
             ->with('paid/model', 'test prompt', [])
@@ -312,7 +327,7 @@ final class ModelFailoverPlatformTest extends TestCase
             ->willReturnOnConsecutiveCalls(
                 self::throwException(new \RuntimeException('fail 1')),
                 self::throwException(new \RuntimeException('fail 2')),
-                new InMemoryPlatform('paid response')->invoke('paid/model', 'test'),
+                MockPlatformFactory::createPlatform('paid response')->invoke('paid/model', 'test'),
             );
 
         $platform = new ModelFailoverPlatform(
@@ -338,7 +353,7 @@ final class ModelFailoverPlatformTest extends TestCase
             ->willReturnOnConsecutiveCalls(
                 self::throwException(new \RuntimeException('fail 1')),
                 self::throwException(new \RuntimeException('fail 2')),
-                new InMemoryPlatform('paid response')->invoke('paid/model', 'test'),
+                MockPlatformFactory::createPlatform('paid response')->invoke('paid/model', 'test'),
             );
 
         $logger = $this->createStub(LoggerInterface::class);
@@ -369,7 +384,7 @@ final class ModelFailoverPlatformTest extends TestCase
         $innerPlatform->expects(self::exactly(2))->method('invoke')
             ->willReturnOnConsecutiveCalls(
                 self::throwException(new \RuntimeException('free failed')),
-                new InMemoryPlatform('paid response')->invoke('paid/model', 'test'),
+                MockPlatformFactory::createPlatform('paid response')->invoke('paid/model', 'test'),
             );
 
         $logger = $this->createStub(LoggerInterface::class);
@@ -394,7 +409,7 @@ final class ModelFailoverPlatformTest extends TestCase
         $queueDepth = $this->createMock(QueueDepthServiceInterface::class);
         $queueDepth->expects(self::once())->method('getEnrichQueueDepth')->willReturn(0);
 
-        $innerPlatform = new InMemoryPlatform('free response');
+        $innerPlatform = MockPlatformFactory::createPlatform('free response');
 
         $platform = new ModelFailoverPlatform(
             $innerPlatform,

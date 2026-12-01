@@ -15,7 +15,6 @@ use App\Shared\Service\SettingsServiceInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\AI\Agent\Agent;
 use Symfony\AI\Agent\InputProcessor\SystemPromptInputProcessor;
-use Symfony\AI\Agent\Toolbox\AgentProcessor;
 use Symfony\AI\Agent\Toolbox\ToolboxInterface;
 use Symfony\AI\Platform\Message\Message;
 use Symfony\AI\Platform\Message\MessageBag;
@@ -100,15 +99,14 @@ final readonly class ArticleChatService implements ArticleChatServiceInterface
     {
         [$platform, $model] = $this->buildPlatformAndModel();
 
-        $agentProcessor = new AgentProcessor($this->toolbox);
         $systemPrompt = new SystemPromptInputProcessor($this->getSystemPrompt(), $this->toolbox);
 
         $agent = new Agent(
             $platform,
             $model,
-            [$systemPrompt, $agentProcessor],
-            [$agentProcessor],
-            'article_chat',
+            [$systemPrompt],
+            name: 'article_chat',
+            toolbox: $this->toolbox,
         );
 
         return [$agent, $model];

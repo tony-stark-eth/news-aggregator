@@ -16,15 +16,14 @@ use App\Enrichment\ValueObject\CombinedEnrichmentResult;
 use App\Enrichment\ValueObject\EnrichmentResult;
 use App\Shared\AI\Service\ModelQualityTrackerInterface;
 use App\Shared\ValueObject\EnrichmentMethod;
+use App\Tests\Support\MockPayload;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
-use Symfony\AI\Platform\Message\MessageBag;
-use Symfony\AI\Platform\Message\UserMessage;
 use Symfony\AI\Platform\Model;
 use Symfony\AI\Platform\PlatformInterface;
-use Symfony\AI\Platform\Test\InMemoryPlatform;
+use Symfony\AI\Platform\Test\MockPlatformFactory;
 
 #[CoversClass(AiCombinedEnrichmentService::class)]
 #[UsesClass(CombinedEnrichmentResult::class)]
@@ -39,7 +38,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
             'keywords' => ['Google', 'Azure', 'developers'],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
         $tracker->expects(self::once())->method('recordAcceptance');
@@ -64,7 +63,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
             'keywords' => ['Google', 'Azure'],
         ], JSON_THROW_ON_ERROR) . "\n```";
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
         $tracker->expects(self::once())->method('recordAcceptance');
@@ -79,7 +78,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
 
     public function testFallsBackToIndividualOnJsonParseFailure(): void
     {
-        $platform = new InMemoryPlatform('not valid json at all');
+        $platform = MockPlatformFactory::createPlatform('not valid json at all');
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
         $tracker->expects(self::once())->method('recordRejection');
@@ -138,7 +137,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
             'keywords' => ['Keyword1', 'Keyword2'],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
         $tracker->expects(self::once())->method('recordAcceptance');
@@ -161,7 +160,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
             'keywords' => ['Keyword1'],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
         $tracker->expects(self::once())->method('recordAcceptance');
@@ -183,7 +182,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
             'summary' => 'A valid summary that passes all quality checks.',
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
         $tracker->expects(self::once())->method('recordAcceptance');
@@ -205,7 +204,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
             'keywords' => [],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
         $tracker->expects(self::once())->method('recordRejection');
@@ -227,7 +226,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
             'keywords' => ['Keyword'],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
         $tracker->expects(self::once())->method('recordAcceptance');
@@ -249,7 +248,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
             'keywords' => [$longKeyword, 'Valid'],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
         $service = $this->createService($platform);
 
         $result = $service->enrich('Title', 'Content');
@@ -267,7 +266,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
             'keywords' => [$keyword100],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
         $service = $this->createService($platform);
 
         $result = $service->enrich('Title', 'Content');
@@ -285,7 +284,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
             'keywords' => ['Keyword'],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
         $tracker->expects(self::once())->method('recordAcceptance');
@@ -315,7 +314,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
             'keywords' => ['Keyword'],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
         $tracker->expects(self::once())->method('recordAcceptance');
@@ -336,7 +335,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
             'keywords' => ['Keyword'],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
         $tracker->expects(self::once())->method('recordAcceptance');
@@ -357,7 +356,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
             'keywords' => ['  Google  ', '  Azure  '],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
         $service = $this->createService($platform);
 
         $result = $service->enrich('Title', 'Content');
@@ -373,7 +372,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
             'keywords' => ['  ', 'Valid'],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
         $service = $this->createService($platform);
 
         $result = $service->enrich('Title', 'Content');
@@ -392,7 +391,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
             'keywords' => [$keyword],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
         $service = $this->createService($platform);
 
         $result = $service->enrich('Title', 'Content');
@@ -412,7 +411,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
             'keywords' => [$keyword],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
         $service = $this->createService($platform);
 
         $result = $service->enrich('Title', 'Content');
@@ -430,7 +429,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
             'keywords' => ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf', 'Hotel'],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
         $service = $this->createService($platform);
 
         $result = $service->enrich('Title', 'Content');
@@ -449,7 +448,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
         ], JSON_THROW_ON_ERROR);
 
         // Add whitespace that requires trim
-        $platform = new InMemoryPlatform("  \n" . $json . "\n  ");
+        $platform = MockPlatformFactory::createPlatform("  \n" . $json . "\n  ");
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
         $tracker->expects(self::once())->method('recordAcceptance');
@@ -466,7 +465,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
     {
         // Mutation #32: MBString — mb_substr vs substr for truncation in log
         $longResponse = str_repeat('ä', 300);
-        $platform = new InMemoryPlatform($longResponse);
+        $platform = MockPlatformFactory::createPlatform($longResponse);
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
         $tracker->expects(self::once())->method('recordRejection');
@@ -490,7 +489,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
     public function testJsonParseFailureReturnNullStopsExecution(): void
     {
         // Mutation #33: ReturnRemoval of `return null` after JSON parse failure
-        $platform = new InMemoryPlatform('not json');
+        $platform = MockPlatformFactory::createPlatform('not json');
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
         $tracker->expects(self::once())->method('recordRejection');
@@ -514,7 +513,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
             'keywords' => [],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
         $tracker->expects(self::once())->method('recordAcceptance');
@@ -537,7 +536,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
             'keywords' => [],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
         $tracker->expects(self::once())->method('recordAcceptance');
@@ -558,7 +557,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
             'keywords' => ['ValidKeyword'],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
         $tracker->expects(self::once())->method('recordAcceptance');
@@ -581,7 +580,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
             'keywords' => ['Keyword'],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
         $tracker->expects(self::once())->method('recordAcceptance');
@@ -602,7 +601,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
             'keywords' => ['Keyword'],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
         $tracker->expects(self::once())->method('recordAcceptance');
@@ -621,7 +620,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
         // Mutation #37-41: Tests second part of || — category set but not string
         $response = '{"category": 123, "summary": "A valid summary that passes quality checks.", "keywords": ["KW"]}';
 
-        $platform = new InMemoryPlatform($response);
+        $platform = MockPlatformFactory::createPlatform($response);
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
         $tracker->expects(self::once())->method('recordAcceptance');
@@ -642,7 +641,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
             'keywords' => ['Keyword'],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
         $service = $this->createService($platform);
 
         $result = $service->enrich('Title', 'Content');
@@ -655,7 +654,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
         // Mutation #44: Tests second part of || — summary set but not string
         $response = '{"category": "tech", "summary": 123, "keywords": ["KW"]}';
 
-        $platform = new InMemoryPlatform($response);
+        $platform = MockPlatformFactory::createPlatform($response);
         $service = $this->createService($platform);
 
         $result = $service->enrich('Title', 'Content');
@@ -674,10 +673,8 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
             'summary' => 'A valid summary that passes all quality checks.',
             'keywords' => ['Keyword'],
         ], JSON_THROW_ON_ERROR);
-        $platform = new InMemoryPlatform(static function (Model $model, MessageBag $input) use (&$capturedPrompt, $json): string {
-            $userMessage = $input->getUserMessage();
-            \assert($userMessage instanceof UserMessage);
-            $capturedPrompt = $userMessage->asText();
+        $platform = MockPlatformFactory::createPlatform(static function (Model $model, mixed $payload) use (&$capturedPrompt, $json): string {
+            $capturedPrompt = MockPayload::userPrompt($payload);
 
             return $json;
         });
@@ -691,7 +688,6 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
         $result = $service->enrich('Title', 'Important article content here');
 
         self::assertSame('tech', $result->categorySlug);
-        \assert(is_string($capturedPrompt));
         self::assertStringContainsString('Important article content here', $capturedPrompt);
     }
 
@@ -706,7 +702,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
             'keywords' => ['Keyword'],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
         $tracker->expects(self::once())->method('recordAcceptance');
@@ -776,7 +772,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
             'keywords' => ['Keyword'],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform("\t  " . $json . "  \t");
+        $platform = MockPlatformFactory::createPlatform("\t  " . $json . "  \t");
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
         $tracker->expects(self::once())->method('recordAcceptance');
@@ -807,7 +803,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
 
     public function testLoggerInfoIncludesResponseAndModelContextOnJsonFailure(): void
     {
-        $platform = new InMemoryPlatform('bad json response text');
+        $platform = MockPlatformFactory::createPlatform('bad json response text');
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
         $tracker->expects(self::once())->method('recordRejection');
@@ -859,7 +855,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
             'sentiment_score' => 0.75,
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
         $service = $this->createService($platform);
 
         $result = $service->enrich('Google AI announcement', 'New AI model for developers');
@@ -875,7 +871,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
             'keywords' => ['Google', 'AI'],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
         $service = $this->createService($platform);
 
         $result = $service->enrich('Google AI announcement', 'New AI model for developers');
@@ -892,7 +888,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
             'sentiment_score' => 5.0,
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
         $service = $this->createService($platform);
 
         $result = $service->enrich('Google AI announcement', 'New AI model for developers');
@@ -909,7 +905,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
             'sentiment_score' => 'positive',
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
         $service = $this->createService($platform);
 
         $result = $service->enrich('Google AI announcement', 'New AI model for developers');
@@ -926,7 +922,7 @@ final class AiCombinedEnrichmentServiceTest extends TestCase
             'sentiment_score' => -0.8,
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
         $service = $this->createService($platform);
 
         $result = $service->enrich('Sanctions Announcement', 'The government announced new sanctions');

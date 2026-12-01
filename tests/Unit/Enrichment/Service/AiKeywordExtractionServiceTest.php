@@ -13,14 +13,14 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Symfony\AI\Platform\PlatformInterface;
-use Symfony\AI\Platform\Test\InMemoryPlatform;
+use Symfony\AI\Platform\Test\MockPlatformFactory;
 
 #[CoversClass(AiKeywordExtractionService::class)]
 final class AiKeywordExtractionServiceTest extends TestCase
 {
     public function testUsesAiWhenSuccessful(): void
     {
-        $platform = new InMemoryPlatform('Google, Artificial Intelligence, Developers');
+        $platform = MockPlatformFactory::createPlatform('Google, Artificial Intelligence, Developers');
 
         $service = new AiKeywordExtractionService(
             $platform,
@@ -71,7 +71,7 @@ final class AiKeywordExtractionServiceTest extends TestCase
 
     public function testFallsBackOnEmptyAiResponse(): void
     {
-        $platform = new InMemoryPlatform('');
+        $platform = MockPlatformFactory::createPlatform('');
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('info')
@@ -101,7 +101,7 @@ final class AiKeywordExtractionServiceTest extends TestCase
 
     public function testTrimsKeywords(): void
     {
-        $platform = new InMemoryPlatform(' Google ,  Azure , Cloud ');
+        $platform = MockPlatformFactory::createPlatform(' Google ,  Azure , Cloud ');
 
         $service = new AiKeywordExtractionService(
             $platform,
@@ -117,7 +117,7 @@ final class AiKeywordExtractionServiceTest extends TestCase
 
     public function testLimitsToMaxKeywords(): void
     {
-        $platform = new InMemoryPlatform('Alpha, Bravo, Charlie, Delta, Echo, Foxtrot, Golf, Hotel');
+        $platform = MockPlatformFactory::createPlatform('Alpha, Bravo, Charlie, Delta, Echo, Foxtrot, Golf, Hotel');
 
         $service = new AiKeywordExtractionService(
             $platform,
@@ -134,7 +134,7 @@ final class AiKeywordExtractionServiceTest extends TestCase
 
     public function testFiltersEmptyKeywordsAfterTrim(): void
     {
-        $platform = new InMemoryPlatform('Google, , , Azure');
+        $platform = MockPlatformFactory::createPlatform('Google, , , Azure');
 
         $service = new AiKeywordExtractionService(
             $platform,
@@ -151,7 +151,7 @@ final class AiKeywordExtractionServiceTest extends TestCase
     public function testFiltersKeywordsOver100Chars(): void
     {
         $longKeyword = str_repeat('x', 101);
-        $platform = new InMemoryPlatform("Google, {$longKeyword}, Azure");
+        $platform = MockPlatformFactory::createPlatform("Google, {$longKeyword}, Azure");
 
         $service = new AiKeywordExtractionService(
             $platform,
@@ -168,7 +168,7 @@ final class AiKeywordExtractionServiceTest extends TestCase
     public function testKeywordExactly100CharsIsAccepted(): void
     {
         $keyword100 = str_repeat('x', 100);
-        $platform = new InMemoryPlatform("Google, {$keyword100}");
+        $platform = MockPlatformFactory::createPlatform("Google, {$keyword100}");
 
         $service = new AiKeywordExtractionService(
             $platform,
@@ -185,7 +185,7 @@ final class AiKeywordExtractionServiceTest extends TestCase
 
     public function testFallbackCalledOnEmptyResult(): void
     {
-        $platform = new InMemoryPlatform(',,,'); // All empty after trim
+        $platform = MockPlatformFactory::createPlatform(',,,'); // All empty after trim
 
         $fallback = $this->createMock(KeywordExtractionServiceInterface::class);
         $fallback->expects(self::once())->method('extract')
@@ -206,7 +206,7 @@ final class AiKeywordExtractionServiceTest extends TestCase
 
     public function testKeywordsWithMbChars(): void
     {
-        $platform = new InMemoryPlatform('München, São Paulo, Café');
+        $platform = MockPlatformFactory::createPlatform('München, São Paulo, Café');
 
         $service = new AiKeywordExtractionService(
             $platform,
@@ -225,7 +225,7 @@ final class AiKeywordExtractionServiceTest extends TestCase
 
     public function testHandlesNullContent(): void
     {
-        $platform = new InMemoryPlatform('Keyword1, Keyword2');
+        $platform = MockPlatformFactory::createPlatform('Keyword1, Keyword2');
 
         $service = new AiKeywordExtractionService(
             $platform,
@@ -246,7 +246,7 @@ final class AiKeywordExtractionServiceTest extends TestCase
         // mb_substr(s, 0, 1000) returns all 1000 chars
         // substr(s, 0, 1000) returns only ~333 multibyte chars worth
         $multibyteContent = str_repeat('日', 999) . 'Z';
-        $platform = new InMemoryPlatform('Result');
+        $platform = MockPlatformFactory::createPlatform('Result');
 
         $service = new AiKeywordExtractionService(
             $platform,
@@ -267,7 +267,7 @@ final class AiKeywordExtractionServiceTest extends TestCase
         // mb_strlen = 100 <= 100 -> accepted
         // strlen = 300 > 100 -> would be rejected
         $keyword100mb = str_repeat('日', 100);
-        $platform = new InMemoryPlatform("Google, {$keyword100mb}");
+        $platform = MockPlatformFactory::createPlatform("Google, {$keyword100mb}");
 
         $service = new AiKeywordExtractionService(
             $platform,
@@ -286,7 +286,7 @@ final class AiKeywordExtractionServiceTest extends TestCase
     {
         // 101 multibyte chars -> mb_strlen = 101 > 100 -> rejected
         $keyword101mb = str_repeat('日', 101);
-        $platform = new InMemoryPlatform("Google, {$keyword101mb}, Azure");
+        $platform = MockPlatformFactory::createPlatform("Google, {$keyword101mb}, Azure");
 
         $service = new AiKeywordExtractionService(
             $platform,
@@ -303,7 +303,7 @@ final class AiKeywordExtractionServiceTest extends TestCase
     public function testArraySliceReturnsExactlyMaxKeywords(): void
     {
         // Verify keyword filter limits to 5 keywords max
-        $platform = new InMemoryPlatform('Alpha, Bravo, Charlie, Delta, Echo, Foxtrot, Golf');
+        $platform = MockPlatformFactory::createPlatform('Alpha, Bravo, Charlie, Delta, Echo, Foxtrot, Golf');
 
         $service = new AiKeywordExtractionService(
             $platform,
@@ -321,7 +321,7 @@ final class AiKeywordExtractionServiceTest extends TestCase
     public function testTrimCalledOnEachKeyword(): void
     {
         // Verify trim is applied (kills MethodCallRemoval on trim)
-        $platform = new InMemoryPlatform('  Padded  ,  Also Padded  ');
+        $platform = MockPlatformFactory::createPlatform('  Padded  ,  Also Padded  ');
 
         $service = new AiKeywordExtractionService(
             $platform,
@@ -340,9 +340,9 @@ final class AiKeywordExtractionServiceTest extends TestCase
     {
         // Kills IncrementInteger (0→1) and DecrementInteger (0→-1) on mb_substr start
         // Content starts with a specific char. If position changes, different content sent to AI.
-        // But since InMemoryPlatform returns fixed response, we can't detect the difference.
-        // These mutations are equivalent in test context with InMemoryPlatform.
-        $platform = new InMemoryPlatform('Result');
+        // But since the mock platform returns a fixed response, we can't detect the difference.
+        // These mutations are equivalent in test context with the mock platform.
+        $platform = MockPlatformFactory::createPlatform('Result');
 
         $service = new AiKeywordExtractionService(
             $platform,
@@ -364,9 +364,9 @@ final class AiKeywordExtractionServiceTest extends TestCase
         // When contentText is 'text':
         // Original: 'text' ?? '' = 'text'
         // Mutated: '' ?? 'text' = '' → content lost!
-        // But since we use InMemoryPlatform with fixed response, can't detect in output.
+        // But since we use the mock platform with a fixed response, can't detect in output.
         // Test at least that the service works with null content.
-        $platform = new InMemoryPlatform('Keyword');
+        $platform = MockPlatformFactory::createPlatform('Keyword');
 
         $service = new AiKeywordExtractionService(
             $platform,
@@ -386,7 +386,7 @@ final class AiKeywordExtractionServiceTest extends TestCase
         // Then parseKeywords would process the whitespace-padded string
         // " Google, AI " → split by comma → [" Google", " AI "]
         // trim() inside parseKeywords handles individual keywords, but outer trim handles newlines
-        $platform = new InMemoryPlatform("\n  Google, Azure  \n");
+        $platform = MockPlatformFactory::createPlatform("\n  Google, Azure  \n");
 
         $service = new AiKeywordExtractionService(
             $platform,
@@ -408,7 +408,7 @@ final class AiKeywordExtractionServiceTest extends TestCase
         // with only newlines and no commas, the newline becomes part of the keyword name.
         // Actually inner trim handles that too. This mutation may be equivalent,
         // but we add the test to satisfy the coverage requirement.
-        $platform = new InMemoryPlatform("  keyword1, keyword2  \n");
+        $platform = MockPlatformFactory::createPlatform("  keyword1, keyword2  \n");
 
         $service = new AiKeywordExtractionService(
             $platform,

@@ -34,7 +34,7 @@ final class ChatHistoryController
             } elseif ($message instanceof AssistantMessage) {
                 $history[] = [
                     'role' => 'assistant',
-                    'content' => $message->getContent() ?? '',
+                    'content' => $message->asText() ?? '',
                 ];
             }
         }

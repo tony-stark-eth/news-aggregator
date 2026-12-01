@@ -18,7 +18,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Symfony\AI\Platform\PlatformInterface;
-use Symfony\AI\Platform\Test\InMemoryPlatform;
+use Symfony\AI\Platform\Test\MockPlatformFactory;
 
 #[CoversClass(AiAlertEvaluationService::class)]
 #[UsesClass(EvaluationResult::class)]
@@ -26,7 +26,7 @@ final class AiAlertEvaluationServiceTest extends TestCase
 {
     public function testSuccessfulAiEvaluation(): void
     {
-        $platform = new InMemoryPlatform("SEVERITY: 8\nEXPLANATION: Critical vulnerability affecting enterprise systems");
+        $platform = MockPlatformFactory::createPlatform("SEVERITY: 8\nEXPLANATION: Critical vulnerability affecting enterprise systems");
         $service = new AiAlertEvaluationService($platform, new NullLogger());
 
         $result = $service->evaluate($this->createArticle(), $this->createRule());
@@ -39,7 +39,7 @@ final class AiAlertEvaluationServiceTest extends TestCase
 
     public function testParsesMinSeverity(): void
     {
-        $platform = new InMemoryPlatform("SEVERITY: 1\nEXPLANATION: Minor issue with no impact");
+        $platform = MockPlatformFactory::createPlatform("SEVERITY: 1\nEXPLANATION: Minor issue with no impact");
         $service = new AiAlertEvaluationService($platform, new NullLogger());
 
         $result = $service->evaluate($this->createArticle(), $this->createRule());
@@ -52,7 +52,7 @@ final class AiAlertEvaluationServiceTest extends TestCase
 
     public function testParsesMaxSeverity(): void
     {
-        $platform = new InMemoryPlatform("SEVERITY: 10\nEXPLANATION: Catastrophic failure imminent");
+        $platform = MockPlatformFactory::createPlatform("SEVERITY: 10\nEXPLANATION: Catastrophic failure imminent");
         $service = new AiAlertEvaluationService($platform, new NullLogger());
 
         $result = $service->evaluate($this->createArticle(), $this->createRule());
@@ -64,7 +64,7 @@ final class AiAlertEvaluationServiceTest extends TestCase
 
     public function testReturnsNullForSeverityZero(): void
     {
-        $platform = new InMemoryPlatform("SEVERITY: 0\nEXPLANATION: Nothing");
+        $platform = MockPlatformFactory::createPlatform("SEVERITY: 0\nEXPLANATION: Nothing");
         $service = new AiAlertEvaluationService($platform, new NullLogger());
 
         $result = $service->evaluate($this->createArticle(), $this->createRule());
@@ -74,7 +74,7 @@ final class AiAlertEvaluationServiceTest extends TestCase
 
     public function testReturnsNullForSeverityAboveTen(): void
     {
-        $platform = new InMemoryPlatform("SEVERITY: 11\nEXPLANATION: Something");
+        $platform = MockPlatformFactory::createPlatform("SEVERITY: 11\nEXPLANATION: Something");
         $service = new AiAlertEvaluationService($platform, new NullLogger());
 
         $result = $service->evaluate($this->createArticle(), $this->createRule());
@@ -84,7 +84,7 @@ final class AiAlertEvaluationServiceTest extends TestCase
 
     public function testReturnsNullForEmptyExplanation(): void
     {
-        $platform = new InMemoryPlatform("SEVERITY: 5\nEXPLANATION:  ");
+        $platform = MockPlatformFactory::createPlatform("SEVERITY: 5\nEXPLANATION:  ");
         $service = new AiAlertEvaluationService($platform, new NullLogger());
 
         $result = $service->evaluate($this->createArticle(), $this->createRule());
@@ -94,7 +94,7 @@ final class AiAlertEvaluationServiceTest extends TestCase
 
     public function testReturnsNullForMissingSeverity(): void
     {
-        $platform = new InMemoryPlatform('EXPLANATION: Something happened');
+        $platform = MockPlatformFactory::createPlatform('EXPLANATION: Something happened');
         $service = new AiAlertEvaluationService($platform, new NullLogger());
 
         $result = $service->evaluate($this->createArticle(), $this->createRule());
@@ -104,7 +104,7 @@ final class AiAlertEvaluationServiceTest extends TestCase
 
     public function testReturnsNullForMissingExplanation(): void
     {
-        $platform = new InMemoryPlatform('SEVERITY: 5');
+        $platform = MockPlatformFactory::createPlatform('SEVERITY: 5');
         $service = new AiAlertEvaluationService($platform, new NullLogger());
 
         $result = $service->evaluate($this->createArticle(), $this->createRule());
@@ -114,7 +114,7 @@ final class AiAlertEvaluationServiceTest extends TestCase
 
     public function testReturnsNullForGarbageResponse(): void
     {
-        $platform = new InMemoryPlatform("I don't know what to do with this");
+        $platform = MockPlatformFactory::createPlatform("I don't know what to do with this");
         $service = new AiAlertEvaluationService($platform, new NullLogger());
 
         $result = $service->evaluate($this->createArticle(), $this->createRule());
@@ -244,7 +244,7 @@ final class AiAlertEvaluationServiceTest extends TestCase
         $article = new Article('Critical Security Flaw', 'https://example.com/1', $source, new \DateTimeImmutable());
         // No summary set — getSummary() returns null, so title is used as fallback
 
-        $platform = new InMemoryPlatform("SEVERITY: 5\nEXPLANATION: Moderate issue detected");
+        $platform = MockPlatformFactory::createPlatform("SEVERITY: 5\nEXPLANATION: Moderate issue detected");
 
         $service = new AiAlertEvaluationService($platform, new NullLogger());
         $result = $service->evaluate($article, $this->createRule());
@@ -256,7 +256,7 @@ final class AiAlertEvaluationServiceTest extends TestCase
 
     public function testParsesResponseWithWhitespace(): void
     {
-        $platform = new InMemoryPlatform("  SEVERITY: 7  \n  EXPLANATION: Whitespace padded response  ");
+        $platform = MockPlatformFactory::createPlatform("  SEVERITY: 7  \n  EXPLANATION: Whitespace padded response  ");
         $service = new AiAlertEvaluationService($platform, new NullLogger());
 
         $result = $service->evaluate($this->createArticle(), $this->createRule());
@@ -345,7 +345,7 @@ final class AiAlertEvaluationServiceTest extends TestCase
     public function testParseResponseTrimsExplanation(): void
     {
         // Tests that trim() is called on the explanation
-        $platform = new InMemoryPlatform("SEVERITY: 5\nEXPLANATION:   Some explanation with spaces   ");
+        $platform = MockPlatformFactory::createPlatform("SEVERITY: 5\nEXPLANATION:   Some explanation with spaces   ");
         $service = new AiAlertEvaluationService($platform, new NullLogger());
 
         $result = $service->evaluate($this->createArticle(), $this->createRule());
@@ -357,7 +357,7 @@ final class AiAlertEvaluationServiceTest extends TestCase
     public function testParseResponseReturnsSeverityExactly(): void
     {
         // Kills ReturnValue mutations on severity and explanation
-        $platform = new InMemoryPlatform("SEVERITY: 3\nEXPLANATION: Moderate risk detected");
+        $platform = MockPlatformFactory::createPlatform("SEVERITY: 3\nEXPLANATION: Moderate risk detected");
         $service = new AiAlertEvaluationService($platform, new NullLogger());
 
         $result = $service->evaluate($this->createArticle(), $this->createRule());
@@ -398,7 +398,7 @@ final class AiAlertEvaluationServiceTest extends TestCase
     public function testParsesResponseWithLowercaseSeverityLabel(): void
     {
         // Kills PregMatchRemoveFlags — the /i flag allows case-insensitive matching
-        $platform = new InMemoryPlatform("severity: 6\nexplanation: Something happened");
+        $platform = MockPlatformFactory::createPlatform("severity: 6\nexplanation: Something happened");
         $service = new AiAlertEvaluationService($platform, new NullLogger());
 
         $result = $service->evaluate($this->createArticle(), $this->createRule());
@@ -410,7 +410,7 @@ final class AiAlertEvaluationServiceTest extends TestCase
 
     public function testParsesResponseWithMixedCaseLabels(): void
     {
-        $platform = new InMemoryPlatform("Severity: 4\nExplanation: Mixed case response");
+        $platform = MockPlatformFactory::createPlatform("Severity: 4\nExplanation: Mixed case response");
         $service = new AiAlertEvaluationService($platform, new NullLogger());
 
         $result = $service->evaluate($this->createArticle(), $this->createRule());
@@ -430,7 +430,7 @@ final class AiAlertEvaluationServiceTest extends TestCase
         $article->setSummary('This is a completely different summary from the title');
 
         // We can't easily verify the prompt content, but we verify the service works
-        $platform = new InMemoryPlatform("SEVERITY: 5\nEXPLANATION: Based on summary");
+        $platform = MockPlatformFactory::createPlatform("SEVERITY: 5\nEXPLANATION: Based on summary");
         $service = new AiAlertEvaluationService($platform, new NullLogger());
 
         $result = $service->evaluate($article, $this->createRule());
@@ -500,7 +500,7 @@ final class AiAlertEvaluationServiceTest extends TestCase
 
         // Use a platform that returns based on what's in the prompt
         // We can't directly inspect the prompt, but we verify the service works
-        $platform = new InMemoryPlatform("SEVERITY: 5\nEXPLANATION: Evaluated correctly");
+        $platform = MockPlatformFactory::createPlatform("SEVERITY: 5\nEXPLANATION: Evaluated correctly");
         $service = new AiAlertEvaluationService($platform, new NullLogger());
 
         $result = $service->evaluate($article, $this->createRule());
@@ -513,7 +513,7 @@ final class AiAlertEvaluationServiceTest extends TestCase
     {
         // Kills UnwrapTrim on $result->asText()
         // If trim is removed, leading/trailing whitespace in AI response could break parsing
-        $platform = new InMemoryPlatform("  \n  SEVERITY: 7\nEXPLANATION: Issue found  \n  ");
+        $platform = MockPlatformFactory::createPlatform("  \n  SEVERITY: 7\nEXPLANATION: Issue found  \n  ");
         $service = new AiAlertEvaluationService($platform, new NullLogger());
 
         $result = $service->evaluate($this->createArticle(), $this->createRule());
@@ -526,7 +526,7 @@ final class AiAlertEvaluationServiceTest extends TestCase
     {
         // Kills UnwrapTrim on $explanationMatch[1]
         // Without trim, explanation would have trailing whitespace
-        $platform = new InMemoryPlatform("SEVERITY: 5\nEXPLANATION:   padded explanation   ");
+        $platform = MockPlatformFactory::createPlatform("SEVERITY: 5\nEXPLANATION:   padded explanation   ");
         $service = new AiAlertEvaluationService($platform, new NullLogger());
 
         $result = $service->evaluate($this->createArticle(), $this->createRule());
@@ -646,7 +646,7 @@ final class AiAlertEvaluationServiceTest extends TestCase
         // Response where SEVERITY is on first line preceded by whitespace.
         // The regex searches the full string, so trim on the full response is
         // technically equivalent. But we verify correctness with tight assertion.
-        $platform = new InMemoryPlatform("  SEVERITY: 9\nEXPLANATION: Trimmed correctly  ");
+        $platform = MockPlatformFactory::createPlatform("  SEVERITY: 9\nEXPLANATION: Trimmed correctly  ");
         $service = new AiAlertEvaluationService($platform, new NullLogger());
 
         $result = $service->evaluate($this->createArticle(), $this->createRule());
@@ -661,7 +661,7 @@ final class AiAlertEvaluationServiceTest extends TestCase
         // Explanation field captured by regex has trailing whitespace.
         // Without trim on line 78: explanation = "  Important finding  " (with spaces)
         // With trim on line 78: explanation = "Important finding"
-        $platform = new InMemoryPlatform("SEVERITY: 6\nEXPLANATION:   Important finding  ");
+        $platform = MockPlatformFactory::createPlatform("SEVERITY: 6\nEXPLANATION:   Important finding  ");
         $service = new AiAlertEvaluationService($platform, new NullLogger());
 
         $result = $service->evaluate($this->createArticle(), $this->createRule());

@@ -11,7 +11,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Symfony\AI\Platform\PlatformInterface;
-use Symfony\AI\Platform\Test\InMemoryPlatform;
+use Symfony\AI\Platform\Test\MockPlatformFactory;
 
 #[CoversClass(AiDeduplicationService::class)]
 final class AiDeduplicationServiceTest extends TestCase
@@ -78,7 +78,7 @@ final class AiDeduplicationServiceTest extends TestCase
     {
         $ruleBased = $this->createStub(DeduplicationServiceInterface::class);
 
-        $platform = new InMemoryPlatform('yes, they are about the same event');
+        $platform = MockPlatformFactory::createPlatform('yes, they are about the same event');
 
         $service = new AiDeduplicationService($ruleBased, $platform, new NullLogger());
 
@@ -89,7 +89,7 @@ final class AiDeduplicationServiceTest extends TestCase
     {
         $ruleBased = $this->createStub(DeduplicationServiceInterface::class);
 
-        $platform = new InMemoryPlatform('no, they are different');
+        $platform = MockPlatformFactory::createPlatform('no, they are different');
 
         $service = new AiDeduplicationService($ruleBased, $platform, new NullLogger());
 
@@ -104,7 +104,7 @@ final class AiDeduplicationServiceTest extends TestCase
         // With trim: "yes" → starts with "yes" → duplicate
         $ruleBased = $this->createStub(DeduplicationServiceInterface::class);
 
-        $platform = new InMemoryPlatform('  yes, they cover the same event  ');
+        $platform = MockPlatformFactory::createPlatform('  yes, they cover the same event  ');
 
         $service = new AiDeduplicationService($ruleBased, $platform, new NullLogger());
 
@@ -121,7 +121,7 @@ final class AiDeduplicationServiceTest extends TestCase
         // The mutation is practically equivalent here.
         $ruleBased = $this->createStub(DeduplicationServiceInterface::class);
 
-        $platform = new InMemoryPlatform('YES');
+        $platform = MockPlatformFactory::createPlatform('YES');
 
         $service = new AiDeduplicationService($ruleBased, $platform, new NullLogger());
 
