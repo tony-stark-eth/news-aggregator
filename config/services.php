@@ -45,6 +45,7 @@ use App\Notification\Command\LoadAlertRulesCommand;
 use App\Notification\Service\AiAlertEvaluationService;
 use App\Notification\Service\NotificationDispatchService;
 use App\Shared\AI\Command\AiSmokeTestCommand;
+use App\Shared\AI\EventListener\MissingApiKeyWarningListener;
 use App\Shared\AI\Platform\ModelFailoverPlatform;
 use App\Shared\AI\Service\ModelDiscoveryService;
 use App\Shared\Controller\AiStatsController;
@@ -211,6 +212,10 @@ return static function (ContainerConfigurator $container): void {
     // Wire OpenRouter API key and the single embedding model for embedding requests
     $services->set(EmbeddingService::class)
         ->arg('$model', '%env(string:OPENROUTER_EMBEDDING_MODEL)%')
+        ->arg('$openRouterApiKey', '%env(string:OPENROUTER_API_KEY)%');
+
+    // Warns at worker start when the enrichment worker runs without an API key
+    $services->set(MissingApiKeyWarningListener::class)
         ->arg('$openRouterApiKey', '%env(string:OPENROUTER_API_KEY)%');
 
     // Wire AI stats controller with blocked models and paid fallback model

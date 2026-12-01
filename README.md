@@ -413,6 +413,8 @@ make hooks           # Install git hooks
 make ts-build        # Compile TypeScript
 ```
 
+Start the stack with `make up`: it passes `.env.local` to Compose (`docker compose --env-file .env.local`), so values that Compose itself needs (`SERVER_NAME`, `HTTP_PORT`, `HTTPS_PORT`, `POSTGRES_*`) take effect. Application settings such as `OPENROUTER_API_KEY` are read from `.env.local` by Symfony in every container, with or without that flag.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).

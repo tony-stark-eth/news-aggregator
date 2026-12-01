@@ -108,6 +108,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Auto-fill language field when validation detects a language and the field is empty (#97)
 
 ### Fixed
+- Development stack started without `--env-file .env.local` ran the enrichment worker without the OpenRouter key (#260):
+  - The development workers no longer receive application settings (`OPENROUTER_*`, `FULL_TEXT_*`) from Compose; Symfony Dotenv reads them from `.env` and `.env.local`. Compose passed `OPENROUTER_API_KEY=""`, which wins over Dotenv, so every article was enriched by rules only, without any error.
+  - The worker that consumes the enrichment queue logs one warning at start when the key is empty.
+  - Workers no longer inherit the web server healthcheck of the image (they always reported unhealthy, so `docker compose up --wait`, `make up` and the weekly security workflow failed).
+  - The web healthcheck now reaches the application: `http://localhost/health` answered with a redirect to HTTPS, which `curl -f` accepts.
 - Article embeddings and semantic search were dead because OpenRouter renamed its free embedding models (#247):
   - One embedding model, configured with `OPENROUTER_EMBEDDING_MODEL` (default `nvidia/nemotron-3.5-embed-1b:free`, 2048 dimensions). The hard-coded list with a second model is gone: vectors of different models are not comparable, so a fallback model would have corrupted the search.
   - The model is stored per article (`article.embedding_model`, migration `Version20261201210000`; existing vectors are labelled with the old model). Semantic search only compares vectors of the configured model.
