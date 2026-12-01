@@ -13,11 +13,12 @@ return RectorConfig::configure()
         __DIR__ . '/src',
         __DIR__ . '/tests',
     ])
+    // Rector 2.9 removed the SetList::PHP_84 constant (the set itself still exists) and
+    // SetList::EARLY_RETURN (its remaining rules now ship in CODE_QUALITY).
     ->withSets([
-        SetList::PHP_84,
+        __DIR__ . '/vendor/rector/rector/config/set/php84.php',
         SetList::CODE_QUALITY,
         SetList::DEAD_CODE,
-        SetList::EARLY_RETURN,
         SetList::TYPE_DECLARATION,
     ])
     ->withComposerBased(

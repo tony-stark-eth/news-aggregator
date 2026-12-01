@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+
 use CmsIg\Seal\Integration\Symfony\SealBundle;
 use Doctrine\Bundle\DoctrineBundle\DoctrineBundle;
 use Doctrine\Bundle\MigrationsBundle\DoctrineMigrationsBundle;

@@ -45,7 +45,6 @@ parameters:
         param: 100
         property: 100
         constant: 100
-        declare: 100
 
     symfony:
         containerXmlPath: var/cache/dev/App_KernelDevDebugContainer.xml
