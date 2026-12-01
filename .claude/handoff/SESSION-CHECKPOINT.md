@@ -6,7 +6,7 @@
 
 ## Where We Stopped
 
-*Updated 2026-12-01, during package 2 (#248, #249, #250 merged; #246 in review; next: Mercure protocol 1.0).*
+*Updated 2026-12-01, during package 2 (#248, #249, #250, #246 merged; #256 Mercure protocol 1.0 in review; next: package 3).*
 
 Claude leads development autonomously since 2026-12-01 (PRs and merges without asking; the user contributes ideas). Rollback tag before this phase: `pre-upgrade-2026-12-01`.
 
@@ -29,8 +29,8 @@ Package order (one PR each, CI green, browser check, then merge; strictly one af
    - ~~#248 search reindex memory~~ — merged (#251).
    - ~~#249 one search index for web container and workers~~ — merged (#252).
    - ~~#250 scheduled work never ran~~ — merged (#254): worker consumes `scheduler_fetch` and `scheduler_maintenance` (dev and prod); both schedules are stateful (DBAL cache pool `scheduler_state.cache`, table `cache_items`) because the hourly worker restart reset every interval (60-minute sources were never fetched); cleanup rewritten (`ExpiredArticleRemover`: batches, dependent rows first, bookmarked articles kept, search index cleaned). Backfills removed from the schedule, follow-up #253 (queue-aware). Local stack: retention set to 3650 days for articles and logs (user decision, `setting` table), so nothing is deleted locally.
-   - #246 Mercure — PR open: all workers publish to `http://php/.well-known/mercure` with the hub's secret (dev and prod, `ComposeMercureTest`), `MERCURE_PUBLIC_URL` is the path `/.well-known/mercure` (browser resolves it against the page origin), `HubPublishTest` publishes to the real hub. Verified in the browser: banner and in-place card update arrive by SSE.
-   - Mercure protocol 1.0 (own issue and PR, after #246): remove `protocol_version_compatibility 8` and `ProtocolVersion::Legacy` (Caddyfile `issuer` block as in dunglas/symfony-docker, bundle `jwt.claims` iss/sub/client_id, browser `?match=` instead of `?topic=` in `mercure-updates.ts` and `templates/chat/index.html.twig`).
+   - ~~#246 Mercure~~ — merged (#255): all workers publish to `http://php/.well-known/mercure` with the hub's secret (dev and prod, `ComposeMercureTest`), `MERCURE_PUBLIC_URL` is the path `/.well-known/mercure`, `HubPublishTest` publishes to the real hub.
+   - #256 Mercure protocol 1.0 — PR open: Caddyfile `issuer https://news-aggregator.internal { publisher/subscriber jwt }` without compatibility mode, bundle `jwt.claims` (iss, sub, client_id), browser `match=` instead of `topic=` (dashboard and chat), `MercureProtocolTest`. Hub and workers must restart together.
 3. `symfony/ai-*` 0.6 → 0.15 (pinned to `^0.6.0` for now; `symfony/ai-chat` is marked abandoned). Include #247: both free OpenRouter embedding models return 404.
 4. PHP 8.5, pin the FrankenPHP base image (the floating `1-php8.4` tag caused the hub 1.x surprise), GitHub Actions bumps (Dependabot #16–#19, #232).
 5. Product-owner agent with the five personas from the analysis; commit the analysis; update PITCH.md claims that no longer hold (section 7 of the analysis).
