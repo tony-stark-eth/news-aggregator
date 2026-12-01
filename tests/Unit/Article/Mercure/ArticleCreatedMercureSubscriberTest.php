@@ -13,6 +13,8 @@ use App\Source\Entity\Source;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use ReflectionMethod;
+use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 
 #[CoversClass(ArticleCreatedMercureSubscriber::class)]
 #[UsesClass(ArticleCreated::class)]
@@ -20,10 +22,11 @@ final class ArticleCreatedMercureSubscriberTest extends TestCase
 {
     public function testSubscribesToArticleCreatedEvent(): void
     {
-        $events = ArticleCreatedMercureSubscriber::getSubscribedEvents();
+        $attributes = new ReflectionMethod(ArticleCreatedMercureSubscriber::class, 'onArticleCreated')
+            ->getAttributes(AsEventListener::class);
 
-        self::assertArrayHasKey(ArticleCreated::class, $events);
-        self::assertSame('onArticleCreated', $events[ArticleCreated::class]);
+        self::assertCount(1, $attributes);
+        self::assertSame(ArticleCreated::class, $attributes[0]->newInstance()->event);
     }
 
     public function testOnArticleCreatedPublishesMercureUpdate(): void

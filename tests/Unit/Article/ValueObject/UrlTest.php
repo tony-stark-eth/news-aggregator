@@ -22,7 +22,7 @@ final class UrlTest extends TestCase
     public function testConstructorRejectsInvalidUrl(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Invalid URL: "not-a-url"');
+        $this->expectExceptionMessageIsOrContains('Invalid URL: "not-a-url"');
 
         new Url('not-a-url');
     }

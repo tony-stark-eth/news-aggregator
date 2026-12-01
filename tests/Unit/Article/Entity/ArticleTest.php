@@ -105,7 +105,7 @@ final class ArticleTest extends TestCase
         $article = $this->createArticle();
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Score must be between 0.0 and 1.0');
+        $this->expectExceptionMessageIsOrContains('Score must be between 0.0 and 1.0');
         $article->setScore(1.01);
     }
 
@@ -114,7 +114,7 @@ final class ArticleTest extends TestCase
         $article = $this->createArticle();
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Score must be between 0.0 and 1.0');
+        $this->expectExceptionMessageIsOrContains('Score must be between 0.0 and 1.0');
         $article->setScore(-0.1);
     }
 
@@ -140,7 +140,7 @@ final class ArticleTest extends TestCase
         $article = $this->createArticle();
 
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('Invalid enrichment status transition from null to complete');
+        $this->expectExceptionMessageIsOrContains('Invalid enrichment status transition from null to complete');
         $article->setEnrichmentStatus(EnrichmentStatus::Complete);
     }
 
@@ -151,7 +151,7 @@ final class ArticleTest extends TestCase
         $article->setEnrichmentStatus(EnrichmentStatus::Complete);
 
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('Invalid enrichment status transition from complete to pending');
+        $this->expectExceptionMessageIsOrContains('Invalid enrichment status transition from complete to pending');
         $article->setEnrichmentStatus(EnrichmentStatus::Pending);
     }
 
@@ -161,7 +161,7 @@ final class ArticleTest extends TestCase
         $article->setEnrichmentStatus(EnrichmentStatus::Pending);
 
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('Invalid enrichment status transition from pending to pending');
+        $this->expectExceptionMessageIsOrContains('Invalid enrichment status transition from pending to pending');
         $article->setEnrichmentStatus(EnrichmentStatus::Pending);
     }
 
@@ -231,7 +231,7 @@ final class ArticleTest extends TestCase
         $article = $this->createArticle();
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Sentiment score must be between -1.0 and 1.0');
+        $this->expectExceptionMessageIsOrContains('Sentiment score must be between -1.0 and 1.0');
         $article->setSentimentScore(1.01);
     }
 
@@ -240,7 +240,7 @@ final class ArticleTest extends TestCase
         $article = $this->createArticle();
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Sentiment score must be between -1.0 and 1.0');
+        $this->expectExceptionMessageIsOrContains('Sentiment score must be between -1.0 and 1.0');
         $article->setSentimentScore(-1.01);
     }
 

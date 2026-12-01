@@ -201,7 +201,7 @@ final class OpmlImportServiceTest extends TestCase
     public function testImportThrowsOnInvalidXml(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Invalid OPML: could not parse XML.');
+        $this->expectExceptionMessageIsOrContains('Invalid OPML: could not parse XML.');
 
         $this->service->import('not valid xml <<>>');
     }

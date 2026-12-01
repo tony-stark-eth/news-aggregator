@@ -8,6 +8,8 @@ use App\Shared\Twig\ColorContrastExtension;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use ReflectionMethod;
+use Twig\Attribute\AsTwigFilter;
 
 #[CoversClass(ColorContrastExtension::class)]
 final class ColorContrastExtensionTest extends TestCase
@@ -19,12 +21,13 @@ final class ColorContrastExtensionTest extends TestCase
         $this->extension = new ColorContrastExtension();
     }
 
-    public function testGetFiltersReturnsContrastTextColorFilter(): void
+    public function testRegistersContrastTextColorFilter(): void
     {
-        $filters = $this->extension->getFilters();
+        $attributes = new ReflectionMethod(ColorContrastExtension::class, 'contrastTextColor')
+            ->getAttributes(AsTwigFilter::class);
 
-        self::assertCount(1, $filters);
-        self::assertSame('contrast_text_color', $filters[0]->getName());
+        self::assertCount(1, $attributes);
+        self::assertSame('contrast_text_color', $attributes[0]->newInstance()->name);
     }
 
     #[DataProvider('contrastColorProvider')]

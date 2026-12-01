@@ -15,6 +15,7 @@ use App\User\Repository\UserArticleBookmarkRepositoryInterface;
 use App\User\Repository\UserArticleReadRepositoryInterface;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\FrameworkBundle\Controller\ControllerHelper;
 use Symfony\Component\Clock\MockClock;
@@ -40,9 +41,9 @@ final class DashboardControllerTest extends TestCase
     private MockObject $userArticleReadRepository;
 
     /**
-     * @var UserArticleBookmarkRepositoryInterface&MockObject
+     * @var UserArticleBookmarkRepositoryInterface&Stub
      */
-    private MockObject $userArticleBookmarkRepository;
+    private Stub $userArticleBookmarkRepository;
 
     /**
      * @var SourceRepositoryInterface&MockObject
@@ -68,7 +69,7 @@ final class DashboardControllerTest extends TestCase
         $this->controllerHelper = $this->createMock(ControllerHelper::class);
         $this->articleRepository = $this->createMock(ArticleRepositoryInterface::class);
         $this->userArticleReadRepository = $this->createMock(UserArticleReadRepositoryInterface::class);
-        $this->userArticleBookmarkRepository = $this->createMock(UserArticleBookmarkRepositoryInterface::class);
+        $this->userArticleBookmarkRepository = $this->createStub(UserArticleBookmarkRepositoryInterface::class);
         $this->sourceRepository = $this->createMock(SourceRepositoryInterface::class);
         $this->categoryRepository = $this->createMock(CategoryRepositoryInterface::class);
         $this->notificationLogRepository = $this->createMock(NotificationLogRepositoryInterface::class);

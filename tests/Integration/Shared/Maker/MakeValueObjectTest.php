@@ -48,7 +48,7 @@ final class MakeValueObjectTest extends AbstractMakerTestCase
     public function testRejectsNameWithoutContext(): void
     {
         $this->expectException(\Exception::class);
-        $this->expectExceptionMessage('must contain a context prefix');
+        $this->expectExceptionMessageIsOrContains('must contain a context prefix');
 
         $this->runMakerCommand(self::COMMAND, 'FlatName');
     }
