@@ -27,7 +27,7 @@ final class GenerateEmbeddingHandlerTest extends TestCase
         $article = $this->createArticle(42, 'Test Title', 'Test Summary', ['php', 'symfony']);
         $repository = $this->createMock(ArticleRepositoryInterface::class);
         $repository->expects(self::once())->method('findById')->with(42)->willReturn($article);
-        $repository->expects(self::once())->method('save')->with($article, flush: true);
+        $repository->expects(self::once())->method('save')->with($article, true);
 
         $embeddingService = $this->createMock(EmbeddingServiceInterface::class);
         $embeddingService->expects(self::once())->method('embed')

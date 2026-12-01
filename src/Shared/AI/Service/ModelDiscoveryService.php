@@ -366,7 +366,7 @@ final class ModelDiscoveryService implements ModelDiscoveryServiceInterface
     }
 
     /**
-     * @param array{pricing: array{prompt: string, completion: string}} $model
+     * @param array{pricing: array{prompt: string, completion: string}, ...} $model
      */
     private function isFreeModel(array $model): bool
     {

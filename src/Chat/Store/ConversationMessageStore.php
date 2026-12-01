@@ -129,7 +129,7 @@ final class ConversationMessageStore implements ConversationMessageStoreInterfac
     }
 
     /**
-     * @param array{content?: string, contentAsBase64?: list<array{content?: string}>} $message
+     * @param array{content?: string, contentAsBase64?: list<array{content?: string}>, ...} $message
      */
     private function extractUserText(array $message): string
     {
