@@ -32,8 +32,9 @@ services:
         protocol: udp
     healthcheck:
       # "localhost" is the HTTPS site and answers plain HTTP with a redirect, which curl -f accepts
-      # without ever reaching the application; the "php" site is served over HTTP (see SERVER_NAME)
-      test: ["CMD", "curl", "-fsS", "-H", "Host: php", "http://localhost/health"]
+      # without ever reaching the application; the "php" site is served over HTTP (see SERVER_NAME).
+      # PHP instead of curl: the production image has no curl
+      test: ["CMD", "php", "-r", "exit(false === @file_get_contents('http://localhost/health', false, stream_context_create(['http' => ['header' => 'Host: php', 'timeout' => 4]])) ? 1 : 0);"]
       interval: 10s
       timeout: 5s
       retries: 3
@@ -56,7 +57,6 @@ services:
       retries: 10
     volumes:
       - database_data:/var/lib/postgresql/data:rw
-      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
 
   pgbouncer:
     image: edoburu/pgbouncer:latest

@@ -38,6 +38,13 @@ if [ "$1" = 'frankenphp' ] || [ "$1" = 'php' ] || [ "$1" = 'bin/console' ]; then
 		fi
 	fi
 
+	# Create the queue tables once, here: the workers start when this container is healthy. Left to
+	# auto-setup, the workers of a new installation all create the table at the same moment and one
+	# of them fails on the duplicate.
+	if [ "$1" = 'frankenphp' ]; then
+		php bin/console messenger:setup-transports --no-interaction
+	fi
+
 	# Bring the search index up to date (Loupe data lives in a Docker volume, lost on rebuild).
 	# Runs in the background so the web server does not wait for it: unchanged articles are
 	# skipped within seconds, but building an empty index takes minutes for a large database.

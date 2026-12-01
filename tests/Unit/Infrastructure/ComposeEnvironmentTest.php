@@ -44,13 +44,7 @@ final class ComposeEnvironmentTest extends TestCase
     #[DataProvider('provideWorkerComposeFiles')]
     public function testWorkersDoNotInheritTheWebServerHealthcheck(string $file): void
     {
-        $workers = array_filter(
-            $this->services($file),
-            fn (mixed $service): bool => str_contains($this->commandOf($service), 'messenger:consume'),
-        );
-        self::assertNotSame([], $workers, sprintf('%s defines no messenger workers', $file));
-
-        foreach ($workers as $name => $service) {
+        foreach ($this->workers($file) as $name => $service) {
             self::assertIsArray($service);
             self::assertSame(
                 [
@@ -70,10 +64,60 @@ final class ComposeEnvironmentTest extends TestCase
         $test = $web['healthcheck']['test'] ?? null;
         self::assertIsArray($test);
 
-        // http://localhost answers with a redirect to HTTPS, which "curl -f" accepts as healthy
-        self::assertContains('Host: php', $test);
-        self::assertContains('http://localhost/health', $test);
+        $command = implode(' ', array_filter($test, \is_string(...)));
+
+        // The production image has no curl
+        self::assertSame(['CMD', 'php', '-r'], \array_slice($test, 0, 3));
+        // http://localhost answers with a redirect to HTTPS; the "php" site is served over HTTP
+        self::assertStringContainsString("'http://localhost/health'", $command);
+        self::assertStringContainsString("'header' => 'Host: php'", $command);
         self::assertStringContainsString('php:80', $this->environmentOf($web)['SERVER_NAME'] ?? '');
+    }
+
+    #[DataProvider('provideWorkerComposeFiles')]
+    public function testWorkersStartWhenTheWebContainerIsHealthy(string $file): void
+    {
+        // The web container migrates the database and creates the queue tables; workers that start
+        // next to it on a new installation race for the same tables and one of them fails
+        foreach ($this->workers($file) as $name => $service) {
+            self::assertIsArray($service);
+            self::assertSame(
+                [
+                    'php' => [
+                        'condition' => 'service_healthy',
+                    ],
+                ],
+                $service['depends_on'] ?? null,
+                sprintf('%s: service "%s" must wait for a healthy php service', $file, $name),
+            );
+        }
+    }
+
+    public function testProductionContainersReceiveTheSettingsFile(): void
+    {
+        // The production image contains no .env.local: what Compose does not pass does not exist
+        $services = $this->services('compose.prod.yaml');
+        self::assertCount(4, $services);
+
+        foreach ($services as $name => $service) {
+            self::assertIsArray($service);
+            self::assertSame(
+                ['${APP_ENV_FILE:-.env.local}'],
+                $service['env_file'] ?? null,
+                sprintf('compose.prod.yaml: service "%s" must receive the settings file', $name),
+            );
+            // A settings file copied from .env.example says APP_ENV=dev; "environment" wins
+            self::assertSame('prod', $this->environmentOf($service)['APP_ENV'] ?? null, sprintf('service "%s"', $name));
+        }
+    }
+
+    public function testProductionRefusesToStartWithoutItsSecrets(): void
+    {
+        $web = $this->environmentOf($this->services('compose.prod.yaml')['php'] ?? null);
+
+        self::assertStringStartsWith('${APP_SECRET:?', $web['APP_SECRET'] ?? '');
+        // An empty key makes the Mercure hub, and with it the web server, fail at start
+        self::assertStringStartsWith('${CADDY_MERCURE_JWT_SECRET:?', $web['MERCURE_PUBLISHER_JWT_KEY'] ?? '');
     }
 
     /**
@@ -83,6 +127,20 @@ final class ComposeEnvironmentTest extends TestCase
     {
         yield 'development' => ['compose.override.yaml'];
         yield 'production' => ['compose.prod.yaml'];
+    }
+
+    /**
+     * @return non-empty-array<string, mixed> the messenger worker services of a compose file
+     */
+    private function workers(string $file): array
+    {
+        $workers = array_filter(
+            $this->services($file),
+            fn (mixed $service): bool => str_contains($this->commandOf($service), 'messenger:consume'),
+        );
+        self::assertNotSame([], $workers, sprintf('%s defines no messenger workers', $file));
+
+        return $workers;
     }
 
     /**

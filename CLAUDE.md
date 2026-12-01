@@ -65,6 +65,12 @@ make hooks       # Install git hooks
 | `make ts-build` | Compile TypeScript via Bun |
 | `make ts-watch` | Watch and compile TypeScript |
 
+### Production image
+| Target | Description |
+|--------|-------------|
+| `make prod-build` | Build the production image (`app-php-prod`) |
+| `make prod-smoke` | Build it, start it in its own Compose project (ports 18180/18443) and smoke test it (`tests/smoke/production.sh`) |
+
 ### Database
 | Target | Description |
 |--------|-------------|
@@ -231,6 +237,7 @@ Grep before Read. Never read a whole file to find one thing.
 - Run `make quality` after every code change — do not consider a task complete until it passes
 - Run `make test-unit` during development — fast feedback, low token cost
 - Run `make test` once before final commit — includes integration/functional tests
+- Run `make prod-smoke` when a change touches the Dockerfile, a compose file, the entrypoint, assets or env handling — the production image has no source mount, no `.env.local` and no dev tools, so the dev stack does not show whether it still works
 - Run `make infection` before submitting PR — catches mutation MSI failures early (saves ~20K tokens per CI fix round)
 - One issue per branch — do not bundle unrelated changes
 - Scope lock: when you find unrelated issues during work, log them in `docs/todo/` or create a GitHub issue — do not fix inline

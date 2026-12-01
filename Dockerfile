@@ -107,6 +107,15 @@ COPY --link frankenphp/conf.d/20-app.dev.ini $PHP_INI_DIR/app.conf.d/
 
 CMD [ "frankenphp", "run", "--config", "/etc/frankenphp/Caddyfile", "--watch" ]
 
+# Compiles the TypeScript modules. assets/js/ is build output and not in the repository; without it
+# every "./js/*.js" import of assets/app.js fails in the browser and no script of the page runs.
+FROM oven/bun:1.4-slim AS assets_builder
+
+WORKDIR /app
+
+COPY --link assets/ts ./assets/ts
+RUN bun build assets/ts/*.ts --outdir=assets/js/ --root=assets/ts
+
 # Builder for the prod FrankenPHP image
 FROM frankenphp_base AS frankenphp_prod_builder
 
@@ -122,6 +131,7 @@ RUN composer install --no-cache --prefer-dist --no-dev --no-autoloader --no-scri
 
 # copy sources
 COPY --link --exclude=frankenphp/ . ./
+COPY --link --from=assets_builder /app/assets/js ./assets/js
 
 RUN <<-EOF
 	mkdir -p var/cache var/log var/share
