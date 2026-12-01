@@ -293,7 +293,7 @@ New articles and enrichment completions are pushed to the browser in real time v
 - **New articles banner** — appears when new articles arrive while you are reading
 - **In-place enrichment** — article cards update live when AI enrichment completes (category, summary, keywords appear without page reload)
 
-The browser connects via the native `EventSource` API. No WebSocket server or polling required.
+The browser connects via the native `EventSource` API. No WebSocket server or polling required. Hub, app and browser speak Mercure protocol 1.0.
 
 The web container and all three workers publish to the hub at `MERCURE_URL` (plain HTTP inside the compose network) and sign with `MERCURE_JWT_SECRET`; both must be the same for every service (`CADDY_MERCURE_URL` and `CADDY_MERCURE_JWT_SECRET` set them for all at once). The browser subscribes on the page's own origin, so the hub works under any host name or port without further configuration.
 

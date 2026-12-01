@@ -46,6 +46,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Blocked models displayed as red badges for quick visibility
 
 ### Changed
+- Mercure protocol 1.0 (#256): the hub no longer runs in 0.x compatibility mode. The Caddyfile declares a trusted `issuer` block, the app signs RFC 9068 access tokens (`iss`, `sub`, `client_id`, `aud`), and the browser subscribes with `match=` instead of `topic=`.
+  - **Upgrade note:** restart the web container and all workers together. A worker still running the old code signs 0.x tokens, which the hub now rejects until that worker restarts.
+  - A custom Caddyfile must replace `publisher_jwt`/`subscriber_jwt` and `protocol_version_compatibility` with the `issuer` block from `frankenphp/Caddyfile`.
 
 #### Keyword Tag Quality Filter (#140)
 - New `KeywordFilterService` removes short tokens (< 3 chars), common stop words (EN/DE), and limits to 5 keywords max

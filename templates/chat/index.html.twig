@@ -216,7 +216,7 @@
         // 1. Subscribe to Mercure topic FIRST (before POST, so we don't miss early events)
         // Use current origin — the Mercure hub runs on the same host via FrankenPHP/Caddy
         const url = new URL(window.location.origin + '/.well-known/mercure');
-        url.searchParams.append('topic', '/chat/' + conversationId);
+        url.searchParams.append('match', '/chat/' + conversationId);
 
         const eventSource = new EventSource(url.toString());
         let fullText = '';

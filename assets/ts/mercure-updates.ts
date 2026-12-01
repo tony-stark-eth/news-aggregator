@@ -24,14 +24,14 @@ function getMercureUrl(): string | null {
 function subscribeToArticles(hubUrl: string): void {
     // The hub URL is usually a path ("/.well-known/mercure"): resolve it against the page origin
     const url = new URL(hubUrl, window.location.origin);
-    url.searchParams.append('topic', TOPIC_ARTICLES);
+    url.searchParams.append('match', TOPIC_ARTICLES);
 
     // Subscribe to enrichment updates for all visible articles
     const cards = document.querySelectorAll<HTMLElement>('[data-article-id][data-enrichment-status="pending"]');
     for (const card of cards) {
         const articleId = card.dataset.articleId;
         if (articleId) {
-            url.searchParams.append('topic', `${TOPIC_ARTICLES}/${articleId}/enriched`);
+            url.searchParams.append('match', `${TOPIC_ARTICLES}/${articleId}/enriched`);
         }
     }
 
