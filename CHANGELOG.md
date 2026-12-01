@@ -104,6 +104,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Auto-fill language field when validation detects a language and the field is empty (#97)
 
 ### Fixed
+- Full search reindex ran out of memory at the default 128 MB limit and delayed container start (#248): articles are indexed in batches through the SEAL bulk API (an up-to-date index of 16,600 articles is checked in about 10 s instead of 34 s; a build from an empty index takes 437 s instead of 636 s), the batched article query is ordered by id, and the reindex at container start runs in the background with a 512 MB limit so the web server no longer waits for it
 - Full-text search returns no results after container rebuild — search index now rebuilds on container startup via entrypoint (#133)
 
 ### Added

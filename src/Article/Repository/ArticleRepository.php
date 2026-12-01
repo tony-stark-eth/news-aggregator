@@ -98,6 +98,7 @@ final class ArticleRepository extends ServiceEntityRepository implements Article
     {
         /** @var list<Article> */
         return $this->createQueryBuilder('a')
+            ->orderBy('a.id', 'ASC')
             ->setFirstResult($offset)
             ->setMaxResults($limit)
             ->getQuery()

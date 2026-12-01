@@ -38,10 +38,14 @@ if [ "$1" = 'frankenphp' ] || [ "$1" = 'php' ] || [ "$1" = 'bin/console' ]; then
 		fi
 	fi
 
-	# Rebuild search index (Loupe data lives in a Docker volume, lost on rebuild)
+	# Bring the search index up to date (Loupe data lives in a Docker volume, lost on rebuild).
+	# Runs in the background so the web server does not wait for it: unchanged articles are
+	# skipped within seconds, but building an empty index takes minutes for a large database.
+	# Loupe keeps its vocabulary in memory while indexing, so a full build needs more than the
+	# default 128M limit (about 250M for 16k articles with full text).
 	if [ "$1" = 'frankenphp' ]; then
-		echo 'Rebuilding search index...'
-		php bin/console app:search-reindex --no-debug 2>&1 || echo 'Search reindex failed (non-fatal)'
+		echo 'Updating search index in the background...'
+		(php -d memory_limit=512M bin/console app:search-reindex --no-debug 2>&1 || echo 'Search reindex failed (non-fatal)') &
 	fi
 
 	echo 'PHP app ready!'
