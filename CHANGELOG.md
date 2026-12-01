@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+#### Production smoke test (#266)
+- `tests/smoke/production.sh` starts the production image in a Compose project of its own with the settings of a new installation and checks health, the login page, every asset of the import map, a login, the Mercure hub, the workers and their log output
+- `make prod-build` and `make prod-smoke`; CI runs the smoke test on every pull request, the publish workflow before it pushes an image
+
 #### Configurable Display Settings (#142)
 - `Setting` entity with key-value storage for runtime configuration overrides
 - `SettingsService` with hybrid architecture: DB overrides take precedence over env var defaults
@@ -108,6 +112,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Auto-fill language field when validation detects a language and the field is empty (#97)
 
 ### Fixed
+- The production image and the documented production start did not work (#266):
+  - The image contained no compiled TypeScript (`assets/js/` is build output, and the production build had no step for it), so every import of `assets/app.js` failed in the browser and no script ran — no htmx, no live updates, no theme switch. A build stage now compiles it.
+  - `.env.local` never reached the containers: Compose only reads `.env`, and the image has no `.env.local`. `compose.prod.yaml` now passes the settings file to every application container (`env_file`) and always sets `APP_ENV=prod`.
+  - Without `CADDY_MERCURE_JWT_SECRET` the web server restarted in a loop; the stack now refuses to start and names the missing secret (`APP_SECRET` likewise). The variable is in `.env.example`.
+  - The web healthcheck used `curl`, which the production image does not have.
+  - On a new installation the three workers created the queue table at the same moment and one of them crashed. The web container now creates it (`messenger:setup-transports`), and workers start once the web container is healthy.
+  - The image name is configurable (`APP_IMAGE`), so the published image can be used without retagging; `compose.yaml` no longer needs `docker/postgres/init.sql` from the repository (moved to the development override).
+  - `.dockerignore` excludes development tooling (`.claude/`, `node_modules/`, `.playwright-mcp`, …); a dangling `.playwright-mcp` symlink broke local builds.
+  - **Upgrade**: add `CADDY_MERCURE_JWT_SECRET` to your settings file, start with `COMPOSE_FILE=compose.yaml:compose.prod.yaml COMPOSE_ENV_FILES=.env.local docker compose up -d` (see README). Development: rebuild the image (`make build`) for the new entrypoint.
 - Development stack started without `--env-file .env.local` ran the enrichment worker without the OpenRouter key (#260):
   - The development workers no longer receive application settings (`OPENROUTER_*`, `FULL_TEXT_*`) from Compose; Symfony Dotenv reads them from `.env` and `.env.local`. Compose passed `OPENROUTER_API_KEY=""`, which wins over Dotenv, so every article was enriched by rules only, without any error.
   - The worker that consumes the enrichment queue logs one warning at start when the key is empty.

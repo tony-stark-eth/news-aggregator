@@ -22,7 +22,11 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build production image
-        run: docker build --target frankenphp_prod -t ghcr.io/tony-stark-eth/news-aggregator:${{ github.ref_name }} .
+        run: docker build --target frankenphp_prod -t app-php-prod -t ghcr.io/tony-stark-eth/news-aggregator:${{ github.ref_name }} .
+
+      # Same check as in CI: an image that does not start is not published
+      - name: Smoke test
+        run: tests/smoke/production.sh
 
       - name: Tag latest
         run: docker tag ghcr.io/tony-stark-eth/news-aggregator:${{ github.ref_name }} ghcr.io/tony-stark-eth/news-aggregator:latest

@@ -97,6 +97,15 @@ infection: ## Run Infection mutation testing (unit suite only)
 coverage: ## Generate code coverage report
 	$(PHP_CONT) php -d xdebug.mode=coverage vendor/bin/phpunit --coverage-html var/coverage
 
+## —— Production image 📦 ——————————————————————————————
+.PHONY: prod-build prod-smoke
+
+prod-build: ## Build the production image (app-php-prod)
+	docker build --target frankenphp_prod -t app-php-prod .
+
+prod-smoke: prod-build ## Build the production image, start it in its own Compose project and smoke test it
+	tests/smoke/production.sh
+
 ## —— TypeScript 📜 ————————————————————————————————
 .PHONY: ts-build ts-watch
 

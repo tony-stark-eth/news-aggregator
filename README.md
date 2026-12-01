@@ -67,28 +67,39 @@ Self-hosted, AI-enhanced RSS/Atom news aggregator built with Symfony 8 + Franken
 
 ## Quick Start
 
-### Option A: Pull from GHCR (recommended)
+### Option A: Run the published image
 
 ```bash
-# Pull the latest image
-docker pull ghcr.io/tony-stark-eth/news-aggregator:latest
+mkdir news-aggregator && cd news-aggregator
 
-# Download the compose files
+# Compose files and the settings template
 curl -O https://raw.githubusercontent.com/tony-stark-eth/news-aggregator/main/compose.yaml
 curl -O https://raw.githubusercontent.com/tony-stark-eth/news-aggregator/main/compose.prod.yaml
+curl -o .env.local https://raw.githubusercontent.com/tony-stark-eth/news-aggregator/main/.env.example
 
-# Copy and edit env
-curl -O https://raw.githubusercontent.com/tony-stark-eth/news-aggregator/main/.env.example
-cp .env.example .env.local
-# Edit .env.local: set ADMIN_EMAIL, ADMIN_PASSWORD_HASH, and optionally OPENROUTER_API_KEY
+# Edit .env.local:
+#   APP_SECRET and CADDY_MERCURE_JWT_SECRET   two random values, e.g. from "openssl rand -hex 32"
+#   APP_IMAGE=ghcr.io/tony-stark-eth/news-aggregator:latest   (uncomment the line)
+#   POSTGRES_PASSWORD and optionally OPENROUTER_API_KEY
+#   ADMIN_EMAIL and ADMIN_PASSWORD: the admin account created below (password "demo" if unset)
 
-# Start
-docker compose -f compose.yaml -f compose.prod.yaml up -d
+# Tell Compose which files to use (or pass them with -f and --env-file on every call)
+export COMPOSE_FILE=compose.yaml:compose.prod.yaml COMPOSE_ENV_FILES=.env.local
 
-# Access at https://localhost:8443
+docker compose pull
+docker compose up -d --wait --no-build
+
+# First start only: default categories, sources and the admin account
+docker compose exec php php bin/console app:seed-data
+
+# Access at https://localhost:8443 (accept the self-signed certificate)
 ```
 
-### Option B: Build from source
+`.env.local` is used twice: Compose reads it for ports, database credentials and secrets, and every application container receives it as its environment. Change a value, then run `docker compose up -d` again. The stack refuses to start without `APP_SECRET` and `CADDY_MERCURE_JWT_SECRET`.
+
+The same stack built from a checkout: `make prod-build`, then the commands above without `APP_IMAGE` and `docker compose pull`. `make prod-smoke` builds the image, starts it in a Compose project of its own, checks health, assets, login, the Mercure hub and the workers, and removes it again — CI runs the same test on every pull request.
+
+### Option B: Development stack from source
 
 ```bash
 git clone https://github.com/tony-stark-eth/news-aggregator.git
@@ -96,6 +107,7 @@ cd news-aggregator
 cp .env.example .env.local
 # Edit .env.local
 make start
+make sf c="app:seed-data"   # first start only: categories, sources, admin account
 
 # Access at https://localhost:8443
 # (Accept the self-signed certificate on first visit)

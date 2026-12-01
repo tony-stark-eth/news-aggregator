@@ -24,6 +24,16 @@
 .github/
 docs/
 public/bundles/
+# Build output and tooling of the development machine
+assets/js/
+node_modules/
+.claude/
+.code-review-graph/
+.githooks/
+.mcp.json
+.phpantom.toml
+.phpunit.cache/
+.playwright-mcp
 tests/
 var/
 vendor/
