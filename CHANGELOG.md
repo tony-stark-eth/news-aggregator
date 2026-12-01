@@ -108,6 +108,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Auto-fill language field when validation detects a language and the field is empty (#97)
 
 ### Fixed
+- Agent chat (`POST /chat/message`) failed for every model that answered with a tool call (#259):
+  - `ModelFailoverPlatform` forced the answer to be text, so a correct tool call counted as a failure and the whole model chain was burned. It now accepts any result type.
+  - Models that take tools but cannot produce text (`supported_parameters` without `max_tokens`, e.g. `scaledown/toolcall:free`) are no longer discovered as chat models. Such a model led the chain, answered the streaming chat with a 400 on every request and kept the agent searching forever.
+  - The agent stops after 5 tool rounds, and the endpoint gets the same 120-second limit as the streaming endpoint.
 - Real-time updates never reached the browser (#246):
   - The workers published to `https://php/.well-known/mercure`, but the hub has no certificate for that name, so every publish failed with "Failed to send an update". New-article banners and in-place card updates only appeared after a reload. All workers now use `http://php/.well-known/mercure`, the address the web container already used; the `.env` default changed accordingly.
   - In production the `worker` and `fulltext-worker` services did not receive `MERCURE_JWT_SECRET`, so with a custom secret the hub would have rejected their updates. Every worker now gets the hub address and secret of the `php` service, in development and production.

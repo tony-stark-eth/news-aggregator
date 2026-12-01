@@ -24,6 +24,11 @@ final readonly class ArticleChatService implements ArticleChatServiceInterface
 {
     private const string FALLBACK_MODEL = 'openrouter/free';
 
+    /**
+     * A model that keeps searching instead of answering is cut off after this many rounds.
+     */
+    private const int MAX_TOOL_CALLS = 5;
+
     public function __construct(
         private ConversationMessageStoreInterface $store,
         private PlatformInterface $innerPlatform,
@@ -107,6 +112,7 @@ final readonly class ArticleChatService implements ArticleChatServiceInterface
             [$systemPrompt],
             name: 'article_chat',
             toolbox: $this->toolbox,
+            maxToolCalls: self::MAX_TOOL_CALLS,
         );
 
         return [$agent, $model];

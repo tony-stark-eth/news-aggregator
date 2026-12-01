@@ -563,6 +563,7 @@ final class ModelDiscoveryServiceTest extends TestCase
                 ],
                 'supported_parameters' => [
                     'tools',
+                    'max_tokens',
                     'temperature',
                 ],
             ],
@@ -595,6 +596,52 @@ final class ModelDiscoveryServiceTest extends TestCase
         self::assertSame('has-tools', $first->value);
     }
 
+    public function testToolCallingFiltersModelsThatCanOnlyAnswerWithAToolCall(): void
+    {
+        $service = $this->createService($this->clientWithModels([
+            [
+                'id' => 'tool-only',
+                'context_length' => 1000000,
+                'pricing' => [
+                    'prompt' => '0',
+                    'completion' => '0',
+                ],
+                'supported_parameters' => [
+                    'tool_choice',
+                    'tools',
+                ],
+            ],
+            [
+                'id' => 'answers-with-text',
+                'context_length' => 32768,
+                'pricing' => [
+                    'prompt' => '0',
+                    'completion' => '0',
+                ],
+                'supported_parameters' => [
+                    'max_tokens',
+                    'tools',
+                ],
+            ],
+            [
+                'id' => 'text-without-tools',
+                'context_length' => 32768,
+                'pricing' => [
+                    'prompt' => '0',
+                    'completion' => '0',
+                ],
+                'supported_parameters' => [
+                    'max_tokens',
+                ],
+            ],
+        ]));
+
+        $models = $service->discoverToolCallingModels();
+
+        $values = array_map(static fn (ModelId $m): string => $m->value, $models->toArray());
+        self::assertSame(['answers-with-text'], $values);
+    }
+
     public function testToolCallingFiltersPaidModels(): void
     {
         $service = $this->createService($this->clientWithModels([
@@ -607,6 +654,7 @@ final class ModelDiscoveryServiceTest extends TestCase
                 ],
                 'supported_parameters' => [
                     'tools',
+                    'max_tokens',
                 ],
             ],
             [
@@ -618,6 +666,7 @@ final class ModelDiscoveryServiceTest extends TestCase
                 ],
                 'supported_parameters' => [
                     'tools',
+                    'max_tokens',
                 ],
             ],
         ]));
@@ -642,6 +691,7 @@ final class ModelDiscoveryServiceTest extends TestCase
                 ],
                 'supported_parameters' => [
                     'tools',
+                    'max_tokens',
                 ],
             ],
             [
@@ -653,6 +703,7 @@ final class ModelDiscoveryServiceTest extends TestCase
                 ],
                 'supported_parameters' => [
                     'tools',
+                    'max_tokens',
                 ],
             ],
         ]));
@@ -678,6 +729,7 @@ final class ModelDiscoveryServiceTest extends TestCase
                     ],
                     'supported_parameters' => [
                         'tools',
+                        'max_tokens',
                     ],
                 ],
                 [
@@ -689,6 +741,7 @@ final class ModelDiscoveryServiceTest extends TestCase
                     ],
                     'supported_parameters' => [
                         'tools',
+                        'max_tokens',
                     ],
                 ],
             ]),
@@ -1192,6 +1245,7 @@ final class ModelDiscoveryServiceTest extends TestCase
                     ],
                     'supported_parameters' => [
                         'tools',
+                        'max_tokens',
                         'temperature',
                     ],
                 ],
@@ -1215,6 +1269,7 @@ final class ModelDiscoveryServiceTest extends TestCase
                     ],
                     'supported_parameters' => [
                         'tools',
+                        'max_tokens',
                     ],
                 ],
                 [
@@ -1226,6 +1281,7 @@ final class ModelDiscoveryServiceTest extends TestCase
                     ],
                     'supported_parameters' => [
                         'tools',
+                        'max_tokens',
                         'top_p',
                     ],
                 ],

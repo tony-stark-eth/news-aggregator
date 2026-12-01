@@ -32,6 +32,8 @@ final class ChatController
     #[Route('/chat/message', name: 'app_chat_message', methods: ['POST'])]
     public function message(Request $request): JsonResponse
     {
+        set_time_limit(120);
+
         $data = $this->decodeRequest($request);
         if ($data === null) {
             return new JsonResponse([

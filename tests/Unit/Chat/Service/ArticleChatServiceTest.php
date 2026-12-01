@@ -18,7 +18,9 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use Symfony\AI\Agent\Exception\MaxIterationsExceededException;
 use Symfony\AI\Agent\Toolbox\ToolboxInterface;
+use Symfony\AI\Agent\Toolbox\ToolResult;
 use Symfony\AI\Platform\Message\AssistantMessage;
 use Symfony\AI\Platform\Message\MessageBag;
 use Symfony\AI\Platform\Message\MessageInterface;
@@ -27,7 +29,10 @@ use Symfony\AI\Platform\PlatformInterface;
 use Symfony\AI\Platform\Result\DeferredResult;
 use Symfony\AI\Platform\Result\RawResultInterface;
 use Symfony\AI\Platform\Result\TextResult;
+use Symfony\AI\Platform\Result\ToolCall;
+use Symfony\AI\Platform\Result\ToolCallResult;
 use Symfony\AI\Platform\ResultConverterInterface;
+use Symfony\AI\Platform\Test\MockPlatformFactory;
 
 #[CoversClass(ArticleChatService::class)]
 #[UsesClass(ChatResponse::class)]
@@ -292,6 +297,45 @@ final class ArticleChatServiceTest extends TestCase
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessageIsOrContains('API down');
         $service->chat('Hello', 'conv-fail');
+    }
+
+    public function testChatStopsAModelThatKeepsCallingTheTool(): void
+    {
+        $store = $this->createMock(ConversationMessageStoreInterface::class);
+        $store->method('load')->willReturn(new MessageBag());
+        $store->expects(self::never())->method('save');
+
+        $toolCall = new ToolCall('call-1', 'article_search', [
+            'query' => 'Germany',
+        ]);
+        $platform = MockPlatformFactory::createPlatform(
+            static fn (): ToolCallResult => new ToolCallResult([$toolCall]),
+        );
+
+        $toolbox = $this->createMock(ToolboxInterface::class);
+        $toolbox->method('getTools')->willReturn([]);
+        $toolbox->expects(self::exactly(5))->method('execute')
+            ->willReturn(new ToolResult($toolCall, 'one article'));
+
+        $tracker = $this->createMock(ModelQualityTrackerInterface::class);
+        $tracker->expects(self::once())->method('recordRejection')
+            ->with('model-a', ModelQualityCategory::Chat);
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('error');
+
+        $service = new ArticleChatService(
+            $store,
+            $platform,
+            $this->createToolCallingDiscovery(['model-a']),
+            $toolbox,
+            $tracker,
+            $logger,
+            $this->createSettingsStub(),
+        );
+
+        $this->expectException(MaxIterationsExceededException::class);
+        $service->chat('Find one article about Germany', 'conv-loop');
     }
 
     /**
