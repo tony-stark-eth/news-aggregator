@@ -44,6 +44,7 @@ final class ArticleSearchToolTest extends TestCase
     protected function setUp(): void
     {
         $this->embedding = $this->createMock(EmbeddingServiceInterface::class);
+        $this->embedding->method('getModel')->willReturn('embed-model');
         $this->vectorSearch = $this->createMock(VectorSearchRepositoryInterface::class);
         $this->keywordSearch = $this->createMock(ArticleSearchServiceInterface::class);
         $this->articleRepository = $this->createMock(ArticleRepositoryInterface::class);
@@ -84,7 +85,7 @@ final class ArticleSearchToolTest extends TestCase
 
         $this->vectorSearch->expects(self::once())
             ->method('findBySimilarity')
-            ->with($vector, 8, null)
+            ->with($vector, 'embed-model', 8, null)
             ->willReturn([
                 [
                     'id' => 1,
@@ -185,6 +186,7 @@ final class ArticleSearchToolTest extends TestCase
             ->method('findBySimilarity')
             ->with(
                 $vector,
+                'embed-model',
                 8,
                 self::callback(static fn (\DateTimeImmutable $since): bool => $since->format('Y-m-d H:i:s') === $expectedSince->format('Y-m-d H:i:s')),
             )
@@ -211,7 +213,7 @@ final class ArticleSearchToolTest extends TestCase
 
         $this->vectorSearch->expects(self::once())
             ->method('findBySimilarity')
-            ->with([0.1], 8, null)
+            ->with([0.1], 'embed-model', 8, null)
             ->willReturn([]);
 
         $this->keywordSearch->expects(self::once())
@@ -232,7 +234,7 @@ final class ArticleSearchToolTest extends TestCase
 
         $this->vectorSearch->expects(self::once())
             ->method('findBySimilarity')
-            ->with([0.1], 8, null)
+            ->with([0.1], 'embed-model', 8, null)
             ->willReturn([]);
 
         $this->keywordSearch->expects(self::once())

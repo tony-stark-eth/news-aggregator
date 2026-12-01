@@ -208,8 +208,9 @@ return static function (ContainerConfigurator $container): void {
     $services->set(ModelDiscoveryService::class)
         ->arg('$blockedModels', '%env(string:OPENROUTER_BLOCKED_MODELS)%');
 
-    // Wire OpenRouter API key for embedding requests
+    // Wire OpenRouter API key and the single embedding model for embedding requests
     $services->set(EmbeddingService::class)
+        ->arg('$model', '%env(string:OPENROUTER_EMBEDDING_MODEL)%')
         ->arg('$openRouterApiKey', '%env(string:OPENROUTER_API_KEY)%');
 
     // Wire AI stats controller with blocked models and paid fallback model

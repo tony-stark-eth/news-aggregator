@@ -69,7 +69,7 @@ final readonly class ArticleSearchTool implements ArticleSearchToolInterface
             return [];
         }
 
-        $results = $this->deps->vectorSearch->findBySimilarity($vector, $limit, $since);
+        $results = $this->deps->vectorSearch->findBySimilarity($vector, $this->deps->embedding->getModel(), $limit, $since);
         $scores = [];
         foreach ($results as $row) {
             $scores[$row['id']] = $row['similarity'];

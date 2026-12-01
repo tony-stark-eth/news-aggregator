@@ -16,7 +16,7 @@ final readonly class VectorSearchRepository implements VectorSearchRepositoryInt
     ) {
     }
 
-    public function findBySimilarity(array $queryVector, int $limit, ?\DateTimeImmutable $since = null): array
+    public function findBySimilarity(array $queryVector, string $model, int $limit, ?\DateTimeImmutable $since = null): array
     {
         if ($queryVector === []) {
             return [];
@@ -26,10 +26,12 @@ final readonly class VectorSearchRepository implements VectorSearchRepositoryInt
 
         $sql = 'SELECT id, 1 - (embedding <=> :query_vector::vector) AS similarity'
             . ' FROM article'
-            . ' WHERE embedding IS NOT NULL';
+            . ' WHERE embedding IS NOT NULL'
+            . ' AND embedding_model = :model';
 
         $params = [
             'query_vector' => $vectorString,
+            'model' => $model,
             'limit' => $limit,
         ];
         $types = [

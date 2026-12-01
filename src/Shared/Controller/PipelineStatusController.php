@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Shared\Controller;
 
 use App\Article\Repository\ArticleRepositoryInterface;
+use App\Chat\Service\EmbeddingServiceInterface;
 use App\Shared\AI\Service\ModelQualityTrackerInterface;
 use App\Shared\AI\ValueObject\ModelQualityCategory;
 use App\Shared\Service\QueueDepthServiceInterface;
@@ -23,6 +24,7 @@ final class PipelineStatusController
         private readonly QueueDepthServiceInterface $queueDepthService,
         private readonly ModelQualityTrackerInterface $modelQualityTracker,
         private readonly ClockInterface $clock,
+        private readonly EmbeddingServiceInterface $embeddingService,
     ) {
     }
 
@@ -47,7 +49,8 @@ final class PipelineStatusController
             'enrichmentStats' => $this->articleRepository->getEnrichmentStats(),
             'enrichQueueDepth' => $this->queueDepthService->getEnrichQueueDepth(),
             'modelStats' => $this->modelQualityTracker->getStatsByCategory(ModelQualityCategory::Enrichment),
-            'embeddingStats' => $this->articleRepository->getEmbeddingStats(),
+            'embeddingModel' => $this->embeddingService->getModel(),
+            'embeddingStats' => $this->articleRepository->getEmbeddingStats($this->embeddingService->getModel()),
             'sentimentStats' => $this->articleRepository->getSentimentStats(),
             'sentimentDistribution' => $this->articleRepository->getSentimentDistribution(
                 $this->clock->now()->modify('-7 days'),

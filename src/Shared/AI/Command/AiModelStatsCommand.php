@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Shared\AI\Command;
 
+use App\Chat\Service\EmbeddingServiceInterface;
 use App\Shared\AI\Service\ModelDiscoveryServiceInterface;
 use App\Shared\AI\Service\ModelQualityTrackerInterface;
 use App\Shared\AI\ValueObject\ModelId;
@@ -25,6 +26,7 @@ final class AiModelStatsCommand extends Command
     public function __construct(
         private readonly ModelQualityTrackerInterface $qualityTracker,
         private readonly ModelDiscoveryServiceInterface $modelDiscovery,
+        private readonly EmbeddingServiceInterface $embeddingService,
     ) {
         parent::__construct();
     }
@@ -39,7 +41,9 @@ final class AiModelStatsCommand extends Command
 
         $this->showModelPool($io, 'free', $this->modelDiscovery->discoverFreeModels());
         $this->showModelPool($io, 'tool-calling', $this->modelDiscovery->discoverToolCallingModels());
-        $this->showModelPool($io, 'embedding', $this->modelDiscovery->discoverEmbeddingModels());
+
+        $io->section('Configured embedding model');
+        $io->text($this->embeddingService->getModel());
 
         return Command::SUCCESS;
     }

@@ -19,6 +19,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'idx_article_published_at', columns: ['published_at'])]
 #[ORM\Index(name: 'idx_article_url', columns: ['url'])]
 #[ORM\Index(name: 'idx_article_sentiment_score', columns: ['sentiment_score'])]
+#[ORM\Index(name: 'idx_article_embedding_model', columns: ['embedding_model'])]
 class Article
 {
     #[ORM\Id]
@@ -101,6 +102,9 @@ class Article
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $embedding = null;
+
+    #[ORM\Column(length: 100, nullable: true)]
+    private ?string $embeddingModel = null;
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $fetchedAt;
@@ -370,9 +374,18 @@ class Article
         return $this->embedding;
     }
 
-    public function setEmbedding(?string $embedding): void
+    public function getEmbeddingModel(): ?string
+    {
+        return $this->embeddingModel;
+    }
+
+    /**
+     * Vector and model always change together: vectors of different models are not comparable.
+     */
+    public function setEmbedding(?string $embedding, ?string $model): void
     {
         $this->embedding = $embedding;
+        $this->embeddingModel = $model;
     }
 
     public function getFetchedAt(): \DateTimeImmutable

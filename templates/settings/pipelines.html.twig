@@ -208,6 +208,9 @@
                 {% endif %}
             </div>
             <div class="collapse-content">
+                <div class="text-sm text-base-content/70 mb-3">
+                    Model: <code class="font-mono">{{ embeddingModel }}</code>
+                </div>
                 <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
                     {% include 'components/_stat_widget.html.twig' with {label: 'Total Articles', value: embeddingStats.total, color: 'base-content'} %}
                     {% include 'components/_stat_widget.html.twig' with {label: 'With Embeddings', value: embeddingStats.with_embedding, color: 'success'} %}
@@ -222,6 +225,11 @@
                         {% else %}
                             {{ embeddingStats.with_embedding }} of {{ embeddingStats.total }} articles have embeddings
                         {% endif %}
+                    </div>
+                {% endif %}
+                {% if embeddingStats.outdated > 0 %}
+                    <div class="text-xs text-warning mt-1">
+                        {{ embeddingStats.outdated }} embeddings come from another model and are replaced by the backfill (<code>app:embed-articles</code>).
                     </div>
                 {% endif %}
             </div>

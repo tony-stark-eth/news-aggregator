@@ -108,6 +108,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Auto-fill language field when validation detects a language and the field is empty (#97)
 
 ### Fixed
+- Article embeddings and semantic search were dead because OpenRouter renamed its free embedding models (#247):
+  - One embedding model, configured with `OPENROUTER_EMBEDDING_MODEL` (default `nvidia/nemotron-3.5-embed-1b:free`, 2048 dimensions). The hard-coded list with a second model is gone: vectors of different models are not comparable, so a fallback model would have corrupted the search.
+  - The model is stored per article (`article.embedding_model`, migration `Version20261201210000`; existing vectors are labelled with the old model). Semantic search only compares vectors of the configured model.
+  - `app:embed-articles` now also re-embeds articles whose vector comes from another model, newest first. The pipeline page shows the model and how many vectors are outdated.
+  - After 5 consecutive failures the model is paused for 15 minutes instead of being requested for every article; a vector with the wrong number of dimensions counts as a failure.
+  - **Upgrade**: run the migration, then `app:embed-articles` (repeat until nothing is left; `--limit 0` dispatches up to 10,000 jobs at once and competes with enrichment for the same queue).
 - Agent chat (`POST /chat/message`) failed for every model that answered with a tool call (#259):
   - `ModelFailoverPlatform` forced the answer to be text, so a correct tool call counted as a failure and the whole model chain was burned. It now accepts any result type.
   - Models that take tools but cannot produce text (`supported_parameters` without `max_tokens`, e.g. `scaledown/toolcall:free`) are no longer discovered as chat models. Such a model led the chain, answered the streaming chat with a 400 on every request and kept the agent searching forever.

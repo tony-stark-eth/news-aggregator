@@ -32,7 +32,7 @@ final class VectorSearchRepositoryTest extends TestCase
     {
         $this->connection->expects(self::never())->method('fetchAllAssociative');
 
-        $result = $this->repository->findBySimilarity([], 10);
+        $result = $this->repository->findBySimilarity([], 'embed-model', 10);
         self::assertSame([], $result);
     }
 
@@ -73,12 +73,12 @@ final class VectorSearchRepositoryTest extends TestCase
                 ],
             ]);
 
-        $results = $this->repository->findBySimilarity($vector, 10);
+        $results = $this->repository->findBySimilarity($vector, 'embed-model', 10);
 
         // Verify SQL structure — order matters (kills Concat mutant that reorders clauses)
         self::assertStringStartsWith('SELECT id, 1 - (embedding <=> :query_vector::vector)', $capturedSql);
         self::assertStringContainsString('FROM article', $capturedSql);
-        self::assertStringContainsString('WHERE embedding IS NOT NULL', $capturedSql);
+        self::assertStringContainsString('WHERE embedding IS NOT NULL AND embedding_model = :model ORDER BY', $capturedSql);
         self::assertStringContainsString('ORDER BY embedding <=> :query_vector::vector LIMIT :limit', $capturedSql);
         self::assertStringNotContainsString('published_at', $capturedSql);
 
@@ -92,6 +92,7 @@ final class VectorSearchRepositoryTest extends TestCase
         // Verify params
         self::assertSame('[0.1,0.2,0.3]', $capturedParams['query_vector']);
         self::assertSame(10, $capturedParams['limit']);
+        self::assertSame('embed-model', $capturedParams['model']);
         self::assertArrayNotHasKey('since', $capturedParams);
 
         // Verify types include limit as INTEGER
@@ -128,12 +129,13 @@ final class VectorSearchRepositoryTest extends TestCase
             )
             ->willReturn([]);
 
-        $result = $this->repository->findBySimilarity([0.1], 5, $since);
+        $result = $this->repository->findBySimilarity([0.1], 'embed-model', 5, $since);
 
         self::assertSame([], $result);
         // Verify SQL still starts with SELECT (kills Assignment mutant: $sql .= changed to $sql =)
         self::assertStringStartsWith('SELECT id', $capturedSql);
-        self::assertStringContainsString('AND published_at >= :since', $capturedSql);
+        self::assertStringContainsString('AND embedding_model = :model AND published_at >= :since ORDER BY', $capturedSql);
+        self::assertSame('embed-model', $capturedParams['model']);
         self::assertSame('2026-04-01 00:00:00', $capturedParams['since']);
         self::assertSame('[0.1]', $capturedParams['query_vector']);
         self::assertSame(5, $capturedParams['limit']);
@@ -152,7 +154,7 @@ final class VectorSearchRepositoryTest extends TestCase
                 self::callback(static fn (array $ctx): bool => $ctx['error'] === 'pgvector not installed'),
             );
 
-        $result = $this->repository->findBySimilarity([0.1], 10);
+        $result = $this->repository->findBySimilarity([0.1], 'embed-model', 10);
         self::assertSame([], $result);
     }
 
@@ -167,6 +169,6 @@ final class VectorSearchRepositoryTest extends TestCase
             )
             ->willReturn([]);
 
-        $this->repository->findBySimilarity([1.5, 2.5], 5);
+        $this->repository->findBySimilarity([1.5, 2.5], 'embed-model', 5);
     }
 }

@@ -396,12 +396,15 @@ final class ArticleRepository extends ServiceEntityRepository implements Article
         ];
     }
 
-    public function findIdsWithoutEmbeddings(int $limit): array
+    public function findIdsNeedingEmbedding(string $model, int $limit): array
     {
         /** @var list<int> */
         return $this->createQueryBuilder('a')
             ->select('a.id')
-            ->where('a.embedding IS NULL')
+            ->where('a.embedding IS NULL OR a.embeddingModel IS NULL OR a.embeddingModel <> :model')
+            ->setParameter('model', $model)
+            ->orderBy('a.fetchedAt', 'DESC')
+            ->addOrderBy('a.id', 'DESC')
             ->setMaxResults($limit)
             ->getQuery()
             ->getSingleColumnResult();
@@ -429,23 +432,27 @@ final class ArticleRepository extends ServiceEntityRepository implements Article
             ->getSingleColumnResult();
     }
 
-    public function getEmbeddingStats(): array
+    public function getEmbeddingStats(string $model): array
     {
         $conn = $this->getEntityManager()->getConnection();
 
-        /** @var array{total: int|string, with_embedding: int|string, without_embedding: int|string}|false $result */
+        /** @var array{total: int|string, with_embedding: int|string, outdated: int|string, without_embedding: int|string}|false $result */
         $result = $conn->executeQuery('
             SELECT
                 COUNT(*) AS total,
-                COUNT(*) FILTER (WHERE embedding IS NOT NULL) AS with_embedding,
+                COUNT(*) FILTER (WHERE embedding IS NOT NULL AND embedding_model = :model) AS with_embedding,
+                COUNT(*) FILTER (WHERE embedding IS NOT NULL AND embedding_model IS DISTINCT FROM :model) AS outdated,
                 COUNT(*) FILTER (WHERE embedding IS NULL) AS without_embedding
             FROM article
-        ')->fetchAssociative();
+        ', [
+            'model' => $model,
+        ])->fetchAssociative();
 
         if ($result === false) {
             return [
                 'total' => 0,
                 'with_embedding' => 0,
+                'outdated' => 0,
                 'without_embedding' => 0,
             ];
         }
@@ -453,6 +460,7 @@ final class ArticleRepository extends ServiceEntityRepository implements Article
         return [
             'total' => (int) $result['total'],
             'with_embedding' => (int) $result['with_embedding'],
+            'outdated' => (int) $result['outdated'],
             'without_embedding' => (int) $result['without_embedding'],
         ];
     }
