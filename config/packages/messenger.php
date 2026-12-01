@@ -36,6 +36,18 @@ return static function (ContainerConfigurator $container): void {
                         'max_delay' => 60000,
                     ],
                 ],
+                // Embedding and sentiment jobs, consumed by the enrichment worker before
+                // async_enrich. A queue of their own, so they never count as enrichment backlog;
+                // the backfills keep it short with --max-queue-depth (#253)
+                'async_background' => [
+                    'dsn' => 'doctrine://default?queue_name=background',
+                    'retry_strategy' => [
+                        'max_retries' => 2,
+                        'multiplier' => 3,
+                        'delay' => 5000,
+                        'max_delay' => 60000,
+                    ],
+                ],
                 'async_fulltext' => [
                     'dsn' => 'doctrine://default?queue_name=fulltext',
                     'retry_strategy' => [
@@ -53,8 +65,8 @@ return static function (ContainerConfigurator $container): void {
                 RescoreArticlesMessage::class => 'async',
                 FetchFullTextMessage::class => 'async_fulltext',
                 EnrichArticleMessage::class => 'async_enrich',
-                GenerateEmbeddingMessage::class => 'async_enrich',
-                ScoreSentimentMessage::class => 'async_enrich',
+                GenerateEmbeddingMessage::class => 'async_background',
+                ScoreSentimentMessage::class => 'async_background',
             ],
         ],
     ]);

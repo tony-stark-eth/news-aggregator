@@ -64,6 +64,46 @@ final class ArticleRepositoryEmbeddingTest extends KernelTestCase
         self::assertSame([$current, $missing], $this->repository->findIdsNeedingEmbedding(self::OLD_MODEL, 10));
     }
 
+    public function testAnArticleQueuedWithinTheRetryTimeIsLeftOut(): void
+    {
+        [$missing, , $outdated] = $this->createArticles();
+
+        $this->repository->markEmbeddingRequested([$outdated], new \DateTimeImmutable('2026-12-02 11:30:00'));
+        $this->em->clear();
+
+        self::assertSame([$missing], $this->repository->findIdsNeedingEmbedding(self::CURRENT_MODEL, 10, new \DateTimeImmutable('2026-12-02 11:00:00')));
+        self::assertSame([$outdated, $missing], $this->repository->findIdsNeedingEmbedding(self::CURRENT_MODEL, 10, new \DateTimeImmutable('2026-12-02 11:30:01')));
+        self::assertSame([$outdated, $missing], $this->repository->findIdsNeedingEmbedding(self::CURRENT_MODEL, 10), 'without a time every article counts');
+        self::assertSame('2026-12-02 11:30:00', $this->repository->findById($outdated)?->getEmbeddingRequestedAt()?->format('Y-m-d H:i:s'));
+    }
+
+    public function testMarkingNoArticleChangesNothing(): void
+    {
+        [$missing] = $this->createArticles();
+
+        $this->repository->markEmbeddingRequested([], new \DateTimeImmutable('2026-12-02 11:30:00'));
+        $this->em->clear();
+
+        self::assertNull($this->repository->findById($missing)?->getEmbeddingRequestedAt());
+    }
+
+    public function testAnArticleIsQueuedForSentimentOnlyOnce(): void
+    {
+        [$missing, $current, $outdated] = $this->createArticles();
+        $scored = $this->repository->findById($current);
+        self::assertInstanceOf(Article::class, $scored);
+        $scored->setSentimentScore(0.5);
+        $this->em->flush();
+
+        self::assertSame([$outdated, $missing], $this->repository->findIdsWithoutSentiment(10));
+
+        $this->repository->markSentimentRequested([$outdated], new \DateTimeImmutable('2026-12-02 11:30:00'));
+        $this->em->clear();
+
+        self::assertSame([$missing], $this->repository->findIdsWithoutSentiment(10));
+        self::assertSame('2026-12-02 11:30:00', $this->repository->findById($outdated)?->getSentimentRequestedAt()?->format('Y-m-d H:i:s'));
+    }
+
     public function testGetEmbeddingStatsSplitsCurrentOutdatedAndMissing(): void
     {
         $this->createArticles();

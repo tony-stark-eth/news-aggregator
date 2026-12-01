@@ -46,7 +46,7 @@ Self-hosted, AI-enhanced RSS/Atom news aggregator built with Symfony 8 + Franken
 - **Settings UI** — runtime configuration of display languages, fetch interval, retention periods
 - **Dynamic paid model routing** — automatic acceleration when enrichment queue is deep
 - **Data retention** with configurable cleanup intervals
-- **Scheduled maintenance** — daily cleanup + search reindex via Symfony Scheduler, with schedule state that survives worker restarts
+- **Scheduled maintenance** — daily cleanup + search reindex, embedding and sentiment backfills as a trickle, via Symfony Scheduler, with schedule state that survives worker restarts
 - Single-user auth, multi-user ready architecture
 
 ## Tech Stack
@@ -357,9 +357,9 @@ The navbar slider controls how sentiment affects your reading experience:
 
 The chat assistant also adapts its tone: hopeful and solution-focused at +4 and above, critical and risk-focused at -4 and below.
 
-Backfill existing articles:
+Existing articles are scored by the sentiment backfill on the maintenance schedule (see [Backfills](#backfills)); to score them all at once:
 ```bash
-make sf c="app:backfill-sentiment"
+make sf c="app:backfill-sentiment --limit=0"
 ```
 
 Monitor progress on the Pipeline Status page (`/settings/pipelines`).
@@ -389,7 +389,7 @@ Two Symfony Scheduler schedules drive all recurring work. A schedule only runs w
 | Schedule | Transport | Tasks |
 |----------|-----------|-------|
 | `fetch` | `scheduler_fetch` | Every minute: queue a fetch for each enabled source whose interval (source, else category, else default) has passed |
-| `maintenance` | `scheduler_maintenance` | Daily `app:cleanup`, then daily `app:search-reindex` |
+| `maintenance` | `scheduler_maintenance` | Daily `app:cleanup`, then daily `app:search-reindex`; every two minutes the embedding and sentiment backfills |
 
 The fetch schedule reads the sources and intervals at each run, so new sources and changed intervals count from the next minute; a source created or imported in the UI is fetched at once. The schedules keep their state in PostgreSQL (table `cache_items`), so intervals keep counting across the hourly worker restarts, container rebuilds and `cache:clear`. After downtime each task runs once, not once per missed interval. Keep exactly one consumer per schedule if you write your own compose file.
 
@@ -397,7 +397,18 @@ The fetch schedule reads the sources and intervals at each run, so new sources a
 make sf c="debug:scheduler"   # next run of every task
 ```
 
-The embedding and sentiment backfills (`app:embed-articles`, `app:backfill-sentiment`) are not scheduled; run them manually.
+### Backfills
+
+Articles without a vector of the configured embedding model, and articles without a sentiment score, are filled in by two backfills on the maintenance schedule:
+
+| Command | Every two minutes | Notes |
+|---------|-------------------|-------|
+| `app:embed-articles --limit=10 --max-queue-depth=10` | up to 10 embedding jobs | skipped while the embedding model is paused after repeated failures; an article is queued again after an hour at the earliest |
+| `app:backfill-sentiment --limit=100 --max-queue-depth=100` | up to 100 sentiment jobs | rule-based, so each article is queued once; one without sentiment words stays unscored |
+
+Embedding and sentiment jobs travel on their own transport, `async_background`, which the enrichment worker consumes before `async_enrich` (the backfills keep it short, so it never holds up enrichment for long, and behind a busy enrichment queue it would never get a turn). They never count towards the enrichment queue depth, so a backfill does not push enrichment onto the paid model (`QUEUE_ACCELERATE_THRESHOLD`, `QUEUE_SKIP_FREE_THRESHOLD`). `--max-queue-depth` keeps the background queue short, so embeddings of new articles come first.
+
+On the free embedding model a full re-embed is slow: about 300 articles an hour, so roughly two days for 17,000 articles, and it shares the free model's rate limit with new articles. A paid embedding model does the whole archive (about 2 million tokens) for a few cents, but it must return 2048 dimensions, or the `article.embedding` column has to change. Run a backfill by hand with a larger limit when you want it faster: `make sf c="app:embed-articles --limit=500"`. The Pipeline Status page shows both backlogs and the background queue.
 
 ## Architecture
 

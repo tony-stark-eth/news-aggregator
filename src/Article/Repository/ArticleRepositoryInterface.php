@@ -101,11 +101,18 @@ interface ArticleRepositoryInterface
     public function getEmbeddingStats(string $model): array;
 
     /**
-     * Ids of articles without a vector or with a vector of another model, newest first.
+     * Ids of articles without a vector or with a vector of another model, newest first. An
+     * article whose embedding job was queued at or after $requestedBefore is left out, so a
+     * queued job is not queued again and a failing article waits before it is tried again.
      *
      * @return list<int>
      */
-    public function findIdsNeedingEmbedding(string $model, int $limit): array;
+    public function findIdsNeedingEmbedding(string $model, int $limit, ?\DateTimeImmutable $requestedBefore = null): array;
+
+    /**
+     * @param list<int> $ids
+     */
+    public function markEmbeddingRequested(array $ids, \DateTimeImmutable $requestedAt): void;
 
     /**
      * @return list<Article>
@@ -113,9 +120,17 @@ interface ArticleRepositoryInterface
     public function findWithoutSentiment(int $limit): array;
 
     /**
+     * Ids of articles without a sentiment score whose sentiment job was never queued. Scoring
+     * is rule-based and gives the same result again, so an article is queued only once.
+     *
      * @return list<int>
      */
     public function findIdsWithoutSentiment(int $limit): array;
+
+    /**
+     * @param list<int> $ids
+     */
+    public function markSentimentRequested(array $ids, \DateTimeImmutable $requestedAt): void;
 
     /**
      * @return array{average: float, positive: int, neutral: int, negative: int}
@@ -123,7 +138,10 @@ interface ArticleRepositoryInterface
     public function getSentimentDistribution(\DateTimeImmutable $since): array;
 
     /**
-     * @return array{total: int, scored: int, unscored: int}
+     * waiting: unscored articles the sentiment backfill has not queued yet; the other unscored
+     * ones were scored and contain no sentiment words.
+     *
+     * @return array{total: int, scored: int, unscored: int, waiting: int}
      */
     public function getSentimentStats(): array;
 }

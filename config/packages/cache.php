@@ -28,6 +28,11 @@ return static function (ContainerConfigurator $container): void {
                 'scheduler_state.cache' => [
                     'adapter' => 'cache.adapter.doctrine_dbal',
                 ],
+                // State shared between containers: the embedding breaker is tripped by the
+                // enrichment worker and read by the backfill that the worker runs (#253)
+                'shared_state.cache' => [
+                    'adapter' => 'cache.adapter.doctrine_dbal',
+                ],
             ],
         ],
     ]);

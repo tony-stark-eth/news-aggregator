@@ -7,6 +7,7 @@ namespace App\Chat\Service;
 use Psr\Cache\CacheItemPoolInterface;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 final readonly class EmbeddingBreaker implements EmbeddingBreakerInterface
 {
@@ -19,6 +20,8 @@ final readonly class EmbeddingBreaker implements EmbeddingBreakerInterface
     private const int STATE_TTL_SECONDS = 3600;
 
     public function __construct(
+        // In PostgreSQL: the backfill in another container checks whether the model is paused
+        #[Autowire(service: 'shared_state.cache')]
         private CacheItemPoolInterface $cache,
         private ClockInterface $clock,
         private LoggerInterface $logger,

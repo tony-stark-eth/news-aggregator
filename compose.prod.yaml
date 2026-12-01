@@ -66,7 +66,7 @@ services:
       # Same hub address and signing secret as the php service, or publishing fails
       MERCURE_URL: ${CADDY_MERCURE_URL:-http://php/.well-known/mercure}
       MERCURE_JWT_SECRET: ${CADDY_MERCURE_JWT_SECRET:-!ChangeThisMercureHubJWTSecretKey!}
-    command: ["php", "-d", "memory_limit=512M", "bin/console", "messenger:consume", "async_enrich", "--time-limit=3600", "--memory-limit=256M"]
+    command: ["php", "-d", "memory_limit=512M", "bin/console", "messenger:consume", "async_background", "async_enrich", "--time-limit=3600", "--memory-limit=256M"]
     depends_on:
       # The web container migrates the database and creates the queue tables before it is healthy
       php:

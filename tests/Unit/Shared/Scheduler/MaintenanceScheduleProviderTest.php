@@ -18,23 +18,32 @@ use Symfony\Component\Scheduler\Trigger\PeriodicalTrigger;
 #[CoversClass(MaintenanceScheduleProvider::class)]
 final class MaintenanceScheduleProviderTest extends TestCase
 {
-    public function testScheduleRunsCleanupBeforeReindex(): void
+    public function testScheduleRunsCleanupBeforeReindexAndTheBackfills(): void
     {
         $schedule = new MaintenanceScheduleProvider(new ArrayAdapter())->getSchedule();
 
         self::assertSame(
-            ['app:cleanup', 'app:search-reindex'],
+            [
+                'app:cleanup',
+                'app:search-reindex',
+                'app:embed-articles --limit=10 --max-queue-depth=10',
+                'app:backfill-sentiment --limit=100 --max-queue-depth=100',
+            ],
             $this->extractCommandInputs($schedule->getRecurringMessages()),
         );
     }
 
-    public function testEveryTaskRunsOnceADay(): void
+    public function testCleanupAndReindexRunDailyTheBackfillsEveryTwoMinutes(): void
     {
         $schedule = new MaintenanceScheduleProvider(new ArrayAdapter())->getSchedule();
 
-        foreach ($schedule->getRecurringMessages() as $recurring) {
-            self::assertSame('every 1 day', (string) $recurring->getTrigger());
-        }
+        self::assertSame(
+            ['every 1 day', 'every 1 day', 'every 2 minutes', 'every 2 minutes'],
+            array_values(array_map(
+                static fn (RecurringMessage $recurring): string => (string) $recurring->getTrigger(),
+                $schedule->getRecurringMessages(),
+            )),
+        );
     }
 
     public function testScheduleKeepsItsStateAcrossWorkerRestarts(): void
@@ -61,7 +70,8 @@ final class MaintenanceScheduleProviderTest extends TestCase
             // A restarted worker starts with a new provider and a new generator
             $generator = new MessageGenerator(new MaintenanceScheduleProvider($stateCache), 'maintenance', $clock);
             foreach ($generator->getMessages() as $message) {
-                if ($message instanceof RunCommandMessage) {
+                // The backfills run every two minutes and are left out here
+                if ($message instanceof RunCommandMessage && \in_array($message->input, ['app:cleanup', 'app:search-reindex'], true)) {
                     $commands[] = sprintf('%s %s', $clock->now()->format('d H:i'), $message->input);
                 }
             }

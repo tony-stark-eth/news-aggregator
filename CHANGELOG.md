@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+#### Scheduled embedding and sentiment backfills (#253)
+- The maintenance schedule runs `app:embed-articles --limit=10 --max-queue-depth=10` and `app:backfill-sentiment --limit=100 --max-queue-depth=100` every two minutes, so old articles get vectors of the configured model and sentiment scores as a trickle (on the free embedding model about 300 articles an hour).
+- `--max-queue-depth=N` on both commands: dispatch only up to N messages in the background queue. Both commands mark the articles they queue (`article.embedding_requested_at`, `article.sentiment_requested_at`), so no article is queued twice; an embedding is retried after an hour at the earliest, a sentiment job is queued once. `app:embed-articles` dispatches nothing while the embedding model is paused.
+- Embedding and sentiment jobs moved to a transport of their own, `async_background`, consumed by the enrichment worker before `async_enrich`. They no longer count towards the enrichment queue depth, which switched enrichment to the paid model when a backfill ran.
+- The Pipeline Status page shows the background queue and how many unscored articles still wait for the sentiment backfill.
+- `EmbeddingBreaker` keeps its state in PostgreSQL (`shared_state.cache`), so the backfill in the `worker` container sees a pause tripped in the enrichment worker.
+
 #### First-run account (#270)
 - `app:create-admin [email]` creates the account a new installation signs in with. It asks for the password twice, or reads it with `--password-stdin`; at least 12 characters, no default. `--reset-password` replaces a forgotten password.
 - `app:seed-data` fetches the sources it creates right away, so a new installation shows articles within a minute instead of after the next worker restart.

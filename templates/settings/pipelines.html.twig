@@ -210,6 +210,7 @@
             <div class="collapse-content">
                 <div class="text-sm text-base-content/70 mb-3">
                     Model: <code class="font-mono">{{ embeddingModel }}</code>
+                    · {{ backgroundQueueDepth }} embedding and sentiment jobs queued
                 </div>
                 <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
                     {% include 'components/_stat_widget.html.twig' with {label: 'Total Articles', value: embeddingStats.total, color: 'base-content'} %}
@@ -258,11 +259,17 @@
                     <progress class="progress progress-warning w-full" value="{{ sentimentStats.scored }}" max="{{ sentimentStats.total }}"></progress>
                     <div class="text-xs text-base-content/50 mt-1">
                         {% if sentimentStats.scored == 0 %}
-                            No articles scored yet. Run <code>app:backfill-sentiment</code> or wait for scheduled backfill.
+                            No articles scored yet. The backfill (<code>app:backfill-sentiment</code>) scores them every two minutes.
                         {% else %}
                             {{ sentimentStats.scored }} of {{ sentimentStats.total }} articles have sentiment scores
                         {% endif %}
                     </div>
+                    {% if sentimentStats.unscored > 0 %}
+                        <div class="text-xs text-base-content/50 mt-1">
+                            {{ sentimentStats.waiting }} unscored articles wait for the backfill (every two minutes);
+                            {{ sentimentStats.unscored - sentimentStats.waiting }} contain no sentiment words.
+                        </div>
+                    {% endif %}
                 {% endif %}
 
                 {% if sentimentDistribution is defined and (sentimentDistribution.positive + sentimentDistribution.neutral + sentimentDistribution.negative) > 0 %}

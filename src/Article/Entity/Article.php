@@ -106,6 +106,18 @@ class Article
     #[ORM\Column(length: 100, nullable: true)]
     private ?string $embeddingModel = null;
 
+    /**
+     * When a backfill last queued an embedding job; set in bulk by the repository (#253).
+     */
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $embeddingRequestedAt = null;
+
+    /**
+     * When a backfill queued a sentiment job; set in bulk by the repository (#253).
+     */
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $sentimentRequestedAt = null;
+
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $fetchedAt;
 
@@ -377,6 +389,16 @@ class Article
     public function getEmbeddingModel(): ?string
     {
         return $this->embeddingModel;
+    }
+
+    public function getEmbeddingRequestedAt(): ?\DateTimeImmutable
+    {
+        return $this->embeddingRequestedAt;
+    }
+
+    public function getSentimentRequestedAt(): ?\DateTimeImmutable
+    {
+        return $this->sentimentRequestedAt;
     }
 
     /**
