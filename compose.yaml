@@ -31,7 +31,9 @@ services:
         published: ${HTTP3_PORT:-8443}
         protocol: udp
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost/health"]
+      # "localhost" is the HTTPS site and answers plain HTTP with a redirect, which curl -f accepts
+      # without ever reaching the application; the "php" site is served over HTTP (see SERVER_NAME)
+      test: ["CMD", "curl", "-fsS", "-H", "Host: php", "http://localhost/health"]
       interval: 10s
       timeout: 5s
       retries: 3

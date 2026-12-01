@@ -15,7 +15,9 @@ jobs:
         run: docker compose build
       - name: Start services
         run: docker compose up -d --wait
+      # Abandoned packages are reported, not failed on: symfony/ai-chat is abandoned in favour of a
+      # replacement that only ships with symfony/ai 1.0. Vulnerability advisories still fail the job.
       - name: Composer audit
-        run: docker compose exec -T php composer audit
+        run: docker compose exec -T php composer audit --abandoned=report
       - name: Symfony security check
         run: docker compose exec -T php php bin/console security:check || true

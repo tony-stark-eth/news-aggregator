@@ -14,6 +14,9 @@ services:
   worker:
     image: ${IMAGES_PREFIX:-}app-php-prod
     restart: unless-stopped
+    # The image's healthcheck asks the Caddy admin endpoint, which a worker does not run
+    healthcheck:
+      disable: true
     volumes:
       # Same search index as the web container
       - loupe_data:/app/var/loupe
@@ -30,6 +33,9 @@ services:
   enrichment-worker:
     image: ${IMAGES_PREFIX:-}app-php-prod
     restart: unless-stopped
+    # The image's healthcheck asks the Caddy admin endpoint, which a worker does not run
+    healthcheck:
+      disable: true
     volumes:
       # Same search index as the web container
       - loupe_data:/app/var/loupe
@@ -47,6 +53,9 @@ services:
   fulltext-worker:
     image: ${IMAGES_PREFIX:-}app-php-prod
     restart: unless-stopped
+    # The image's healthcheck asks the Caddy admin endpoint, which a worker does not run
+    healthcheck:
+      disable: true
     volumes:
       # Same search index as the web container
       - loupe_data:/app/var/loupe

@@ -21,9 +21,15 @@ services:
       - host.docker.internal:host-gateway
     tty: true
 
+  # Workers: application settings (OPENROUTER_*, FULL_TEXT_*, ...) are not passed in "environment".
+  # The source tree is mounted, so Symfony Dotenv reads them from .env and .env.local; a variable
+  # that Compose passes wins over Dotenv, even as an empty string (#260).
   worker:
     image: ${IMAGES_PREFIX:-}app-php-dev
     restart: unless-stopped
+    # The image's healthcheck asks the Caddy admin endpoint, which a worker does not run
+    healthcheck:
+      disable: true
     volumes:
       - ./:/app
       # Same index as the web container; without it the workers index into ./var/loupe on the host
@@ -42,6 +48,9 @@ services:
   enrichment-worker:
     image: ${IMAGES_PREFIX:-}app-php-dev
     restart: unless-stopped
+    # The image's healthcheck asks the Caddy admin endpoint, which a worker does not run
+    healthcheck:
+      disable: true
     volumes:
       - ./:/app
       # Same index as the web container; without it the workers index into ./var/loupe on the host
@@ -50,8 +59,6 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-!ChangeMe!}@database:5432/${POSTGRES_DB:-app}?serverVersion=${POSTGRES_VERSION:-17}&charset=${POSTGRES_CHARSET:-utf8}
       APP_ENV: "${APP_ENV:-dev}"
       APP_DEBUG: "0"
-      OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
-      OPENROUTER_BASE_URL: "${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}"
       # Same hub address and signing secret as the php service, or publishing fails
       MERCURE_URL: ${CADDY_MERCURE_URL:-http://php/.well-known/mercure}
       MERCURE_JWT_SECRET: ${CADDY_MERCURE_JWT_SECRET:-!ChangeThisMercureHubJWTSecretKey!}
@@ -62,6 +69,9 @@ services:
   fulltext-worker:
     image: ${IMAGES_PREFIX:-}app-php-dev
     restart: unless-stopped
+    # The image's healthcheck asks the Caddy admin endpoint, which a worker does not run
+    healthcheck:
+      disable: true
     volumes:
       - ./:/app
       # Same index as the web container; without it the workers index into ./var/loupe on the host
@@ -70,10 +80,6 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-!ChangeMe!}@database:5432/${POSTGRES_DB:-app}?serverVersion=${POSTGRES_VERSION:-17}&charset=${POSTGRES_CHARSET:-utf8}
       APP_ENV: "${APP_ENV:-dev}"
       APP_DEBUG: "0"
-      FULL_TEXT_FETCH_ENABLED: "${FULL_TEXT_FETCH_ENABLED:-true}"
-      FULL_TEXT_FETCH_TIMEOUT: "${FULL_TEXT_FETCH_TIMEOUT:-15}"
-      FULL_TEXT_RATE_LIMIT_REQUESTS: "${FULL_TEXT_RATE_LIMIT_REQUESTS:-2}"
-      FULL_TEXT_RATE_LIMIT_INTERVAL: "${FULL_TEXT_RATE_LIMIT_INTERVAL:-5}"
       # Same hub address and signing secret as the php service, or publishing fails
       MERCURE_URL: ${CADDY_MERCURE_URL:-http://php/.well-known/mercure}
       MERCURE_JWT_SECRET: ${CADDY_MERCURE_JWT_SECRET:-!ChangeThisMercureHubJWTSecretKey!}
