@@ -59,6 +59,13 @@ class Source
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $lastErrorAt = null;
 
+    /**
+     * When a fetch was last put on the queue. A fetch that is queued but not done yet, or one
+     * that ended without recording success or failure, does not make the source due again.
+     */
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $fetchRequestedAt = null;
+
     #[ORM\Column]
     private int $successCount = 0;
 
@@ -229,6 +236,49 @@ class Source
         }
 
         return round($this->successCount / $total * 100, 1);
+    }
+
+    public function getFetchRequestedAt(): ?\DateTimeImmutable
+    {
+        return $this->fetchRequestedAt;
+    }
+
+    public function markFetchRequested(\DateTimeImmutable $requestedAt): void
+    {
+        $this->fetchRequestedAt = $requestedAt;
+    }
+
+    /**
+     * The interval of the source, else the one of its category, else the default setting.
+     */
+    public function getEffectiveFetchIntervalMinutes(int $defaultIntervalMinutes): int
+    {
+        return $this->fetchIntervalMinutes
+            ?? $this->category->getFetchIntervalMinutes()
+            ?? $defaultIntervalMinutes;
+    }
+
+    /**
+     * An enabled source is due when it was never fetched, or when its interval has passed since
+     * the last fetch, the last failure or the last queued fetch, whichever is latest.
+     */
+    public function isFetchDue(\DateTimeImmutable $now, int $defaultIntervalMinutes): bool
+    {
+        if (! $this->enabled) {
+            return false;
+        }
+
+        $attempts = array_filter(
+            [$this->lastFetchedAt, $this->lastErrorAt, $this->fetchRequestedAt],
+            static fn (?\DateTimeImmutable $at): bool => $at instanceof \DateTimeImmutable,
+        );
+        if ($attempts === []) {
+            return true;
+        }
+
+        $interval = $this->getEffectiveFetchIntervalMinutes($defaultIntervalMinutes);
+
+        return max($attempts)->modify(sprintf('+%d minutes', $interval)) <= $now;
     }
 
     public function recordSuccess(\DateTimeImmutable $fetchedAt): void

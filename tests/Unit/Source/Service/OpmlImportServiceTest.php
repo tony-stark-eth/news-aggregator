@@ -10,6 +10,7 @@ use App\Source\Dto\OpmlImportResultDto;
 use App\Source\Entity\Source;
 use App\Source\Repository\SourceRepositoryInterface;
 use App\Source\Service\OpmlImportService;
+use App\Source\Service\SourceFetchDispatcherInterface;
 use App\Source\ValueObject\FeedPreview;
 use App\Source\ValueObject\FeedUrl;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -71,6 +72,7 @@ final class OpmlImportServiceTest extends TestCase
             $this->sourceRepository,
             $this->categoryRepository,
             $this->clock,
+            $this->createStub(SourceFetchDispatcherInterface::class),
         );
     }
 
@@ -137,6 +139,34 @@ final class OpmlImportServiceTest extends TestCase
         self::assertSame(1, $result->skippedCount);
         self::assertSame(['The Verge', 'BBC'], $result->importedNames);
         self::assertSame(['Ars Technica'], $result->skippedNames);
+    }
+
+    public function testImportFetchesTheImportedSourcesRightAway(): void
+    {
+        $techCategory = new Category('Tech', 'tech', 8, '#3B82F6');
+        $this->sourceRepository->method('findByFeedUrl')
+            ->willReturnCallback(static fn (string $url): ?Source => $url === 'https://feeds.arstechnica.com/feed'
+                ? new Source('Existing', $url, $techCategory, new \DateTimeImmutable())
+                : null);
+        $this->categoryRepository->method('findBySlug')->willReturn($techCategory);
+
+        $fetched = [];
+        $dispatcher = $this->createMock(SourceFetchDispatcherInterface::class);
+        $dispatcher->expects(self::once())->method('dispatch')->willReturnCallback(
+            static function (iterable $sources) use (&$fetched): int {
+                foreach ($sources as $source) {
+                    self::assertInstanceOf(Source::class, $source);
+                    $fetched[] = $source->getName();
+                }
+
+                return \count($fetched);
+            },
+        );
+
+        new OpmlImportService($this->sourceRepository, $this->categoryRepository, $this->clock, $dispatcher)
+            ->import(self::VALID_OPML);
+
+        self::assertSame(['The Verge', 'BBC'], $fetched, 'only the new sources, not the skipped one');
     }
 
     public function testImportHandlesFlatOutlinesWithoutCategories(): void

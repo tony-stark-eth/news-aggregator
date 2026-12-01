@@ -21,6 +21,7 @@ final readonly class OpmlImportService implements OpmlImportServiceInterface
         private SourceRepositoryInterface $sourceRepository,
         private CategoryRepositoryInterface $categoryRepository,
         private ClockInterface $clock,
+        private SourceFetchDispatcherInterface $fetchDispatcher,
     ) {
     }
 
@@ -31,6 +32,7 @@ final readonly class OpmlImportService implements OpmlImportServiceInterface
 
         $importedNames = [];
         $skippedNames = [];
+        $imported = [];
 
         /** @var array<string, Category> $categoryCache */
         $categoryCache = [];
@@ -53,10 +55,12 @@ final readonly class OpmlImportService implements OpmlImportServiceInterface
             }
 
             $this->sourceRepository->save($source);
+            $imported[] = $source;
             $importedNames[] = $name;
         }
 
         $this->sourceRepository->flush();
+        $this->fetchDispatcher->dispatch($imported);
 
         return new OpmlImportResultDto(
             importedCount: \count($importedNames),

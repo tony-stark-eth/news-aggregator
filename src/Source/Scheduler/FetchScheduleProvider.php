@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace App\Source\Scheduler;
 
-use App\Shared\Service\SettingsServiceInterface;
-use App\Source\Message\FetchSourceMessage;
-use App\Source\Repository\SourceRepositoryInterface;
+use App\Source\Message\DispatchDueSourcesMessage;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Scheduler\Attribute\AsSchedule;
 use Symfony\Component\Scheduler\RecurringMessage;
@@ -14,12 +12,15 @@ use Symfony\Component\Scheduler\Schedule;
 use Symfony\Component\Scheduler\ScheduleProviderInterface;
 use Symfony\Contracts\Cache\CacheInterface;
 
+/**
+ * One message every minute that queues the fetches of the sources that are due. The schedule
+ * does not depend on the sources: a schedule is built once per worker process, so one message
+ * per source would miss every source and interval changed after the worker started (#274).
+ */
 #[AsSchedule('fetch')]
 final readonly class FetchScheduleProvider implements ScheduleProviderInterface
 {
     public function __construct(
-        private SourceRepositoryInterface $sourceRepository,
-        private SettingsServiceInterface $settingsService,
         #[Autowire(service: 'scheduler_state.cache')]
         private CacheInterface $stateCache,
     ) {
@@ -27,30 +28,10 @@ final readonly class FetchScheduleProvider implements ScheduleProviderInterface
 
     public function getSchedule(): Schedule
     {
-        // The workers restart every hour. Without stored state every interval would start
-        // counting again at each restart, and a source fetched hourly would never come due.
-        $schedule = new Schedule()
+        // The workers restart every hour; with stored state a restart does not skip a minute
+        return new Schedule()
             ->stateful($this->stateCache)
-            ->processOnlyLastMissedRun(true);
-        $defaultIntervalMinutes = $this->settingsService->getFetchDefaultInterval();
-
-        $sources = $this->sourceRepository->findEnabled();
-
-        foreach ($sources as $source) {
-            $id = $source->getId();
-            if ($id === null) {
-                continue;
-            }
-
-            $intervalMinutes = $source->getFetchIntervalMinutes()
-                ?? $source->getCategory()->getFetchIntervalMinutes()
-                ?? $defaultIntervalMinutes;
-
-            $schedule->add(
-                RecurringMessage::every(sprintf('%d minutes', $intervalMinutes), new FetchSourceMessage($id)),
-            );
-        }
-
-        return $schedule;
+            ->processOnlyLastMissedRun(true)
+            ->add(RecurringMessage::every('1 minute', new DispatchDueSourcesMessage()));
     }
 }

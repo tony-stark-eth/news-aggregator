@@ -120,6 +120,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Auto-fill language field when validation detects a language and the field is empty (#97)
 
 ### Fixed
+- New, disabled and deleted sources and changed fetch intervals reached the fetch schedule only when the worker restarted, up to an hour later (#274). The schedule now sends one message a minute that queues a fetch for every enabled source whose interval has passed since its last fetch, failure or queued fetch (new column `source.fetch_requested_at`). A source created on the sources page or imported from OPML is fetched right away, and the default interval on the settings page now takes effect within a minute.
 - The production image and the documented production start did not work (#266):
   - The image contained no compiled TypeScript (`assets/js/` is build output, and the production build had no step for it), so every import of `assets/app.js` failed in the browser and no script ran — no htmx, no live updates, no theme switch. A build stage now compiles it.
   - `.env.local` never reached the containers: Compose only reads `.env`, and the image has no `.env.local`. `compose.prod.yaml` now passes the settings file to every application container (`env_file`) and always sets `APP_ENV=prod`.
