@@ -10,6 +10,7 @@ return static function (ContainerConfigurator $container): void {
         // Note that the session will be started ONLY if you read or write from it.
         'session' => [
             'enabled' => true,
+            'isolate_attributes' => true,
         ],
         // 'esi' => ['enabled' => true],
         // 'fragments' => ['enabled' => true],
@@ -18,9 +19,6 @@ return static function (ContainerConfigurator $container): void {
     if ($container->env() === 'test') {
         $container->extension('framework', [
             'test' => true,
-            'session' => [
-                'storage_factory_id' => 'session.storage.factory.mock_file',
-            ],
         ]);
     }
 };
