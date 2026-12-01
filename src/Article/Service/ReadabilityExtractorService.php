@@ -26,15 +26,10 @@ final readonly class ReadabilityExtractorService implements ReadabilityExtractor
     public function extract(string $html, string $url): ReadabilityResult
     {
         try {
-            $configuration = new Configuration([
-                'FixRelativeURLs' => true,
-                'OriginalURL' => $url,
-            ]);
+            $configuration = new Configuration(fixRelativeURLs: true, originalURL: $url);
+            $article = new Readability($configuration)->parse($html);
 
-            $readability = new Readability($configuration);
-            $readability->parse($html);
-
-            $htmlContent = $readability->getContent();
+            $htmlContent = $article->content;
             if ($htmlContent === null) {
                 return new ReadabilityResult(null, null, false);
             }

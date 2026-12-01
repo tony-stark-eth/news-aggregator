@@ -80,7 +80,7 @@ final class ModelFailoverPlatformTest extends TestCase
         $innerPlatform->expects(self::once())->method('invoke')
             ->willThrowException(new RateLimitExceededException());
 
-        $logger = $this->createMock(LoggerInterface::class);
+        $logger = $this->createStub(LoggerInterface::class);
 
         $platform = new ModelFailoverPlatform(
             $innerPlatform,
@@ -103,7 +103,7 @@ final class ModelFailoverPlatformTest extends TestCase
                 new InMemoryPlatform('paid response')->invoke('paid/model', 'test'),
             );
 
-        $logger = $this->createMock(LoggerInterface::class);
+        $logger = $this->createStub(LoggerInterface::class);
 
         $platform = new ModelFailoverPlatform(
             $innerPlatform,
@@ -134,7 +134,7 @@ final class ModelFailoverPlatformTest extends TestCase
                 new InMemoryPlatform('paid response')->invoke('paid/model', 'test'),
             );
 
-        $logger = $this->createMock(LoggerInterface::class);
+        $logger = $this->createStub(LoggerInterface::class);
 
         $platform = new ModelFailoverPlatform(
             $innerPlatform,
@@ -341,7 +341,7 @@ final class ModelFailoverPlatformTest extends TestCase
                 new InMemoryPlatform('paid response')->invoke('paid/model', 'test'),
             );
 
-        $logger = $this->createMock(LoggerInterface::class);
+        $logger = $this->createStub(LoggerInterface::class);
 
         $platform = new ModelFailoverPlatform(
             $innerPlatform,
@@ -372,7 +372,7 @@ final class ModelFailoverPlatformTest extends TestCase
                 new InMemoryPlatform('paid response')->invoke('paid/model', 'test'),
             );
 
-        $logger = $this->createMock(LoggerInterface::class);
+        $logger = $this->createStub(LoggerInterface::class);
 
         $platform = new ModelFailoverPlatform(
             $innerPlatform,

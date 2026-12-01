@@ -7,12 +7,14 @@ namespace App\Shared\Search\Service;
 use App\Article\Entity\Article;
 use CmsIg\Seal\EngineInterface;
 use CmsIg\Seal\Search\Condition\Condition;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 
 final readonly class SealArticleSearchService implements ArticleSearchServiceInterface
 {
     private const string INDEX = 'articles';
 
     public function __construct(
+        #[Target('loupeEngine')]
         private EngineInterface $loupeEngine,
     ) {
     }

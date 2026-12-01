@@ -98,17 +98,29 @@ final readonly class OpmlImportService implements OpmlImportServiceInterface
                 continue;
             }
 
-            $categoryName = (string) ($topLevel['text'] ?? $topLevel['title'] ?? '');
-            foreach ($topLevel->outline ?? [] as $child) {
-                if (! isset($child['xmlUrl'])) {
-                    continue;
-                }
-
-                $outlines[] = $this->buildOutlineData($child, $categoryName !== '' ? $categoryName : null);
-            }
+            array_push($outlines, ...$this->extractCategoryChildren($topLevel));
         }
 
         return $outlines;
+    }
+
+    /**
+     * @return list<array{name: string, xmlUrl: string, htmlUrl: ?string, category: ?string}>
+     */
+    private function extractCategoryChildren(\SimpleXMLElement $category): array
+    {
+        $categoryName = (string) ($category['text'] ?? $category['title'] ?? '');
+        $children = [];
+
+        foreach ($category->outline ?? [] as $child) {
+            if (! isset($child['xmlUrl'])) {
+                continue;
+            }
+
+            $children[] = $this->buildOutlineData($child, $categoryName !== '' ? $categoryName : null);
+        }
+
+        return $children;
     }
 
     /**

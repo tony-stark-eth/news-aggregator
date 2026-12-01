@@ -49,7 +49,7 @@ final class ArticleContentFetcherServiceTest extends TestCase
         $service = new ArticleContentFetcherService($httpClient, $logger, 15);
 
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('HTTP 404 for https://example.com/missing');
+        $this->expectExceptionMessageIsOrContains('HTTP 404 for https://example.com/missing');
         $service->fetch('https://example.com/missing');
     }
 

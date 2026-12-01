@@ -23,12 +23,13 @@ return static function (ContainerConfigurator $container): void {
         ],
         'firewalls' => [
             'dev' => [
-                'pattern' => '^/(_profiler|_wdt|assets|build)/',
+                'pattern' => '^/(_profiler(/|$)|(_wdt|assets|build)/)',
                 'security' => false,
             ],
             'main' => [
                 'lazy' => true,
                 'provider' => 'app_user_provider',
+                'user_checker_on_refresh' => true,
                 'form_login' => [
                     'login_path' => 'app_login',
                     'check_path' => 'app_login',
@@ -54,19 +55,5 @@ return static function (ContainerConfigurator $container): void {
             ],
         ],
     ]);
-
-    if ($container->env() === 'test') {
-        // Password hashers are resource-intensive by design to ensure security.
-        // In tests, it's safe to reduce their cost to improve performance.
-        $container->extension('security', [
-            'password_hashers' => [
-                'Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface' => [
-                    'algorithm' => 'auto',
-                    'cost' => 4,       // Lowest possible value for bcrypt
-                    'time_cost' => 3,  // Lowest possible value for argon
-                    'memory_cost' => 10, // Lowest possible value for argon
-                ],
-            ],
-        ]);
-    }
+    // In the test env (framework.test), password hashers default to their lowest cost (Symfony 8.2).
 };

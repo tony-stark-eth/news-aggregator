@@ -12,12 +12,5 @@ return static function (ContainerConfigurator $container): void {
             'default_uri' => '%env(DEFAULT_URI)%',
         ],
     ]);
-
-    if ($container->env() === 'prod') {
-        $container->extension('framework', [
-            'router' => [
-                'strict_requirements' => null,
-            ],
-        ]);
-    }
+    // strict_requirements defaults to true in debug mode and null otherwise (Symfony 8.2).
 };

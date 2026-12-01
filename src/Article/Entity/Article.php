@@ -79,7 +79,7 @@ class Article
     /**
      * Translations map: {"de": {"title": "...", "summary": "..."}, "en": {...}, "fr": {...}}
      *
-     * @var array<string, array{title: string, summary: string|null}>|null
+     * @var array<string, array{title: string, summary: string|null, keywords?: list<string>}>|null
      */
     #[ORM\Column(type: 'json', nullable: true)]
     private ?array $translations = null;
@@ -328,7 +328,7 @@ class Article
     }
 
     /**
-     * @return array{title: string, summary: string|null}|null
+     * @return array{title: string, summary: string|null, keywords?: list<string>}|null
      */
     public function getTranslation(string $lang): ?array
     {

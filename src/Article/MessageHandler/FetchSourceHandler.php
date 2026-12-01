@@ -29,9 +29,9 @@ use App\Source\Service\FeedParserServiceInterface;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 #[AsMessageHandler]
 final readonly class FetchSourceHandler
@@ -94,9 +94,7 @@ final readonly class FetchSourceHandler
 
         foreach ($items as $item) {
             $sanitizedUrl = Url::sanitize($item->url);
-            $fingerprint = $item->contentText !== null
-                ? ArticleFingerprint::fromContent($item->contentText)->value
-                : null;
+            $fingerprint = $this->fingerprintOf($item);
 
             if ($this->deduplication->isDuplicate($sanitizedUrl, $item->title, $fingerprint)) {
                 continue;
@@ -115,6 +113,13 @@ final readonly class FetchSourceHandler
         }
 
         return new FetchResult($persisted, new ArticleCollection($newArticles), $source);
+    }
+
+    private function fingerprintOf(FeedItem $item): ?string
+    {
+        return $item->contentText !== null
+            ? ArticleFingerprint::fromContent($item->contentText)->value
+            : null;
     }
 
     private function persistItem(

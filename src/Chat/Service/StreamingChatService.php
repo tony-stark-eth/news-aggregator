@@ -52,7 +52,7 @@ final readonly class StreamingChatService implements StreamingChatServiceInterfa
     }
 
     /**
-     * @return list<array{id: int, title: string, summary: string|null, url: string, searchSource?: string}>
+     * @return list<array{id: int, title: string, summary: string|null, url: string, searchSource?: string, ...}>
      */
     private function searchArticles(string $query): array
     {
@@ -144,7 +144,7 @@ final readonly class StreamingChatService implements StreamingChatServiceInterfa
     }
 
     /**
-     * @param list<array{id: int, title: string, summary: string|null, url: string, searchSource?: string}> $articles
+     * @param list<array{id: int, title: string, summary: string|null, url: string, searchSource?: string, ...}> $articles
      */
     private function buildSystemPrompt(array $articles): string
     {
@@ -186,7 +186,7 @@ final readonly class StreamingChatService implements StreamingChatServiceInterfa
     }
 
     /**
-     * @param list<array{id: int, title: string, summary: string|null, url: string, searchSource?: string}> $articles
+     * @param list<array{id: int, title: string, summary: string|null, url: string, searchSource?: string, ...}> $articles
      */
     private function formatArticleContext(array $articles): string
     {

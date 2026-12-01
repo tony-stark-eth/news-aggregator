@@ -11,7 +11,7 @@ interface ChatStreamPublisherInterface
     public function publishToken(string $conversationId, string $text): void;
 
     /**
-     * @param list<array{id: int, title: string, summary: string|null, url: string, searchSource?: string}> $citedArticles
+     * @param list<array{id: int, title: string, summary: string|null, url: string, searchSource?: string, ...}> $citedArticles
      */
     public function publishDone(string $conversationId, array $citedArticles): void;
 

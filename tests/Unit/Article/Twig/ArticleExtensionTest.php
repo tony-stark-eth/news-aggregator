@@ -12,8 +12,9 @@ use App\Source\Entity\Source;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
-use Twig\TwigFilter;
-use Twig\TwigFunction;
+use ReflectionMethod;
+use Twig\Attribute\AsTwigFilter;
+use Twig\Attribute\AsTwigFunction;
 
 #[CoversClass(ArticleExtension::class)]
 final class ArticleExtensionTest extends TestCase
@@ -210,18 +211,20 @@ final class ArticleExtensionTest extends TestCase
 
     public function testRegistersReadingTimeFilter(): void
     {
-        $filters = $this->extension->getFilters();
-        $filterNames = array_map(static fn (TwigFilter $f): string => $f->getName(), $filters);
+        $attributes = new ReflectionMethod(ArticleExtension::class, 'readingTime')
+            ->getAttributes(AsTwigFilter::class);
 
-        self::assertContains('reading_time', $filterNames);
+        self::assertCount(1, $attributes);
+        self::assertSame('reading_time', $attributes[0]->newInstance()->name);
     }
 
     public function testRegistersScoreBreakdownFunction(): void
     {
-        $functions = $this->extension->getFunctions();
-        $functionNames = array_map(static fn (TwigFunction $f): string => $f->getName(), $functions);
+        $attributes = new ReflectionMethod(ArticleExtension::class, 'scoreBreakdown')
+            ->getAttributes(AsTwigFunction::class);
 
-        self::assertContains('score_breakdown', $functionNames);
+        self::assertCount(1, $attributes);
+        self::assertSame('score_breakdown', $attributes[0]->newInstance()->name);
     }
 
     private function createArticle(): Article

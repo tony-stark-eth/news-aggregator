@@ -6,11 +6,10 @@ namespace App\Article\Twig;
 
 use App\Article\Entity\Article;
 use App\Article\Service\ScoringServiceInterface;
-use Twig\Extension\AbstractExtension;
-use Twig\TwigFilter;
-use Twig\TwigFunction;
+use Twig\Attribute\AsTwigFilter;
+use Twig\Attribute\AsTwigFunction;
 
-final class ArticleExtension extends AbstractExtension
+final class ArticleExtension
 {
     private const int WORDS_PER_MINUTE = 200;
 
@@ -20,32 +19,13 @@ final class ArticleExtension extends AbstractExtension
     }
 
     /**
-     * @return list<TwigFilter>
-     */
-    public function getFilters(): array
-    {
-        return [
-            new TwigFilter('reading_time', $this->readingTime(...)),
-        ];
-    }
-
-    /**
-     * @return list<TwigFunction>
-     */
-    public function getFunctions(): array
-    {
-        return [
-            new TwigFunction('score_breakdown', $this->scoreBreakdown(...)),
-        ];
-    }
-
-    /**
      * Returns estimated reading time in minutes, or null when no text is available.
      */
     /**
      * Returns estimated reading time in minutes, or null when content is too short
      * for a meaningful estimate (RSS feeds often provide only a brief excerpt).
      */
+    #[AsTwigFilter(name: 'reading_time')]
     public function readingTime(?string $text): ?int
     {
         if ($text === null || $text === '') {
@@ -69,6 +49,7 @@ final class ArticleExtension extends AbstractExtension
      *
      * @return array{recency: int, category: int, source: int, enrichment: int}|null
      */
+    #[AsTwigFunction(name: 'score_breakdown')]
     public function scoreBreakdown(Article $article): ?array
     {
         if ($article->getScore() === null) {

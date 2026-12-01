@@ -21,6 +21,7 @@ use Psr\Log\LoggerInterface;
 use Symfony\AI\Agent\Toolbox\ToolboxInterface;
 use Symfony\AI\Platform\Message\AssistantMessage;
 use Symfony\AI\Platform\Message\MessageBag;
+use Symfony\AI\Platform\Message\MessageInterface;
 use Symfony\AI\Platform\Message\UserMessage;
 use Symfony\AI\Platform\PlatformInterface;
 use Symfony\AI\Platform\Result\DeferredResult;
@@ -56,7 +57,7 @@ final class ArticleChatServiceTest extends TestCase
         $tracker->expects(self::once())->method('recordAcceptance')
             ->with('model-a', ModelQualityCategory::Chat);
 
-        $logger = $this->createMock(LoggerInterface::class);
+        $logger = $this->createStub(LoggerInterface::class);
 
         $service = new ArticleChatService($store, $platform, $discovery, $toolbox, $tracker, $logger, $this->createSettingsStub());
         $response = $service->chat('What happened today?', 'conv-1');
@@ -192,19 +193,9 @@ final class ArticleChatServiceTest extends TestCase
         $store->expects(self::once())->method('save')
             ->with(self::callback(static function (MessageBag $bag): bool {
                 $messages = $bag->getMessages();
-                $hasUser = false;
-                $hasAssistant = false;
 
-                foreach ($messages as $msg) {
-                    if ($msg instanceof UserMessage) {
-                        $hasUser = true;
-                    }
-                    if ($msg instanceof AssistantMessage) {
-                        $hasAssistant = true;
-                    }
-                }
-
-                return $hasUser && $hasAssistant;
+                return array_any($messages, static fn (MessageInterface $msg): bool => $msg instanceof UserMessage)
+                    && array_any($messages, static fn (MessageInterface $msg): bool => $msg instanceof AssistantMessage);
             }));
 
         $platform = $this->createPlatformReturning('Reply text.');
@@ -299,7 +290,7 @@ final class ArticleChatServiceTest extends TestCase
         $service = new ArticleChatService($store, $platform, $discovery, $toolbox, $tracker, $logger, $this->createSettingsStub());
 
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('API down');
+        $this->expectExceptionMessageIsOrContains('API down');
         $service->chat('Hello', 'conv-fail');
     }
 

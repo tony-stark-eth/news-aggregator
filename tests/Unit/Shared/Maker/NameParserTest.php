@@ -35,7 +35,7 @@ final class NameParserTest extends TestCase
     public function testRejectsNonStringInput(): void
     {
         $this->expectException(RuntimeCommandException::class);
-        $this->expectExceptionMessage('must be a string');
+        $this->expectExceptionMessageIsOrContains('must be a string');
 
         NameParser::parse(123);
     }
@@ -43,7 +43,7 @@ final class NameParserTest extends TestCase
     public function testRejectsNameWithoutSlash(): void
     {
         $this->expectException(RuntimeCommandException::class);
-        $this->expectExceptionMessage('must contain a context prefix');
+        $this->expectExceptionMessageIsOrContains('must contain a context prefix');
 
         NameParser::parse('FlatName');
     }
@@ -51,7 +51,7 @@ final class NameParserTest extends TestCase
     public function testRejectsEmptyContext(): void
     {
         $this->expectException(RuntimeCommandException::class);
-        $this->expectExceptionMessage('empty context or name');
+        $this->expectExceptionMessageIsOrContains('empty context or name');
 
         NameParser::parse('/Name');
     }
@@ -59,7 +59,7 @@ final class NameParserTest extends TestCase
     public function testRejectsEmptyName(): void
     {
         $this->expectException(RuntimeCommandException::class);
-        $this->expectExceptionMessage('empty context or name');
+        $this->expectExceptionMessageIsOrContains('empty context or name');
 
         NameParser::parse('Context/');
     }

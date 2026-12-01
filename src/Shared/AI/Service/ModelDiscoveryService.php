@@ -317,27 +317,33 @@ final class ModelDiscoveryService implements ModelDiscoveryServiceInterface
 
         $toolModels = [];
         foreach ($models as $model) {
-            if (! $this->isFreeModel($model)) {
-                continue;
+            if ($this->isToolCallingCandidate($model, $blockedList)) {
+                $toolModels[] = new ModelId($model['id']);
             }
-
-            if ($model['context_length'] < self::MIN_CONTEXT_LENGTH) {
-                continue;
-            }
-
-            if (in_array($model['id'], $blockedList, true)) {
-                continue;
-            }
-
-            $supportedParams = $model['supported_parameters'] ?? [];
-            if (! in_array('tools', $supportedParams, true)) {
-                continue;
-            }
-
-            $toolModels[] = new ModelId($model['id']);
         }
 
         return new ModelIdCollection($toolModels);
+    }
+
+    /**
+     * @param array{id: string, context_length: int, pricing: array{prompt: string, completion: string}, supported_parameters?: list<string>, ...} $model
+     * @param list<string> $blockedList
+     */
+    private function isToolCallingCandidate(array $model, array $blockedList): bool
+    {
+        if (! $this->isFreeModel($model)) {
+            return false;
+        }
+
+        if ($model['context_length'] < self::MIN_CONTEXT_LENGTH) {
+            return false;
+        }
+
+        if (in_array($model['id'], $blockedList, true)) {
+            return false;
+        }
+
+        return in_array('tools', $model['supported_parameters'] ?? [], true);
     }
 
     private function fetchEmbeddingModels(): ModelIdCollection
@@ -366,7 +372,7 @@ final class ModelDiscoveryService implements ModelDiscoveryServiceInterface
     }
 
     /**
-     * @param array{pricing: array{prompt: string, completion: string}} $model
+     * @param array{pricing: array{prompt: string, completion: string}, ...} $model
      */
     private function isFreeModel(array $model): bool
     {

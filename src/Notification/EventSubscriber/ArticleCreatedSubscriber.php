@@ -7,10 +7,10 @@ namespace App\Notification\EventSubscriber;
 use App\Article\Event\ArticleCreated;
 use App\Notification\Message\SendNotificationMessage;
 use App\Notification\Service\ArticleMatcherServiceInterface;
-use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\Messenger\MessageBusInterface;
 
-final readonly class ArticleCreatedSubscriber implements EventSubscriberInterface
+final readonly class ArticleCreatedSubscriber
 {
     public function __construct(
         private ArticleMatcherServiceInterface $articleMatcher,
@@ -18,13 +18,7 @@ final readonly class ArticleCreatedSubscriber implements EventSubscriberInterfac
     ) {
     }
 
-    public static function getSubscribedEvents(): array
-    {
-        return [
-            ArticleCreated::class => 'onArticleCreated',
-        ];
-    }
-
+    #[AsEventListener(event: ArticleCreated::class)]
     public function onArticleCreated(ArticleCreated $event): void
     {
         $article = $event->article;

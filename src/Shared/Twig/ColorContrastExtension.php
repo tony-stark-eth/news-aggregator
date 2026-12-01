@@ -4,27 +4,17 @@ declare(strict_types=1);
 
 namespace App\Shared\Twig;
 
-use Twig\Extension\AbstractExtension;
-use Twig\TwigFilter;
+use Twig\Attribute\AsTwigFilter;
 
-final class ColorContrastExtension extends AbstractExtension
+final class ColorContrastExtension
 {
     private const float LUMINANCE_THRESHOLD = 0.179;
-
-    /**
-     * @return list<TwigFilter>
-     */
-    public function getFilters(): array
-    {
-        return [
-            new TwigFilter('contrast_text_color', $this->contrastTextColor(...)),
-        ];
-    }
 
     /**
      * Returns '#000000' or '#ffffff' for best contrast against the given hex background.
      * Uses WCAG relative luminance formula.
      */
+    #[AsTwigFilter(name: 'contrast_text_color')]
     public function contrastTextColor(string $hexColor): string
     {
         $hex = ltrim($hexColor, '#');

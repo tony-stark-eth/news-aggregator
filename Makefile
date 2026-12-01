@@ -92,7 +92,7 @@ test-integration: ## Run integration tests only
 	$(PHP_CONT) vendor/bin/phpunit --testsuite=integration
 
 infection: ## Run Infection mutation testing (unit suite only)
-	$(PHP_CONT) vendor/bin/infection --threads=4 --test-framework-options="--testsuite=unit"
+	$(PHP_CONT) php -d memory_limit=512M vendor/bin/infection --threads=4 --test-framework-options="--testsuite=unit"
 
 coverage: ## Generate code coverage report
 	$(PHP_CONT) php -d xdebug.mode=coverage vendor/bin/phpunit --coverage-html var/coverage

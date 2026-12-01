@@ -54,9 +54,7 @@ final readonly class Url
         $filtered = array_diff_key($params, array_flip(self::TRACKING_PARAMS));
 
         $result = $parsed['scheme'] . '://'
-            . (isset($parsed['user']) ? $parsed['user'] . (isset($parsed['pass']) ? ':' . $parsed['pass'] : '') . '@' : '')
-            . $parsed['host']
-            . (isset($parsed['port']) ? ':' . $parsed['port'] : '')
+            . self::buildAuthority($parsed['host'], $parsed)
             . ($parsed['path'] ?? '/');
 
         if ($filtered !== []) {
@@ -68,5 +66,17 @@ final readonly class Url
         }
 
         return $result;
+    }
+
+    /**
+     * @param array{user?: string, pass?: string, port?: int, ...} $parsed
+     */
+    private static function buildAuthority(string $host, array $parsed): string
+    {
+        $userInfo = isset($parsed['user'])
+            ? $parsed['user'] . (isset($parsed['pass']) ? ':' . $parsed['pass'] : '') . '@'
+            : '';
+
+        return $userInfo . $host . (isset($parsed['port']) ? ':' . $parsed['port'] : '');
     }
 }

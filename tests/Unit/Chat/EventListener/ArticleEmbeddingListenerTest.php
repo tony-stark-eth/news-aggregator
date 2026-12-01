@@ -62,7 +62,7 @@ final class ArticleEmbeddingListenerTest extends TestCase
         $bus = $this->createMock(MessageBusInterface::class);
         $bus->expects(self::never())->method('dispatch');
 
-        $logger = $this->createMock(LoggerInterface::class);
+        $logger = $this->createStub(LoggerInterface::class);
 
         $listener = new ArticleEmbeddingListener($bus, $logger);
         $listener->postPersist($article);

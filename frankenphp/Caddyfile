@@ -39,6 +39,13 @@
 	encode @notSSE zstd br gzip
 
 	mercure {
+		# Share one hub between the addresses listed in SERVER_NAME (e.g. "localhost, php:80");
+		# hub 1.x refuses a second unnamed hub.
+		name default
+		# Hub 1.x (FrankenPHP >= 1.13) speaks Mercure protocol 1.0 by default and rejects the
+		# 0.x directives below without this. Keeps the 0.x protocol ("topic" query parameter,
+		# bare "mercure" JWT claim) until the app is migrated to 1.0.
+		protocol_version_compatibility 8
 		# Publisher JWT key
 		publisher_jwt {env.MERCURE_PUBLISHER_JWT_KEY} {env.MERCURE_PUBLISHER_JWT_ALG}
 		# Subscriber JWT key
