@@ -18,7 +18,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Symfony\AI\Platform\PlatformInterface;
-use Symfony\AI\Platform\Test\InMemoryPlatform;
+use Symfony\AI\Platform\Test\MockPlatformFactory;
 
 #[CoversClass(AiSummarizationService::class)]
 #[UsesClass(EnrichmentResult::class)]
@@ -27,7 +27,7 @@ final class AiSummarizationServiceTest extends TestCase
     public function testUsesAiWhenSuccessful(): void
     {
         $aiSummary = 'The government announced new measures to combat rising inflation rates.';
-        $platform = new InMemoryPlatform($aiSummary);
+        $platform = MockPlatformFactory::createPlatform($aiSummary);
 
         $qualityTracker = $this->createMock(ModelQualityTrackerInterface::class);
         $qualityTracker->expects(self::once())->method('recordAcceptance')->with('openrouter/free');
@@ -89,7 +89,7 @@ final class AiSummarizationServiceTest extends TestCase
 
     public function testFallsBackOnTooShortAiResponse(): void
     {
-        $platform = new InMemoryPlatform('Short.');
+        $platform = MockPlatformFactory::createPlatform('Short.');
 
         $qualityTracker = $this->createMock(ModelQualityTrackerInterface::class);
         $qualityTracker->expects(self::never())->method('recordAcceptance');
@@ -127,7 +127,7 @@ final class AiSummarizationServiceTest extends TestCase
     public function testRejectsSummaryThatMatchesTitle(): void
     {
         $title = 'Breaking News: Major Economic Policy Change';
-        $platform = new InMemoryPlatform($title);
+        $platform = MockPlatformFactory::createPlatform($title);
 
         $service = new AiSummarizationService(
             $platform,
@@ -171,7 +171,7 @@ final class AiSummarizationServiceTest extends TestCase
     public function testTruncatesContentTo2000Chars(): void
     {
         $longContent = str_repeat('This is a sentence. ', 500);
-        $platform = new InMemoryPlatform('A valid AI summary of sufficient length for the quality gate.');
+        $platform = MockPlatformFactory::createPlatform('A valid AI summary of sufficient length for the quality gate.');
 
         $service = new AiSummarizationService(
             $platform,
@@ -190,7 +190,7 @@ final class AiSummarizationServiceTest extends TestCase
     public function testMbSubstrUsedForContentTruncationWithMultibyte(): void
     {
         $multibyteContent = str_repeat('日', 2001);
-        $platform = new InMemoryPlatform('A valid AI summary that passes quality gate.');
+        $platform = MockPlatformFactory::createPlatform('A valid AI summary that passes quality gate.');
 
         $service = new AiSummarizationService(
             $platform,
@@ -209,7 +209,7 @@ final class AiSummarizationServiceTest extends TestCase
 
     public function testMbStrlenUsedInRejectionLogWithMultibyte(): void
     {
-        $platform = new InMemoryPlatform('Short.');
+        $platform = MockPlatformFactory::createPlatform('Short.');
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('info')
@@ -236,7 +236,7 @@ final class AiSummarizationServiceTest extends TestCase
 
     public function testQualityTrackerRecordRejectionCalledWithModel(): void
     {
-        $platform = new InMemoryPlatform('Short.');
+        $platform = MockPlatformFactory::createPlatform('Short.');
 
         $qualityTracker = $this->createMock(ModelQualityTrackerInterface::class);
         $qualityTracker->expects(self::once())->method('recordRejection')
@@ -278,7 +278,7 @@ final class AiSummarizationServiceTest extends TestCase
 
     public function testMbSubstrStartPositionZero(): void
     {
-        $platform = new InMemoryPlatform('A valid summary of sufficient length for the quality gate check.');
+        $platform = MockPlatformFactory::createPlatform('A valid summary of sufficient length for the quality gate check.');
 
         $service = new AiSummarizationService(
             $platform,
@@ -296,7 +296,7 @@ final class AiSummarizationServiceTest extends TestCase
     public function testMbStrlenInRejectionLogWithMultibyteChars(): void
     {
         $multibyteSummary = str_repeat('日', 5); // 5 mb chars, 15 bytes
-        $platform = new InMemoryPlatform($multibyteSummary);
+        $platform = MockPlatformFactory::createPlatform($multibyteSummary);
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('info')
@@ -324,7 +324,7 @@ final class AiSummarizationServiceTest extends TestCase
 
     public function testTrimCalledOnAiResponse(): void
     {
-        $platform = new InMemoryPlatform('  A valid AI summary of sufficient length for the quality gate.  ');
+        $platform = MockPlatformFactory::createPlatform('  A valid AI summary of sufficient length for the quality gate.  ');
 
         $service = new AiSummarizationService(
             $platform,
@@ -342,7 +342,7 @@ final class AiSummarizationServiceTest extends TestCase
 
     public function testRejectedAttemptFallsBackToRuleBased(): void
     {
-        $platform = new InMemoryPlatform('Short.');
+        $platform = MockPlatformFactory::createPlatform('Short.');
 
         $qualityTracker = $this->createMock(ModelQualityTrackerInterface::class);
         $qualityTracker->expects(self::once())->method('recordRejection');
@@ -402,7 +402,7 @@ final class AiSummarizationServiceTest extends TestCase
         $platform = $this->createMock(PlatformInterface::class);
         $platform->expects(self::once())->method('invoke')
             ->willReturnCallback(
-                static fn (): mixed => new InMemoryPlatform('A valid AI summary of sufficient length for the quality gate.')->invoke('openrouter/free', []),
+                static fn (): mixed => MockPlatformFactory::createPlatform('A valid AI summary of sufficient length for the quality gate.')->invoke('openrouter/free', []),
             );
 
         $service = new AiSummarizationService(

@@ -17,7 +17,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Symfony\AI\Platform\PlatformInterface;
-use Symfony\AI\Platform\Test\InMemoryPlatform;
+use Symfony\AI\Platform\Test\MockPlatformFactory;
 
 #[CoversClass(AiCategorizationService::class)]
 #[UsesClass(EnrichmentResult::class)]
@@ -25,7 +25,7 @@ final class AiCategorizationServiceTest extends TestCase
 {
     public function testUsesAiWhenSuccessful(): void
     {
-        $platform = new InMemoryPlatform('tech');
+        $platform = MockPlatformFactory::createPlatform('tech');
 
         $qualityTracker = $this->createMock(ModelQualityTrackerInterface::class);
         $qualityTracker->expects(self::once())->method('recordAcceptance')->with('openrouter/free');
@@ -88,7 +88,7 @@ final class AiCategorizationServiceTest extends TestCase
 
     public function testFallsBackOnInvalidAiResponse(): void
     {
-        $platform = new InMemoryPlatform('invalid_category');
+        $platform = MockPlatformFactory::createPlatform('invalid_category');
 
         $qualityTracker = $this->createMock(ModelQualityTrackerInterface::class);
         $qualityTracker->expects(self::never())->method('recordAcceptance');
@@ -128,7 +128,7 @@ final class AiCategorizationServiceTest extends TestCase
     public function testTruncatesContentTo1000Chars(): void
     {
         $longContent = str_repeat('The government passed a new policy. ', 100);
-        $platform = new InMemoryPlatform('politics');
+        $platform = MockPlatformFactory::createPlatform('politics');
 
         $service = new AiCategorizationService(
             $platform,
@@ -146,7 +146,7 @@ final class AiCategorizationServiceTest extends TestCase
 
     public function testHandlesNullContent(): void
     {
-        $platform = new InMemoryPlatform('tech');
+        $platform = MockPlatformFactory::createPlatform('tech');
 
         $service = new AiCategorizationService(
             $platform,
@@ -164,7 +164,7 @@ final class AiCategorizationServiceTest extends TestCase
 
     public function testFallbackServiceCalledOnRejection(): void
     {
-        $platform = new InMemoryPlatform('invalid_slug');
+        $platform = MockPlatformFactory::createPlatform('invalid_slug');
 
         $fallback = $this->createMock(CategorizationServiceInterface::class);
         $fallback->expects(self::once())->method('categorize')
@@ -187,7 +187,7 @@ final class AiCategorizationServiceTest extends TestCase
 
     public function testTrimsAndLowercasesAiResponse(): void
     {
-        $platform = new InMemoryPlatform('  TECH  ');
+        $platform = MockPlatformFactory::createPlatform('  TECH  ');
 
         $service = new AiCategorizationService(
             $platform,
@@ -205,7 +205,7 @@ final class AiCategorizationServiceTest extends TestCase
 
     public function testMbStrtolowerUsedOnAiResponseWithUmlauts(): void
     {
-        $platform = new InMemoryPlatform('  Science  ');
+        $platform = MockPlatformFactory::createPlatform('  Science  ');
 
         $service = new AiCategorizationService(
             $platform,
@@ -224,7 +224,7 @@ final class AiCategorizationServiceTest extends TestCase
     public function testMbSubstrUsedForContentTruncationWithMultibyte(): void
     {
         $multibyteContent = str_repeat('日', 1001);
-        $platform = new InMemoryPlatform('tech');
+        $platform = MockPlatformFactory::createPlatform('tech');
 
         $service = new AiCategorizationService(
             $platform,
@@ -242,7 +242,7 @@ final class AiCategorizationServiceTest extends TestCase
 
     public function testQualityTrackerRecordRejectionOnInvalidSlug(): void
     {
-        $platform = new InMemoryPlatform('nonsense');
+        $platform = MockPlatformFactory::createPlatform('nonsense');
 
         $qualityTracker = $this->createMock(ModelQualityTrackerInterface::class);
         $qualityTracker->expects(self::once())->method('recordRejection')
@@ -262,7 +262,7 @@ final class AiCategorizationServiceTest extends TestCase
 
     public function testLoggerInfoOnRejectionWithContext(): void
     {
-        $platform = new InMemoryPlatform('invalid');
+        $platform = MockPlatformFactory::createPlatform('invalid');
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('info')
@@ -307,7 +307,7 @@ final class AiCategorizationServiceTest extends TestCase
 
     public function testMbSubstrContentStartsAtZero(): void
     {
-        $platform = new InMemoryPlatform('tech');
+        $platform = MockPlatformFactory::createPlatform('tech');
 
         $service = new AiCategorizationService(
             $platform,
@@ -324,7 +324,7 @@ final class AiCategorizationServiceTest extends TestCase
 
     public function testMbSubstrContentTruncatesExactly1000(): void
     {
-        $platform = new InMemoryPlatform('tech');
+        $platform = MockPlatformFactory::createPlatform('tech');
 
         $service = new AiCategorizationService(
             $platform,
@@ -340,7 +340,7 @@ final class AiCategorizationServiceTest extends TestCase
 
     public function testCoalesceOnNullContent(): void
     {
-        $platform = new InMemoryPlatform('tech');
+        $platform = MockPlatformFactory::createPlatform('tech');
 
         $service = new AiCategorizationService(
             $platform,
@@ -379,7 +379,7 @@ final class AiCategorizationServiceTest extends TestCase
 
     public function testRejectedAttemptFallsBackToRuleBased(): void
     {
-        $platform = new InMemoryPlatform('invalid_slug');
+        $platform = MockPlatformFactory::createPlatform('invalid_slug');
 
         $qualityTracker = $this->createMock(ModelQualityTrackerInterface::class);
         $qualityTracker->expects(self::once())->method('recordRejection');
@@ -437,7 +437,7 @@ final class AiCategorizationServiceTest extends TestCase
         $platform = $this->createMock(PlatformInterface::class);
         $platform->expects(self::once())->method('invoke')
             ->willReturnCallback(
-                static fn (): mixed => new InMemoryPlatform('tech')->invoke('openrouter/free', []),
+                static fn (): mixed => MockPlatformFactory::createPlatform('tech')->invoke('openrouter/free', []),
             );
 
         $service = new AiCategorizationService(

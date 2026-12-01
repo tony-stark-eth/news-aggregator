@@ -33,7 +33,7 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\AI\Platform\PlatformInterface;
-use Symfony\AI\Platform\Test\InMemoryPlatform;
+use Symfony\AI\Platform\Test\MockPlatformFactory;
 
 #[CoversClass(ArticleEnrichmentService::class)]
 #[CoversClass(AiCombinedEnrichmentService::class)]
@@ -60,7 +60,7 @@ final class BatchEnrichmentPipelineTest extends TestCase
 
         $callCount = 0;
         $responses = [$enrichmentJson, $translationJson];
-        $platform = new InMemoryPlatform(static function () use (&$callCount, $responses): string {
+        $platform = MockPlatformFactory::createPlatform(static function () use (&$callCount, $responses): string {
             return $responses[$callCount++] ?? $responses[0];
         });
 
@@ -179,7 +179,7 @@ final class BatchEnrichmentPipelineTest extends TestCase
     public function testFallbackToIndividualServicesOnMalformedJson(): void
     {
         // Combined enrichment returns garbage → falls back to individual services
-        $platform = new InMemoryPlatform('not valid json at all');
+        $platform = MockPlatformFactory::createPlatform('not valid json at all');
 
         $qualityTracker = $this->createStub(ModelQualityTrackerInterface::class);
         $logger = new NullLogger();
@@ -226,7 +226,7 @@ final class BatchEnrichmentPipelineTest extends TestCase
 
     public function testBatchTranslationFallsBackOnMalformedJson(): void
     {
-        $platform = new InMemoryPlatform('invalid json');
+        $platform = MockPlatformFactory::createPlatform('invalid json');
 
         $qualityTracker = $this->createStub(ModelQualityTrackerInterface::class);
         $logger = new NullLogger();

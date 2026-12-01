@@ -22,6 +22,8 @@ use Symfony\AI\Platform\Message\SystemMessage;
 use Symfony\AI\Platform\PlatformInterface;
 use Symfony\AI\Platform\Result\DeferredResult;
 use Symfony\AI\Platform\Result\InMemoryRawResult;
+use Symfony\AI\Platform\Result\Stream\Delta\TextDelta;
+use Symfony\AI\Platform\Result\Stream\Delta\ThinkingDelta;
 use Symfony\AI\Platform\Result\StreamResult;
 use Symfony\AI\Platform\Result\TextResult;
 use Symfony\AI\Platform\ResultConverterInterface;
@@ -441,7 +443,7 @@ final class StreamingChatServiceTest extends TestCase
                 $lastMessage = $messages[\count($messages) - 1];
 
                 return $lastMessage instanceof AssistantMessage
-                    && $lastMessage->getContent() === 'Hello world';
+                    && $lastMessage->asText() === 'Hello world';
             }));
 
         $searchTool = $this->createStub(ArticleSearchToolInterface::class);
@@ -457,7 +459,7 @@ final class StreamingChatServiceTest extends TestCase
         $service->stream('Test', 'conv-9');
     }
 
-    public function testStreamSkipsNonStringChunks(): void
+    public function testStreamSkipsDeltasThatAreNotText(): void
     {
         $store = $this->createStub(ConversationMessageStoreInterface::class);
         $store->method('load')->willReturn(new MessageBag());
@@ -466,9 +468,9 @@ final class StreamingChatServiceTest extends TestCase
         $searchTool->method('search')->willReturn([]);
 
         $generator = (static function (): \Generator {
-            yield 'Text chunk';
-            yield 42;          // non-string, should be skipped
-            yield ' more text';
+            yield new TextDelta('Text chunk');
+            yield new ThinkingDelta('reasoning the reader must not see');
+            yield new TextDelta(' more text');
         })();
 
         $platform = $this->createStub(PlatformInterface::class);
@@ -478,7 +480,7 @@ final class StreamingChatServiceTest extends TestCase
         $publisher = $this->createMock(ChatStreamPublisherInterface::class);
         /** @var list<string> $nonStringTokenTexts */
         $nonStringTokenTexts = [];
-        // 2 token events (the int chunk is skipped)
+        // 2 token events (the thinking delta is skipped)
         $publisher->expects(self::exactly(2))->method('publishToken')
             ->willReturnCallback(static function (string $id, string $text) use (&$nonStringTokenTexts): void {
                 $nonStringTokenTexts[] = $text;
@@ -624,12 +626,12 @@ final class StreamingChatServiceTest extends TestCase
     /**
      * @param list<string> $texts
      *
-     * @return \Generator<int, string>
+     * @return \Generator<int, TextDelta>
      */
     private function textGenerator(array $texts): \Generator
     {
         foreach ($texts as $text) {
-            yield $text;
+            yield new TextDelta($text);
         }
     }
 
@@ -646,7 +648,7 @@ final class StreamingChatServiceTest extends TestCase
     {
         $text = $textResult->getContent();
         $generator = (static function () use ($text): \Generator {
-            yield $text;
+            yield new TextDelta($text);
         })();
 
         return $this->createDeferredForStream(new StreamResult($generator));

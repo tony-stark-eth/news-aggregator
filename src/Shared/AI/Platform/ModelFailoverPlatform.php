@@ -8,6 +8,7 @@ use App\Shared\Service\QueueDepthServiceInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Symfony\AI\Platform\Exception\RateLimitExceededException;
+use Symfony\AI\Platform\Model;
 use Symfony\AI\Platform\ModelCatalog\ModelCatalogInterface;
 use Symfony\AI\Platform\PlatformInterface;
 use Symfony\AI\Platform\Result\DeferredResult;
@@ -51,9 +52,10 @@ final class ModelFailoverPlatform implements PlatformInterface
         $this->fallbackModels = $fallbackModels;
     }
 
-    public function invoke(string $model, object|array|string $input, array $options = []): DeferredResult
+    public function invoke(Model|string $model, object|array|string $input, array $options = []): DeferredResult
     {
-        $modelsToTry = $this->resolveModelChain($model);
+        // The chain is a list of model names, so a Model object contributes its name
+        $modelsToTry = $this->resolveModelChain($model instanceof Model ? $model->getName() : $model);
         $lastException = new \RuntimeException('All models in failover chain exhausted');
 
         foreach ($modelsToTry as $candidateModel) {

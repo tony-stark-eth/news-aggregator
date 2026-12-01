@@ -16,6 +16,7 @@ use Psr\Log\LoggerInterface;
 use Symfony\AI\Platform\Message\Message;
 use Symfony\AI\Platform\Message\MessageBag;
 use Symfony\AI\Platform\PlatformInterface;
+use Symfony\AI\Platform\Result\Stream\Delta\TextDelta;
 
 final readonly class StreamingChatService implements StreamingChatServiceInterface
 {
@@ -97,10 +98,10 @@ final readonly class StreamingChatService implements StreamingChatServiceInterfa
                     'stream' => true,
                 ]);
 
-                foreach ($result->asStream() as $chunk) {
-                    if (\is_string($chunk)) {
-                        $collector->append($chunk);
-                        $this->publisher->publishToken($ctx->conversationId, $chunk);
+                foreach ($result->asStream() as $delta) {
+                    if ($delta instanceof TextDelta) {
+                        $collector->append($delta->getText());
+                        $this->publisher->publishToken($ctx->conversationId, $delta->getText());
                     }
                 }
 

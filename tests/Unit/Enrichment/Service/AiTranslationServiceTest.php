@@ -8,14 +8,13 @@ use App\Enrichment\Service\AiTextCleanupService;
 use App\Enrichment\Service\AiTranslationService;
 use App\Enrichment\Service\RuleBasedTranslationService;
 use App\Enrichment\Service\TranslationServiceInterface;
+use App\Tests\Support\MockPayload;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
-use Symfony\AI\Platform\Message\Content\Text;
-use Symfony\AI\Platform\Message\MessageBag;
 use Symfony\AI\Platform\PlatformInterface;
-use Symfony\AI\Platform\Test\InMemoryPlatform;
+use Symfony\AI\Platform\Test\MockPlatformFactory;
 
 #[CoversClass(AiTranslationService::class)]
 final class AiTranslationServiceTest extends TestCase
@@ -23,7 +22,7 @@ final class AiTranslationServiceTest extends TestCase
     public function testTranslatesSuccessfully(): void
     {
         $translated = 'Federal government announces new measures';
-        $platform = new InMemoryPlatform($translated);
+        $platform = MockPlatformFactory::createPlatform($translated);
 
         $service = new AiTranslationService(
             $platform,
@@ -40,16 +39,8 @@ final class AiTranslationServiceTest extends TestCase
     public function testPromptUsesFullLanguageNames(): void
     {
         $capturedPrompt = '';
-        $platform = new InMemoryPlatform(static function (mixed $model, MessageBag $bag) use (&$capturedPrompt): string {
-            $userMessage = $bag->getUserMessage();
-            self::assertNotNull($userMessage);
-
-            $content = $userMessage->getContent();
-            self::assertNotEmpty($content);
-
-            /** @var Text $text */
-            $text = $content[0];
-            $capturedPrompt = $text->getText();
+        $platform = MockPlatformFactory::createPlatform(static function (mixed $model, mixed $payload) use (&$capturedPrompt): string {
+            $capturedPrompt = MockPayload::userPrompt($payload);
 
             return 'Dies ist ein deutscher Text';
         });
@@ -69,7 +60,7 @@ final class AiTranslationServiceTest extends TestCase
 
     public function testFallsBackOnRejection(): void
     {
-        $platform = new InMemoryPlatform('');
+        $platform = MockPlatformFactory::createPlatform('');
 
         $fallback = $this->createMock(TranslationServiceInterface::class);
         $fallback->expects(self::once())->method('translate')->willReturn('fallback');
@@ -115,7 +106,7 @@ final class AiTranslationServiceTest extends TestCase
     public function testFallsBackOnEmptyResponse(): void
     {
         $original = 'Bundesregierung beschließt neue Maßnahmen';
-        $platform = new InMemoryPlatform('');
+        $platform = MockPlatformFactory::createPlatform('');
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('info')
@@ -149,7 +140,7 @@ final class AiTranslationServiceTest extends TestCase
     public function testFallsBackOnTooSimilarResponse(): void
     {
         $original = 'Some text that stays the same';
-        $platform = new InMemoryPlatform($original);
+        $platform = MockPlatformFactory::createPlatform($original);
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('info')
@@ -206,7 +197,7 @@ final class AiTranslationServiceTest extends TestCase
     {
         $original = 'Dies ist ein deutscher Text';
         $translated = 'This is a German text completely different';
-        $platform = new InMemoryPlatform($translated);
+        $platform = MockPlatformFactory::createPlatform($translated);
 
         $fallback = $this->createMock(TranslationServiceInterface::class);
         $fallback->expects(self::never())->method('translate');
@@ -225,7 +216,7 @@ final class AiTranslationServiceTest extends TestCase
 
     public function testTrimsWhitespaceFromTranslation(): void
     {
-        $platform = new InMemoryPlatform('  Translated text with whitespace  ');
+        $platform = MockPlatformFactory::createPlatform('  Translated text with whitespace  ');
 
         $service = new AiTranslationService(
             $platform,
@@ -243,7 +234,7 @@ final class AiTranslationServiceTest extends TestCase
     {
         $original = 'ÜBER DIE NACHRICHTEN HEUTE ABEND IM FERNSEHEN';
         $translated = 'ÜBER DIE NACHRICHTEN HEUTE ABEND IM FERNSEHEN';
-        $platform = new InMemoryPlatform($translated);
+        $platform = MockPlatformFactory::createPlatform($translated);
 
         $fallback = $this->createMock(TranslationServiceInterface::class);
         $fallback->expects(self::once())->method('translate')->willReturn('fallback');
@@ -257,7 +248,7 @@ final class AiTranslationServiceTest extends TestCase
 
     public function testMbStrlenTranslatedInLogRejection(): void
     {
-        $platform = new InMemoryPlatform('');
+        $platform = MockPlatformFactory::createPlatform('');
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('info')

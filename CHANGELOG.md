@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Blocked models displayed as red badges for quick visibility
 
 ### Changed
+- `symfony/ai-*` 0.6 → 0.15 (#258): streaming chat reads typed `TextDelta` chunks, the chat agent gets its toolbox directly (the tool loop moved into `Agent`, `AgentProcessor` is gone), chat history reads assistant text with `asText()`, and `ModelFailoverPlatform` accepts a `Model` object as well as a model name. Tests use `MockPlatformFactory` instead of the removed `InMemoryPlatform`. No config or data migration; conversations stored before the upgrade still load.
 - Mercure protocol 1.0 (#256): the hub no longer runs in 0.x compatibility mode. The Caddyfile declares a trusted `issuer` block, the app signs RFC 9068 access tokens (`iss`, `sub`, `client_id`, `aud`), and the browser subscribes with `match=` instead of `topic=`.
   - **Upgrade note:** restart the web container and all workers together. A worker still running the old code signs 0.x tokens, which the hub now rejects until that worker restarts.
   - A custom Caddyfile must replace `publisher_jwt`/`subscriber_jwt` and `protocol_version_compatibility` with the `issuer` block from `frankenphp/Caddyfile`.

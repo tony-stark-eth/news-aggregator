@@ -9,15 +9,14 @@ use App\Enrichment\Service\AiTextCleanupService;
 use App\Enrichment\Service\TranslationServiceInterface;
 use App\Enrichment\ValueObject\BatchTranslationResult;
 use App\Shared\AI\Service\ModelQualityTrackerInterface;
+use App\Tests\Support\MockPayload;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
-use Symfony\AI\Platform\Message\MessageBag;
-use Symfony\AI\Platform\Message\UserMessage;
 use Symfony\AI\Platform\Model;
 use Symfony\AI\Platform\PlatformInterface;
-use Symfony\AI\Platform\Test\InMemoryPlatform;
+use Symfony\AI\Platform\Test\MockPlatformFactory;
 
 #[CoversClass(AiBatchTranslationService::class)]
 #[UsesClass(BatchTranslationResult::class)]
@@ -31,7 +30,7 @@ final class AiBatchTranslationServiceTest extends TestCase
             'keywords' => ['Government', 'Policy', 'Berlin'],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
         $tracker->expects(self::once())->method('recordAcceptance');
@@ -61,7 +60,7 @@ final class AiBatchTranslationServiceTest extends TestCase
             'keywords' => [],
         ], JSON_THROW_ON_ERROR) . "\n```";
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
         $tracker->expects(self::once())->method('recordAcceptance');
@@ -77,7 +76,7 @@ final class AiBatchTranslationServiceTest extends TestCase
 
     public function testFallsBackOnJsonParseFailure(): void
     {
-        $platform = new InMemoryPlatform('not json');
+        $platform = MockPlatformFactory::createPlatform('not json');
 
         $fallback = $this->createMock(TranslationServiceInterface::class);
         $fallback->expects(self::exactly(3))->method('translate')->willReturn('fallback text');
@@ -141,7 +140,7 @@ final class AiBatchTranslationServiceTest extends TestCase
             'keywords' => ['KW'],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
 
         $fallback = $this->createMock(TranslationServiceInterface::class);
         $fallback->expects(self::atLeastOnce())->method('translate')->willReturn('fallback');
@@ -167,7 +166,7 @@ final class AiBatchTranslationServiceTest extends TestCase
             'keywords' => ['KW'],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
 
         $fallback = $this->createMock(TranslationServiceInterface::class);
         $fallback->expects(self::atLeastOnce())->method('translate')->willReturn('fallback');
@@ -205,7 +204,7 @@ final class AiBatchTranslationServiceTest extends TestCase
             'keywords' => [],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
         $tracker->expects(self::once())->method('recordAcceptance');
@@ -280,10 +279,8 @@ final class AiBatchTranslationServiceTest extends TestCase
             'summary' => null,
             'keywords' => ['Keyword'],
         ], JSON_THROW_ON_ERROR);
-        $platform = new InMemoryPlatform(static function (Model $model, MessageBag $input) use (&$capturedPrompt, $json): string {
-            $userMessage = $input->getUserMessage();
-            \assert($userMessage instanceof UserMessage);
-            $capturedPrompt = $userMessage->asText();
+        $platform = MockPlatformFactory::createPlatform(static function (Model $model, mixed $payload) use (&$capturedPrompt, $json): string {
+            $capturedPrompt = MockPayload::userPrompt($payload);
 
             return $json;
         });
@@ -297,7 +294,6 @@ final class AiBatchTranslationServiceTest extends TestCase
 
         self::assertTrue($result->fromAi);
         self::assertNull($result->summary);
-        \assert(is_string($capturedPrompt));
         // Verify the prompt contains 'null' as the summary placeholder
         self::assertStringContainsString('- summary: null', $capturedPrompt);
     }
@@ -311,10 +307,8 @@ final class AiBatchTranslationServiceTest extends TestCase
             'summary' => 'Translated summary content.',
             'keywords' => ['Keyword'],
         ], JSON_THROW_ON_ERROR);
-        $platform = new InMemoryPlatform(static function (Model $model, MessageBag $input) use (&$capturedPrompt, $json): string {
-            $userMessage = $input->getUserMessage();
-            \assert($userMessage instanceof UserMessage);
-            $capturedPrompt = $userMessage->asText();
+        $platform = MockPlatformFactory::createPlatform(static function (Model $model, mixed $payload) use (&$capturedPrompt, $json): string {
+            $capturedPrompt = MockPayload::userPrompt($payload);
 
             return $json;
         });
@@ -328,7 +322,6 @@ final class AiBatchTranslationServiceTest extends TestCase
 
         self::assertTrue($result->fromAi);
         self::assertSame('Translated summary content.', $result->summary);
-        \assert(is_string($capturedPrompt));
         // Verify the prompt contains the actual summary, not 'null'
         self::assertStringContainsString('- summary: Real summary text', $capturedPrompt);
     }
@@ -345,7 +338,7 @@ final class AiBatchTranslationServiceTest extends TestCase
         ], JSON_THROW_ON_ERROR);
 
         // Add whitespace around the JSON to test trim on rawText
-        $platform = new InMemoryPlatform("  \n" . $json . "\n  ");
+        $platform = MockPlatformFactory::createPlatform("  \n" . $json . "\n  ");
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
         $tracker->expects(self::once())->method('recordAcceptance');
@@ -370,7 +363,7 @@ final class AiBatchTranslationServiceTest extends TestCase
             'keywords' => ['  '],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
 
         $fallback = $this->createMock(TranslationServiceInterface::class);
         $fallback->expects(self::atLeastOnce())->method('translate')->willReturn('fallback');
@@ -392,7 +385,7 @@ final class AiBatchTranslationServiceTest extends TestCase
         // matters: non-string keywords should cause rejection
         $response = '{"title": "Translated title for article", "summary": "Translated summary.", "keywords": [123]}';
 
-        $platform = new InMemoryPlatform($response);
+        $platform = MockPlatformFactory::createPlatform($response);
 
         $fallback = $this->createMock(TranslationServiceInterface::class);
         $fallback->expects(self::atLeastOnce())->method('translate')->willReturn('fallback');
@@ -419,7 +412,7 @@ final class AiBatchTranslationServiceTest extends TestCase
             'keywords' => ['KW'],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
 
         $fallback = $this->createMock(TranslationServiceInterface::class);
         $fallback->expects(self::atLeastOnce())->method('translate')->willReturn('fallback');
@@ -446,7 +439,7 @@ final class AiBatchTranslationServiceTest extends TestCase
             'keywords' => ['KW'],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
 
         $fallback = $this->createMock(TranslationServiceInterface::class);
         $fallback->expects(self::atLeastOnce())->method('translate')->willReturn('fallback');
@@ -473,7 +466,7 @@ final class AiBatchTranslationServiceTest extends TestCase
             'keywords' => ['KW'],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
         $tracker->expects(self::once())->method('recordAcceptance');
@@ -494,7 +487,7 @@ final class AiBatchTranslationServiceTest extends TestCase
             'keywords' => ['KW'],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
 
         $fallback = $this->createMock(TranslationServiceInterface::class);
         $fallback->expects(self::atLeastOnce())->method('translate')->willReturn('fallback');
@@ -514,7 +507,7 @@ final class AiBatchTranslationServiceTest extends TestCase
         // Mutation #16: Tests the second part of `|| ! is_string($decoded['title'])`
         $response = '{"title": 123, "summary": "Translated.", "keywords": ["KW"]}';
 
-        $platform = new InMemoryPlatform($response);
+        $platform = MockPlatformFactory::createPlatform($response);
 
         $fallback = $this->createMock(TranslationServiceInterface::class);
         $fallback->expects(self::atLeastOnce())->method('translate')->willReturn('fallback');
@@ -540,7 +533,7 @@ final class AiBatchTranslationServiceTest extends TestCase
             'keywords' => ['ShouldBeIgnored', 'AlsoIgnored'],
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
         $tracker->expects(self::once())->method('recordAcceptance');
@@ -562,7 +555,7 @@ final class AiBatchTranslationServiceTest extends TestCase
             'summary' => 'Translated summary text here.',
         ], JSON_THROW_ON_ERROR);
 
-        $platform = new InMemoryPlatform($json);
+        $platform = MockPlatformFactory::createPlatform($json);
 
         $fallback = $this->createMock(TranslationServiceInterface::class);
         $fallback->expects(self::atLeastOnce())->method('translate')->willReturn('fallback');
@@ -582,7 +575,7 @@ final class AiBatchTranslationServiceTest extends TestCase
         // Mutation #18: Tests second part of || — keywords is set but not an array
         $response = '{"title": "Completely different translated title", "summary": "Translated.", "keywords": "not-array"}';
 
-        $platform = new InMemoryPlatform($response);
+        $platform = MockPlatformFactory::createPlatform($response);
 
         $fallback = $this->createMock(TranslationServiceInterface::class);
         $fallback->expects(self::atLeastOnce())->method('translate')->willReturn('fallback');
@@ -599,7 +592,7 @@ final class AiBatchTranslationServiceTest extends TestCase
 
     public function testLoggerInfoIncludesResponseAndModelOnJsonFailure(): void
     {
-        $platform = new InMemoryPlatform('invalid json response here');
+        $platform = MockPlatformFactory::createPlatform('invalid json response here');
 
         $fallback = $this->createStub(TranslationServiceInterface::class);
         $fallback->method('translate')->willReturn('fallback');
@@ -629,7 +622,7 @@ final class AiBatchTranslationServiceTest extends TestCase
         // Mutation #14: MBString — mb_substr vs substr for truncation
         // Use multibyte characters to make mb_substr and substr differ
         $longResponse = str_repeat('ä', 300);
-        $platform = new InMemoryPlatform($longResponse);
+        $platform = MockPlatformFactory::createPlatform($longResponse);
 
         $fallback = $this->createStub(TranslationServiceInterface::class);
         $fallback->method('translate')->willReturn('fallback');
@@ -658,7 +651,7 @@ final class AiBatchTranslationServiceTest extends TestCase
     {
         // Mutation #15: ReturnRemoval of `return null` after JSON parse failure
         // Without the return, code would continue to validateAndBuild with null $decoded
-        $platform = new InMemoryPlatform('not json');
+        $platform = MockPlatformFactory::createPlatform('not json');
 
         $fallback = $this->createMock(TranslationServiceInterface::class);
         $fallback->expects(self::exactly(3))->method('translate')->willReturn('fb');
@@ -707,7 +700,7 @@ final class AiBatchTranslationServiceTest extends TestCase
         ], JSON_THROW_ON_ERROR);
 
         // Add whitespace that only trim would handle (not stripped by regex)
-        $platform = new InMemoryPlatform("\t  " . $json . "  \t");
+        $platform = MockPlatformFactory::createPlatform("\t  " . $json . "  \t");
 
         $tracker = $this->createMock(ModelQualityTrackerInterface::class);
         $tracker->expects(self::once())->method('recordAcceptance');
