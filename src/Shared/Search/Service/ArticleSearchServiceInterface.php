@@ -10,6 +10,13 @@ interface ArticleSearchServiceInterface
 {
     public function index(Article $article): void;
 
+    /**
+     * Indexes several articles in one write to the search engine.
+     *
+     * @param iterable<Article> $articles
+     */
+    public function indexBatch(iterable $articles): void;
+
     public function remove(int $articleId): void;
 
     /**

@@ -33,9 +33,11 @@ final class SearchReindexCommand extends Command
         do {
             $articles = $this->articleRepository->findBatched(self::BATCH_SIZE, $offset);
 
-            foreach ($articles as $article) {
-                $this->searchService->index($article);
-                $count++;
+            $this->searchService->indexBatch($articles);
+            $count += \count($articles);
+
+            if ($io->isVerbose()) {
+                $io->writeln(sprintf('%d articles, %.1f MB', $count, memory_get_usage() / 1048576));
             }
 
             $this->articleRepository->clear();

@@ -21,37 +21,29 @@ final readonly class SealArticleSearchService implements ArticleSearchServiceInt
 
     public function index(Article $article): void
     {
-        $id = $article->getId();
-        if ($id === null) {
+        $document = $this->toDocument($article);
+        if ($document === null) {
             return;
         }
 
-        // Collect all translated text for multi-language search
-        $allTitles = [$article->getTitle()];
-        $allSummaries = [$article->getSummary() ?? ''];
-        $allKeywords = $article->getKeywords() ?? [];
+        $this->loupeEngine->saveDocument(self::INDEX, $document);
+    }
 
-        $translations = $article->getTranslations();
-        if ($translations !== null) {
-            foreach ($translations as $translation) {
-                $allTitles[] = $translation['title'];
-                $allSummaries[] = $translation['summary'] ?? '';
+    public function indexBatch(iterable $articles): void
+    {
+        $documents = [];
+        foreach ($articles as $article) {
+            $document = $this->toDocument($article);
+            if ($document !== null) {
+                $documents[] = $document;
             }
         }
 
-        $document = [
-            'id' => (string) $id,
-            'title' => implode(' | ', array_unique(array_filter($allTitles, static fn (string $s): bool => $s !== ''))),
-            'contentText' => $article->getContentText() ?? '',
-            'summary' => implode(' | ', array_unique(array_filter($allSummaries, static fn (string $s): bool => $s !== ''))),
-            'sourceName' => $article->getSource()->getName(),
-            'categorySlug' => $article->getCategory()?->getSlug() ?? '',
-            'keywords' => implode(', ', array_unique(array_filter($allKeywords, static fn (string $s): bool => $s !== ''))),
-            'score' => $article->getScore() ?? 0.0,
-            'fetchedAt' => $article->getFetchedAt()->format(\DateTimeInterface::ATOM),
-        ];
+        if ($documents === []) {
+            return;
+        }
 
-        $this->loupeEngine->saveDocument(self::INDEX, $document);
+        $this->loupeEngine->bulk(self::INDEX, $documents, [], \count($documents));
     }
 
     public function remove(int $articleId): void
@@ -81,5 +73,41 @@ final readonly class SealArticleSearchService implements ArticleSearchServiceInt
         }
 
         return $ids;
+    }
+
+    /**
+     * @return array{id: string, title: string, contentText: string, summary: string, sourceName: string, categorySlug: string, keywords: string, score: float, fetchedAt: string}|null
+     */
+    private function toDocument(Article $article): ?array
+    {
+        $id = $article->getId();
+        if ($id === null) {
+            return null;
+        }
+
+        // Collect all translated text for multi-language search
+        $allTitles = [$article->getTitle()];
+        $allSummaries = [$article->getSummary() ?? ''];
+        $allKeywords = $article->getKeywords() ?? [];
+
+        $translations = $article->getTranslations();
+        if ($translations !== null) {
+            foreach ($translations as $translation) {
+                $allTitles[] = $translation['title'];
+                $allSummaries[] = $translation['summary'] ?? '';
+            }
+        }
+
+        return [
+            'id' => (string) $id,
+            'title' => implode(' | ', array_unique(array_filter($allTitles, static fn (string $s): bool => $s !== ''))),
+            'contentText' => $article->getContentText() ?? '',
+            'summary' => implode(' | ', array_unique(array_filter($allSummaries, static fn (string $s): bool => $s !== ''))),
+            'sourceName' => $article->getSource()->getName(),
+            'categorySlug' => $article->getCategory()?->getSlug() ?? '',
+            'keywords' => implode(', ', array_unique(array_filter($allKeywords, static fn (string $s): bool => $s !== ''))),
+            'score' => $article->getScore() ?? 0.0,
+            'fetchedAt' => $article->getFetchedAt()->format(\DateTimeInterface::ATOM),
+        ];
     }
 }
