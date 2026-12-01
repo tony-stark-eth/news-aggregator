@@ -136,7 +136,7 @@ jobs:
         run: |
           docker compose run --rm --no-deps --entrypoint "" \
             -e XDEBUG_MODE=coverage \
-            php vendor/bin/infection \
+            php php -d memory_limit=512M vendor/bin/infection \
               --threads=4 \
               --test-framework-options="--testsuite=unit" \
               --min-msi=80 --min-covered-msi=90
