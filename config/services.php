@@ -57,6 +57,7 @@ use App\Shared\Service\QueueDepthServiceInterface;
 use App\Shared\Service\SettingsService;
 use App\Shared\Service\SettingsServiceInterface;
 use App\Source\Command\SeedDataCommand;
+use App\User\Command\CreateAdminCommand;
 use Symfony\AI\Agent\Toolbox\Toolbox;
 use Symfony\AI\Platform\Bridge\Generic\CompletionsModel;
 use Symfony\AI\Platform\Bridge\OpenRouter\ModelCatalog;
@@ -198,12 +199,13 @@ return static function (ContainerConfigurator $container): void {
     $services->set(LoadAlertRulesCommand::class)
         ->arg('$adminEmail', '%env(ADMIN_EMAIL)%');
 
-    // Wire admin credentials for SeedDataCommand
+    // ADMIN_EMAIL: the demo account of SeedDataCommand and the default account of CreateAdminCommand
     $services->set(SeedDataCommand::class)
         ->arg('$adminEmail', '%env(ADMIN_EMAIL)%')
-        ->arg('$adminPassword', '%env(default:seed_password:ADMIN_PASSWORD)%');
+        ->arg('$environment', '%kernel.environment%');
 
-    $container->parameters()->set('seed_password', 'demo');
+    $services->set(CreateAdminCommand::class)
+        ->arg('$defaultEmail', '%env(ADMIN_EMAIL)%');
 
     // Wire OPENROUTER_BLOCKED_MODELS env var for ModelDiscoveryService
     $services->set(ModelDiscoveryService::class)

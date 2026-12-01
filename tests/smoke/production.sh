@@ -105,13 +105,22 @@ while IFS= read -r asset; do
 done <<< "$assets"
 printf '%d assets served\n' "$count"
 
-step "Sign in"
-compose exec -T php php bin/console app:seed-data --no-interaction > /dev/null
+step "First start: create the account and load the demo sources, as the README says"
+# The demo account has a well-known password; production refuses it
+if compose exec -T php php bin/console app:seed-data --with-demo-user --no-interaction > /dev/null 2>&1; then
+    fail "app:seed-data --with-demo-user created the demo account in production"
+fi
 email=$(sed -n 's/^ADMIN_EMAIL=//p' "$settings")
+password=$(random_hex)
+printf '%s\n' "$password" | compose exec -T php php bin/console app:create-admin --password-stdin > /dev/null \
+    || fail "app:create-admin did not create the account"
+compose exec -T php php bin/console app:seed-data --no-interaction > /dev/null || fail "app:seed-data failed"
+
+step "Sign in"
 token=$(sed -n 's/.*name="_csrf_token" value="\([^"]*\)".*/\1/p' <<< "$page" | head -1)
 target=$(curl -sk -b "$jar" -c "$jar" -o /dev/null -w '%{redirect_url}' \
     --data-urlencode "_username=${email}" \
-    --data-urlencode "_password=demo" \
+    --data-urlencode "_password=${password}" \
     --data-urlencode "_csrf_token=${token}" \
     "$base/login")
 case "$target" in
@@ -124,6 +133,17 @@ step "Mercure hub accepts a subscriber"
 # The stream stays open, so curl ends with a timeout after printing the status
 code=$(curl -sk -o /dev/null -m 3 -w '%{http_code}' "$base/.well-known/mercure?match=smoke" || true)
 [ "$code" = 200 ] || fail "the Mercure hub answered $code"
+
+step "The new sources are fetched right after seeding, not at the next worker restart"
+# A fetch that fails (no network) is recorded as well; either shows that the worker got the message
+fetched=0
+for _ in $(seq 1 45); do
+    fetched=$(compose exec -T database sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select count(*) from source where last_fetched_at is not null or last_error_at is not null"')
+    [ "$fetched" -gt 0 ] && break
+    sleep 2
+done
+[ "$fetched" -gt 0 ] || fail "no source was fetched within 90 seconds after app:seed-data"
+printf '%d sources fetched\n' "$fetched"
 
 step "Web container and workers are still running, without a restart"
 for service in php worker enrichment-worker fulltext-worker; do

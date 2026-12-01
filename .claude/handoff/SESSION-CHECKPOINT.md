@@ -6,7 +6,7 @@
 
 ## Where We Stopped
 
-*Updated 2026-12-01, during package 4 (packages 1–3 complete; package 4 in progress, see the plan in item 4).*
+*Updated 2026-12-02: packages 1–4 complete; working on the follow-ups #270, then #274 and #253, before package 5.*
 
 Claude leads development autonomously since 2026-12-01 (PRs and merges without asking; the user contributes ideas). Rollback tag before this phase: `pre-upgrade-2026-12-01`.
 
@@ -38,7 +38,8 @@ Package order (one PR each, CI green, browser check, then merge; strictly one af
    - ~~#264 GitHub Actions bumps~~ — merged (#265); Dependabot #16–#19 and #232 closed as superseded.
    - ~~#260 compose~~ — merged (#269): dev workers get no application settings from Compose (Dotenv reads `.env.local`), worker healthchecks disabled, `MissingApiKeyWarningListener`, `ComposeEnvironmentTest`; the weekly Security workflow runs again (`composer audit --abandoned=report`, because `symfony/ai-chat` is abandoned until symfony/ai 1.0).
    - ~~#266 production image~~ — merged (#271). The production start was broken in several ways, all fixed: no compiled TypeScript in the image (new `assets_builder` stage, Bun), `.env.local` never reached the containers (`env_file: ${APP_ENV_FILE:-.env.local}` on all four services, `APP_ENV: prod` forced), missing `CADDY_MERCURE_JWT_SECRET` crash-looped Caddy (now `${VAR:?}` with a message), healthcheck used `curl` (now PHP), workers raced for the queue table on first start (entrypoint runs `messenger:setup-transports`, workers wait for a healthy php), image name fixed to a local build (`APP_IMAGE`), `init.sql` mount moved to the dev override. `tests/smoke/production.sh` + `make prod-smoke` + CI job `Production Image` + smoke step in the publish workflow. Follow-up #270: first-run admin account (`ADMIN_PASSWORD_HASH` is dead, seed password is `demo`, no first fetch after seeding).
-   - #267 PHP 8.5 and a pinned FrankenPHP base image (`1.14-php8.5` exists; the floating `1-php8.4` tag caused the hub 1.x surprise); the production smoke test from the previous step guards it.
+   - ~~#267 PHP 8.5 and a pinned base image~~ — merged (#272): `dunglas/frankenphp:1.14-php8.5` (PHP 8.5.13), Rector `withPhpSets(php85: true)` applies every PHP set up to 8.5 (constructor promotion skipped for Doctrine entities: it split the mapping and dropped covered MSI below 90 %), `BaseImageTest`.
+   - Follow-ups, in this order: #270 first-run account (`app:create-admin`, `app:seed-data` without account unless `--with-demo-user`, first fetch right after seeding); #274 fetch schedule built only at worker start (new sources, deleted sources and interval changes take effect only after the hourly restart; proposal: one recurring "dispatch due sources" message); #253 queue-aware backfill; #273 full-text extraction fails for almost every article of Handelsblatt, Le Monde, Kicker and MarketWatch.
 5. Product-owner agent with the five personas from the analysis; commit the analysis; update PITCH.md claims that no longer hold (section 7 of the analysis).
 6. UX audit with Playwright per persona (desktop and mobile), then a design direction shown to the user as a preview with 2–3 variants — the one point where the user's opinion is asked — then redesign in stages (tokens/theme, article card, navigation, mobile), each PR with before/after screenshots.
 7. Features from the shortlist; small independent starters: PWA, keyboard shortcuts, feed discovery, multi-arch image. Later: own LLM endpoint (Ollama/OpenAI-compatible), outgoing feeds with API tokens, story clustering, Google-Reader-compatible API.

@@ -81,7 +81,7 @@ curl -o .env.local https://raw.githubusercontent.com/tony-stark-eth/news-aggrega
 #   APP_SECRET and CADDY_MERCURE_JWT_SECRET   two random values, e.g. from "openssl rand -hex 32"
 #   APP_IMAGE=ghcr.io/tony-stark-eth/news-aggregator:latest   (uncomment the line)
 #   POSTGRES_PASSWORD and optionally OPENROUTER_API_KEY
-#   ADMIN_EMAIL and ADMIN_PASSWORD: the admin account created below (password "demo" if unset)
+#   ADMIN_EMAIL: the account you sign in with
 
 # Tell Compose which files to use (or pass them with -f and --env-file on every call)
 export COMPOSE_FILE=compose.yaml:compose.prod.yaml COMPOSE_ENV_FILES=.env.local
@@ -89,7 +89,9 @@ export COMPOSE_FILE=compose.yaml:compose.prod.yaml COMPOSE_ENV_FILES=.env.local
 docker compose pull
 docker compose up -d --wait --no-build
 
-# First start only: default categories, sources and the admin account
+# First start only: create your account (asks for a password, at least 12 characters),
+# then optionally load the demo categories, sources and digests; their first fetch starts at once
+docker compose exec php php bin/console app:create-admin
 docker compose exec php php bin/console app:seed-data
 
 # Access at https://localhost:8443 (accept the self-signed certificate)
@@ -107,7 +109,7 @@ cd news-aggregator
 cp .env.example .env.local
 # Edit .env.local
 make start
-make sf c="app:seed-data"   # first start only: categories, sources, admin account
+make sf c="app:seed-data --with-demo-user"   # first start only: demo data and the account demo@localhost / demo
 
 # Access at https://localhost:8443
 # (Accept the self-signed certificate on first visit)
@@ -119,8 +121,7 @@ Copy `.env.example` to `.env.local` and adjust:
 
 | Variable | Description | Example |
 |----------|-------------|---------|
-| `ADMIN_EMAIL` | Admin login email | `admin@example.com` |
-| `ADMIN_PASSWORD_HASH` | Bcrypt hash of admin password | `$2y$13$...` |
+| `ADMIN_EMAIL` | Default account of `app:create-admin` | `admin@example.com` |
 | `OPENROUTER_API_KEY` | OpenRouter API key (optional) | `sk-or-...` |
 | `OPENROUTER_PAID_FALLBACK_MODEL` | Paid model added to end of failover chain | `google/gemini-2.5-flash-lite` |
 | `OPENROUTER_BLOCKED_MODELS` | Comma-separated blocked model IDs | (empty) |
@@ -140,10 +141,15 @@ Copy `.env.example` to `.env.local` and adjust:
 | `RETENTION_ARTICLES` | Article retention period | `90` |
 | `RETENTION_LOGS` | Notification/digest log retention | `30` |
 
-Generate `ADMIN_PASSWORD_HASH`:
+### Accounts
+
+`app:create-admin [email]` creates an account. It asks for the password twice; in scripts, pass `--password-stdin` and write the password to standard input. A forgotten password is replaced with `--reset-password`:
+
 ```bash
-docker compose exec php php bin/console security:hash-password
+docker compose exec php php bin/console app:create-admin --reset-password
 ```
+
+`app:seed-data --with-demo-user` also creates `ADMIN_EMAIL` with the password `demo`, for development only: the production environment refuses it.
 
 ## Notification Setup
 
