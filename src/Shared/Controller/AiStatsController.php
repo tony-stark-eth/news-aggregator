@@ -11,16 +11,16 @@ use Symfony\Bundle\FrameworkBundle\Controller\ControllerHelper;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
-final class AiStatsController
+final readonly class AiStatsController
 {
     private const string PRIMARY_MODEL = 'openrouter/free';
 
     public function __construct(
-        private readonly ControllerHelper $controller,
-        private readonly ModelQualityTrackerInterface $qualityTracker,
-        private readonly ModelDiscoveryServiceInterface $modelDiscovery,
-        private readonly string $blockedModels = '',
-        private readonly string $paidFallbackModel = '',
+        private ControllerHelper $controller,
+        private ModelQualityTrackerInterface $qualityTracker,
+        private ModelDiscoveryServiceInterface $modelDiscovery,
+        private string $blockedModels = '',
+        private string $paidFallbackModel = '',
     ) {
     }
 
@@ -28,7 +28,7 @@ final class AiStatsController
     public function __invoke(): Response
     {
         $blockedList = $this->blockedModels !== ''
-            ? array_map('trim', explode(',', $this->blockedModels))
+            ? array_map(trim(...), explode(',', $this->blockedModels))
             : [];
 
         return $this->controller->render('stats/ai.html.twig', [

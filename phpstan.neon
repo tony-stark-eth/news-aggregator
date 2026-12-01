@@ -30,7 +30,7 @@ parameters:
           paths:
             - tests/
 
-    phpVersion: 80400
+    phpVersion: 80500
 
     checkUninitializedProperties: true
     checkImplicitMixed: true

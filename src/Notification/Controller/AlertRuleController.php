@@ -10,12 +10,12 @@ use Symfony\Bundle\FrameworkBundle\Controller\ControllerHelper;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
-final class AlertRuleController
+final readonly class AlertRuleController
 {
     public function __construct(
-        private readonly ControllerHelper $controller,
-        private readonly AlertRuleRepositoryInterface $alertRuleRepository,
-        private readonly NotificationLogRepositoryInterface $notificationLogRepository,
+        private ControllerHelper $controller,
+        private AlertRuleRepositoryInterface $alertRuleRepository,
+        private NotificationLogRepositoryInterface $notificationLogRepository,
     ) {
     }
 

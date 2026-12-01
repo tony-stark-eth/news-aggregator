@@ -17,14 +17,14 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
-final class MarkAllReadController
+final readonly class MarkAllReadController
 {
     public function __construct(
-        private readonly ControllerHelper $controller,
-        private readonly ArticleRepositoryInterface $articleRepository,
-        private readonly UserArticleReadRepositoryInterface $userArticleReadRepository,
-        private readonly ClockInterface $clock,
-        private readonly UrlGeneratorInterface $urlGenerator,
+        private ControllerHelper $controller,
+        private ArticleRepositoryInterface $articleRepository,
+        private UserArticleReadRepositoryInterface $userArticleReadRepository,
+        private ClockInterface $clock,
+        private UrlGeneratorInterface $urlGenerator,
     ) {
     }
 

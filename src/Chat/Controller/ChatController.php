@@ -13,13 +13,13 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
-final class ChatController
+final readonly class ChatController
 {
     public function __construct(
-        private readonly ControllerHelper $controller,
-        private readonly ArticleChatServiceInterface $chatService,
-        private readonly StreamingChatServiceInterface $streamingService,
-        private readonly LoggerInterface $logger,
+        private ControllerHelper $controller,
+        private ArticleChatServiceInterface $chatService,
+        private StreamingChatServiceInterface $streamingService,
+        private LoggerInterface $logger,
     ) {
     }
 

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Architecture;
 
+use App\Article\MessageHandler\EnrichArticleHandler;
+use App\Article\MessageHandler\FetchSourceHandler;
+use App\Source\Command\SeedDataCommand;
 use PHPat\Selector\Selector;
 use PHPat\Test\Builder\Rule;
 use PHPat\Test\PHPat;
@@ -44,7 +47,7 @@ final class LayerDependencyTest
         // SeedDataCommand seeds data across all domains (sources + digests).
         return PHPat::rule()
             ->classes(Selector::inNamespace('App\Source'))
-            ->excluding(Selector::classname('App\Source\Command\SeedDataCommand'))
+            ->excluding(Selector::classname(SeedDataCommand::class))
             ->shouldNot()
             ->dependOn()
             ->classes(
@@ -62,8 +65,8 @@ final class LayerDependencyTest
         return PHPat::rule()
             ->classes(Selector::inNamespace('App\Article'))
             ->excluding(
-                Selector::classname('App\Article\MessageHandler\FetchSourceHandler'),
-                Selector::classname('App\Article\MessageHandler\EnrichArticleHandler'),
+                Selector::classname(FetchSourceHandler::class),
+                Selector::classname(EnrichArticleHandler::class),
             )
             ->shouldNot()
             ->dependOn()

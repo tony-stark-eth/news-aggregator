@@ -58,14 +58,12 @@ final class AiCategorizationServiceTest extends TestCase
         $logger->expects(self::once())->method('warning')
             ->with(
                 self::stringContains('AI categorization failed'),
-                self::callback(static function (array $context): bool {
-                    return isset($context['error'])
-                        && isset($context['model'])
-                        && isset($context['attempt'])
-                        && isset($context['max'])
-                        && $context['error'] === 'API down'
-                        && $context['model'] === 'openrouter/free';
-                }),
+                self::callback(static fn (array $context): bool => isset($context['error'])
+                    && isset($context['model'])
+                    && isset($context['attempt'])
+                    && isset($context['max'])
+                    && $context['error'] === 'API down'
+                    && $context['model'] === 'openrouter/free'),
             );
 
         $service = new AiCategorizationService(
@@ -98,14 +96,12 @@ final class AiCategorizationServiceTest extends TestCase
         $logger->expects(self::once())->method('info')
             ->with(
                 self::stringContains('AI categorization rejected'),
-                self::callback(static function (array $context): bool {
-                    return isset($context['slug'])
-                        && isset($context['model'])
-                        && isset($context['attempt'])
-                        && isset($context['max'])
-                        && $context['slug'] === 'invalid_category'
-                        && $context['model'] === 'openrouter/free';
-                }),
+                self::callback(static fn (array $context): bool => isset($context['slug'])
+                    && isset($context['model'])
+                    && isset($context['attempt'])
+                    && isset($context['max'])
+                    && $context['slug'] === 'invalid_category'
+                    && $context['model'] === 'openrouter/free'),
             );
 
         $service = new AiCategorizationService(
@@ -268,12 +264,10 @@ final class AiCategorizationServiceTest extends TestCase
         $logger->expects(self::once())->method('info')
             ->with(
                 self::stringContains('AI categorization rejected'),
-                self::callback(static function (array $context): bool {
-                    return $context['slug'] === 'invalid'
-                        && $context['model'] === 'openrouter/free'
-                        && isset($context['attempt'])
-                        && isset($context['max']);
-                }),
+                self::callback(static fn (array $context): bool => $context['slug'] === 'invalid'
+                    && $context['model'] === 'openrouter/free'
+                    && isset($context['attempt'])
+                    && isset($context['max'])),
             );
 
         $service = new AiCategorizationService(

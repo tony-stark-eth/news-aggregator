@@ -1,7 +1,10 @@
 #syntax=docker/dockerfile:1
 
 # Versions
-FROM dunglas/frankenphp:1-php8.4 AS frankenphp_upstream
+# The FrankenPHP minor version and the PHP minor version are pinned: a floating "1-php8.4" once
+# moved the Mercure hub to a new major version in a plain rebuild. Dependabot proposes the next
+# FrankenPHP version; a new PHP minor version is a change of this line and of composer.json.
+FROM dunglas/frankenphp:1.14-php8.5 AS frankenphp_upstream
 
 # The different stages of this Dockerfile are meant to be built into separate images
 # https://docs.docker.com/build/building/multi-stage/#stop-at-a-specific-build-stage
@@ -28,7 +31,6 @@ RUN <<-EOF
 		@composer \
 		apcu \
 		intl \
-		opcache \
 		pdo_pgsql \
 		zip
 	curl -fsSL "https://github.com/alexandre-daubois/ember/releases/download/v1.0.1/ember_1.0.1_linux_$(dpkg --print-architecture).tar.gz" | tar xz -C /usr/local/bin ember

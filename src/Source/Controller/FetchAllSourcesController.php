@@ -15,13 +15,13 @@ use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
-final class FetchAllSourcesController
+final readonly class FetchAllSourcesController
 {
     public function __construct(
-        private readonly ControllerHelper $controller,
-        private readonly SourceRepositoryInterface $sourceRepository,
-        private readonly MessageBusInterface $messageBus,
-        private readonly UrlGeneratorInterface $urlGenerator,
+        private ControllerHelper $controller,
+        private SourceRepositoryInterface $sourceRepository,
+        private MessageBusInterface $messageBus,
+        private UrlGeneratorInterface $urlGenerator,
     ) {
     }
 

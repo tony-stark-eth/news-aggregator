@@ -11,11 +11,11 @@ use Symfony\AI\Platform\Message\UserMessage;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\Routing\Attribute\Route;
 
-final class ChatHistoryController
+final readonly class ChatHistoryController
 {
     public function __construct(
-        private readonly ArticleChatServiceInterface $chatService,
-        private readonly ConversationMessageStoreInterface $messageStore,
+        private ArticleChatServiceInterface $chatService,
+        private ConversationMessageStoreInterface $messageStore,
     ) {
     }
 

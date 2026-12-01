@@ -88,12 +88,10 @@ final class GenerateDigestHandlerTest extends TestCase
         $this->summary->method('generate')->willReturn('Summary content');
 
         $this->notifier->expects(self::once())->method('send')
-            ->with(self::callback(static function (Notification $n): bool {
-                return str_contains($n->getSubject(), 'Test')
-                    && str_contains($n->getSubject(), '2 articles')
-                    && $n->getChannels(new NoRecipient()) === ['chat']
-                    && $n->getContent() === 'Summary content';
-            }));
+            ->with(self::callback(static fn (Notification $n): bool => str_contains($n->getSubject(), 'Test')
+                && str_contains($n->getSubject(), '2 articles')
+                && $n->getChannels(new NoRecipient()) === ['chat']
+                && $n->getContent() === 'Summary content'));
 
         $this->configRepository->expects(self::once())->method('flush');
 

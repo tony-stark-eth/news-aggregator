@@ -103,7 +103,7 @@ The core differentiator: this is the only self-hosted aggregator with free AI en
 | Layer | Technology |
 |-------|-----------|
 | Runtime | FrankenPHP + Caddy (automatic HTTPS, HTTP/3) |
-| Framework | Symfony 8.0, PHP 8.4 |
+| Framework | Symfony 8.2, PHP 8.5 |
 | Database | PostgreSQL 17 + PgBouncer |
 | Search | SEAL + Loupe (SQLite-based) |
 | AI | Symfony AI Bundle + OpenRouter free models + ModelFailoverPlatform |

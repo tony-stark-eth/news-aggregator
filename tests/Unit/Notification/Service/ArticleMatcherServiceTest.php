@@ -293,11 +293,11 @@ final class ArticleMatcherServiceTest extends TestCase
         $logRepo->expects(self::once())->method('existsRecentForRule')
             ->with(
                 99,
-                self::callback(static function (\DateTimeImmutable $cutoff): bool {
+                self::callback(
                     // Clock is at 2026-04-04 12:00:00, cooldown is 120 min
                     // cutoff should be 2026-04-04 10:00:00
-                    return $cutoff->format('Y-m-d H:i:s') === '2026-04-04 10:00:00';
-                }),
+                    static fn (\DateTimeImmutable $cutoff): bool => $cutoff->format('Y-m-d H:i:s') === '2026-04-04 10:00:00'
+                ),
             )
             ->willReturn(false);
 

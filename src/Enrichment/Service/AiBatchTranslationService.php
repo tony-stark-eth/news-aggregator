@@ -266,7 +266,7 @@ PROMPT;
         if ($keywords !== []) {
             $keywordsText = implode(', ', $keywords);
             $translatedText = $this->translationFallback->translate($keywordsText, $fromLanguage, $toLanguage);
-            $translatedKeywords = array_map('trim', explode(',', $translatedText));
+            $translatedKeywords = array_map(trim(...), explode(',', $translatedText));
         }
 
         return new BatchTranslationResult(

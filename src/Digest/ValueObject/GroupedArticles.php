@@ -18,7 +18,7 @@ final readonly class GroupedArticles
 
     public function totalCount(): int
     {
-        return array_sum(array_map('count', $this->byCategory));
+        return array_sum(array_map(count(...), $this->byCategory));
     }
 
     public function isEmpty(): bool

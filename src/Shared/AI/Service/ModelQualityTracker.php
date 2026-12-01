@@ -11,11 +11,11 @@ use App\Shared\AI\ValueObject\ModelQualityStats;
 use App\Shared\AI\ValueObject\ModelQualityStatsMap;
 use Psr\Clock\ClockInterface;
 
-final class ModelQualityTracker implements ModelQualityTrackerInterface
+final readonly class ModelQualityTracker implements ModelQualityTrackerInterface
 {
     public function __construct(
-        private readonly ModelQualityStatRepositoryInterface $repository,
-        private readonly ClockInterface $clock,
+        private ModelQualityStatRepositoryInterface $repository,
+        private ClockInterface $clock,
     ) {
     }
 

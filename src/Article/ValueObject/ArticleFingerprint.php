@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Article\ValueObject;
 
-final readonly class ArticleFingerprint
+final readonly class ArticleFingerprint implements \Stringable
 {
     public string $value;
 

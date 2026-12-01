@@ -14,12 +14,12 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
-final class ValidateFeedUrlController
+final readonly class ValidateFeedUrlController
 {
     public function __construct(
-        private readonly ControllerHelper $controller,
-        private readonly FeedValidationServiceInterface $feedValidation,
-        private readonly LoggerInterface $logger,
+        private ControllerHelper $controller,
+        private FeedValidationServiceInterface $feedValidation,
+        private LoggerInterface $logger,
     ) {
     }
 

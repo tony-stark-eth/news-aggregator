@@ -125,11 +125,9 @@ final class ChatStreamPublisherTest extends TestCase
             ->method('warning')
             ->with(
                 self::stringContains('Mercure chat publish failed'),
-                self::callback(static function (array $ctx): bool {
-                    return $ctx['conversationId'] === 'conv-fail'
-                        && $ctx['error'] === 'Connection refused'
-                        && $ctx['eventType'] === 'token';
-                }),
+                self::callback(static fn (array $ctx): bool => $ctx['conversationId'] === 'conv-fail'
+                    && $ctx['error'] === 'Connection refused'
+                    && $ctx['eventType'] === 'token'),
             );
 
         $publisher = new ChatStreamPublisher($hub, $logger);
@@ -148,11 +146,9 @@ final class ChatStreamPublisherTest extends TestCase
             ->method('warning')
             ->with(
                 self::stringContains('Mercure chat publish failed'),
-                self::callback(static function (array $ctx): bool {
-                    return $ctx['conversationId'] === 'conv-status-fail'
-                        && $ctx['error'] === 'Timeout'
-                        && $ctx['eventType'] === 'status';
-                }),
+                self::callback(static fn (array $ctx): bool => $ctx['conversationId'] === 'conv-status-fail'
+                    && $ctx['error'] === 'Timeout'
+                    && $ctx['eventType'] === 'status'),
             );
 
         $publisher = new ChatStreamPublisher($hub, $logger);

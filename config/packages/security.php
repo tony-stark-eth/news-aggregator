@@ -2,21 +2,23 @@
 
 declare(strict_types=1);
 
+use App\User\Entity\User;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
+use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 
 return static function (ContainerConfigurator $container): void {
     // https://symfony.com/doc/current/security.html#registering-the-user-hashing-passwords
     // https://symfony.com/doc/current/security.html#loading-the-user-the-user-provider
     $container->extension('security', [
         'password_hashers' => [
-            'Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface' => [
+            PasswordAuthenticatedUserInterface::class => [
                 'algorithm' => 'auto',
             ],
         ],
         'providers' => [
             'app_user_provider' => [
                 'entity' => [
-                    'class' => 'App\User\Entity\User',
+                    'class' => User::class,
                     'property' => 'email',
                 ],
             ],

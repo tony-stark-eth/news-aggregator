@@ -10,13 +10,13 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
-final class SettingsController
+final readonly class SettingsController
 {
     public function __construct(
-        private readonly ControllerHelper $controller,
-        private readonly SettingsServiceInterface $settingsService,
-        private readonly string $openrouterApiKey,
-        private readonly string $notifierDsn,
+        private ControllerHelper $controller,
+        private SettingsServiceInterface $settingsService,
+        private string $openrouterApiKey,
+        private string $notifierDsn,
     ) {
     }
 

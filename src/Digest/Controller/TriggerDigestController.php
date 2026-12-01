@@ -16,13 +16,13 @@ use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
-final class TriggerDigestController
+final readonly class TriggerDigestController
 {
     public function __construct(
-        private readonly ControllerHelper $controller,
-        private readonly DigestConfigRepositoryInterface $digestConfigRepository,
-        private readonly MessageBusInterface $messageBus,
-        private readonly UrlGeneratorInterface $urlGenerator,
+        private ControllerHelper $controller,
+        private DigestConfigRepositoryInterface $digestConfigRepository,
+        private MessageBusInterface $messageBus,
+        private UrlGeneratorInterface $urlGenerator,
     ) {
     }
 

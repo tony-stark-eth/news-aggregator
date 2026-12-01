@@ -18,14 +18,14 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
-final class EditAlertRuleController
+final readonly class EditAlertRuleController
 {
     public function __construct(
-        private readonly ControllerHelper $controller,
-        private readonly AlertRuleRepositoryInterface $alertRuleRepository,
-        private readonly ClockInterface $clock,
-        private readonly UrlGeneratorInterface $urlGenerator,
-        private readonly RequestStack $requestStack,
+        private ControllerHelper $controller,
+        private AlertRuleRepositoryInterface $alertRuleRepository,
+        private ClockInterface $clock,
+        private UrlGeneratorInterface $urlGenerator,
+        private RequestStack $requestStack,
     ) {
     }
 

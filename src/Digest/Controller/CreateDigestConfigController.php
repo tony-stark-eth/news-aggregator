@@ -17,15 +17,15 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
-final class CreateDigestConfigController
+final readonly class CreateDigestConfigController
 {
     public function __construct(
-        private readonly ControllerHelper $controller,
-        private readonly DigestConfigRepositoryInterface $digestConfigRepository,
-        private readonly CategoryRepositoryInterface $categoryRepository,
-        private readonly ClockInterface $clock,
-        private readonly UrlGeneratorInterface $urlGenerator,
-        private readonly RequestStack $requestStack,
+        private ControllerHelper $controller,
+        private DigestConfigRepositoryInterface $digestConfigRepository,
+        private CategoryRepositoryInterface $categoryRepository,
+        private ClockInterface $clock,
+        private UrlGeneratorInterface $urlGenerator,
+        private RequestStack $requestStack,
     ) {
     }
 

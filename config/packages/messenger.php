@@ -2,6 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Article\Message\EnrichArticleMessage;
+use App\Article\Message\FetchFullTextMessage;
+use App\Article\Message\RescoreArticlesMessage;
+use App\Chat\Message\GenerateEmbeddingMessage;
+use App\Digest\Message\GenerateDigestMessage;
+use App\Enrichment\Message\ScoreSentimentMessage;
+use App\Notification\Message\SendNotificationMessage;
+use App\Source\Message\FetchSourceMessage;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
 return static function (ContainerConfigurator $container): void {
@@ -39,14 +47,14 @@ return static function (ContainerConfigurator $container): void {
                 ],
             ],
             'routing' => [
-                'App\Source\Message\FetchSourceMessage' => 'async',
-                'App\Notification\Message\SendNotificationMessage' => 'async',
-                'App\Digest\Message\GenerateDigestMessage' => 'async',
-                'App\Article\Message\RescoreArticlesMessage' => 'async',
-                'App\Article\Message\FetchFullTextMessage' => 'async_fulltext',
-                'App\Article\Message\EnrichArticleMessage' => 'async_enrich',
-                'App\Chat\Message\GenerateEmbeddingMessage' => 'async_enrich',
-                'App\Enrichment\Message\ScoreSentimentMessage' => 'async_enrich',
+                FetchSourceMessage::class => 'async',
+                SendNotificationMessage::class => 'async',
+                GenerateDigestMessage::class => 'async',
+                RescoreArticlesMessage::class => 'async',
+                FetchFullTextMessage::class => 'async_fulltext',
+                EnrichArticleMessage::class => 'async_enrich',
+                GenerateEmbeddingMessage::class => 'async_enrich',
+                ScoreSentimentMessage::class => 'async_enrich',
             ],
         ],
     ]);

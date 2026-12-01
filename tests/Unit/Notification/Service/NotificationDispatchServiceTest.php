@@ -318,9 +318,7 @@ final class NotificationDispatchServiceTest extends TestCase
         );
 
         $this->notifier->expects(self::once())->method('send')
-            ->with(self::callback(static function (Notification $n): bool {
-                return $n->getImportance() === Notification::IMPORTANCE_URGENT;
-            }));
+            ->with(self::callback(static fn (Notification $n): bool => $n->getImportance() === Notification::IMPORTANCE_URGENT));
 
         $this->logRepository->method('save');
 
@@ -341,9 +339,7 @@ final class NotificationDispatchServiceTest extends TestCase
         );
 
         $this->notifier->expects(self::once())->method('send')
-            ->with(self::callback(static function (Notification $n): bool {
-                return $n->getImportance() === Notification::IMPORTANCE_MEDIUM;
-            }));
+            ->with(self::callback(static fn (Notification $n): bool => $n->getImportance() === Notification::IMPORTANCE_MEDIUM));
 
         $this->logRepository->method('save');
 
@@ -360,10 +356,8 @@ final class NotificationDispatchServiceTest extends TestCase
         );
 
         $this->notifier->expects(self::once())->method('send')
-            ->with(self::callback(static function (Notification $n): bool {
-                return str_contains($n->getSubject(), 'MEDIUM')
-                    && str_contains($n->getSubject(), 'Test Article');
-            }));
+            ->with(self::callback(static fn (Notification $n): bool => str_contains($n->getSubject(), 'MEDIUM')
+                && str_contains($n->getSubject(), 'Test Article')));
 
         $this->logRepository->method('save');
 
@@ -405,9 +399,7 @@ final class NotificationDispatchServiceTest extends TestCase
         );
 
         $this->notifier->expects(self::once())->method('send')
-            ->with(self::callback(static function (Notification $n): bool {
-                return str_contains($n->getContent(), 'Summary: An important summary');
-            }));
+            ->with(self::callback(static fn (Notification $n): bool => str_contains($n->getContent(), 'Summary: An important summary')));
 
         $this->logRepository->method('save');
 
@@ -426,10 +418,8 @@ final class NotificationDispatchServiceTest extends TestCase
         );
 
         $this->notifier->expects(self::once())->method('send')
-            ->with(self::callback(static function (Notification $n): bool {
-                return str_contains($n->getContent(), 'AI Severity: 9/10')
-                    && str_contains($n->getContent(), 'AI Analysis: Critical event');
-            }));
+            ->with(self::callback(static fn (Notification $n): bool => str_contains($n->getContent(), 'AI Severity: 9/10')
+                && str_contains($n->getContent(), 'AI Analysis: Critical event')));
 
         $this->logRepository->method('save');
 

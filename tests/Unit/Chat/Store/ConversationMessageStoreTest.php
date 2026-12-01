@@ -9,8 +9,10 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Symfony\AI\Platform\Message\AssistantMessage;
 use Symfony\AI\Platform\Message\Message;
 use Symfony\AI\Platform\Message\MessageBag;
+use Symfony\AI\Platform\Message\UserMessage;
 use Symfony\Component\Clock\MockClock;
 
 #[CoversClass(ConversationMessageStore::class)]
@@ -98,18 +100,18 @@ final class ConversationMessageStoreTest extends TestCase
                     'added_at' => 1712764800,
                     'messages' => json_encode([
                         [
-                            'type' => 'Symfony\\AI\\Platform\\Message\\UserMessage',
+                            'type' => UserMessage::class,
                             'content' => '',
                             'contentAsBase64' => [[
                                 'content' => 'First question',
                             ]],
                         ],
                         [
-                            'type' => 'Symfony\\AI\\Platform\\Message\\AssistantMessage',
+                            'type' => AssistantMessage::class,
                             'content' => 'First answer',
                         ],
                         [
-                            'type' => 'Symfony\\AI\\Platform\\Message\\UserMessage',
+                            'type' => UserMessage::class,
                             'content' => '',
                             'contentAsBase64' => [[
                                 'content' => 'Second question',
@@ -153,7 +155,7 @@ final class ConversationMessageStoreTest extends TestCase
                     'added_at' => 1712764800,
                     'messages' => json_encode([
                         [
-                            'type' => 'Symfony\\AI\\Platform\\Message\\UserMessage',
+                            'type' => UserMessage::class,
                             'content' => '',
                             'contentAsBase64' => [[
                                 'content' => $longMessage,
@@ -217,7 +219,7 @@ final class ConversationMessageStoreTest extends TestCase
                     'added_at' => 1712764800,
                     'messages' => json_encode([
                         [
-                            'type' => 'Symfony\\AI\\Platform\\Message\\UserMessage',
+                            'type' => UserMessage::class,
                             'content' => '',
                             'contentAsBase64' => [[
                                 'content' => $longMb,

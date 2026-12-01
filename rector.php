@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Rector\Config\RectorConfig;
+use Rector\Php80\Rector\Class_\ClassPropertyAssignToConstructorPromotionRector;
 use Rector\Php84\Rector\Param\ExplicitNullableParamTypeRector;
 use Rector\Set\ValueObject\SetList;
 
@@ -13,10 +14,9 @@ return RectorConfig::configure()
         __DIR__ . '/src',
         __DIR__ . '/tests',
     ])
-    // Rector 2.9 removed the SetList::PHP_84 constant (the set itself still exists) and
-    // SetList::EARLY_RETURN (its remaining rules now ship in CODE_QUALITY).
+    ->withPhpSets(php85: true)
+    // Rector 2.9 removed SetList::EARLY_RETURN (its remaining rules now ship in CODE_QUALITY).
     ->withSets([
-        __DIR__ . '/vendor/rector/rector/config/set/php84.php',
         SetList::CODE_QUALITY,
         SetList::DEAD_CODE,
         SetList::TYPE_DECLARATION,
@@ -28,4 +28,9 @@ return RectorConfig::configure()
     )
     ->withSkip([
         ExplicitNullableParamTypeRector::class,
+        // Doctrine entities keep their mapped fields as declared properties: promoting some of
+        // them into the constructor splits the mapping between constructor and class body.
+        ClassPropertyAssignToConstructorPromotionRector::class => [
+            __DIR__ . '/src/*/Entity/*',
+        ],
     ]);

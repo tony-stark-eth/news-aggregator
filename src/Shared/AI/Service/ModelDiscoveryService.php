@@ -12,7 +12,7 @@ use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
-final class ModelDiscoveryService implements ModelDiscoveryServiceInterface
+final readonly class ModelDiscoveryService implements ModelDiscoveryServiceInterface
 {
     private const string CACHE_KEY_FREE = 'openrouter_free_models';
 
@@ -31,11 +31,11 @@ final class ModelDiscoveryService implements ModelDiscoveryServiceInterface
     private const int MIN_CONTEXT_LENGTH = 8192;
 
     public function __construct(
-        private readonly HttpClientInterface $httpClient,
-        private readonly CacheItemPoolInterface $cache,
-        private readonly ClockInterface $clock,
-        private readonly LoggerInterface $logger,
-        private readonly string $blockedModels = '',
+        private HttpClientInterface $httpClient,
+        private CacheItemPoolInterface $cache,
+        private ClockInterface $clock,
+        private LoggerInterface $logger,
+        private string $blockedModels = '',
     ) {
     }
 
@@ -261,7 +261,7 @@ final class ModelDiscoveryService implements ModelDiscoveryServiceInterface
         $data = $response->toArray();
 
         $blockedList = $this->blockedModels !== ''
-            ? array_map('trim', explode(',', $this->blockedModels))
+            ? array_map(trim(...), explode(',', $this->blockedModels))
             : [];
 
         /** @var list<array{id: string, context_length: int, pricing: array{prompt: string, completion: string}, supported_parameters?: list<string>, output_modalities?: list<string>}> $models */

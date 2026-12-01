@@ -17,14 +17,14 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
-final class ToggleBookmarkController
+final readonly class ToggleBookmarkController
 {
     public function __construct(
-        private readonly ControllerHelper $controller,
-        private readonly ArticleRepositoryInterface $articleRepository,
-        private readonly UserArticleBookmarkRepositoryInterface $bookmarkRepository,
-        private readonly ClockInterface $clock,
-        private readonly UrlGeneratorInterface $urlGenerator,
+        private ControllerHelper $controller,
+        private ArticleRepositoryInterface $articleRepository,
+        private UserArticleBookmarkRepositoryInterface $bookmarkRepository,
+        private ClockInterface $clock,
+        private UrlGeneratorInterface $urlGenerator,
     ) {
     }
 

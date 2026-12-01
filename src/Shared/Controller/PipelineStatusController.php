@@ -15,16 +15,16 @@ use Symfony\Bundle\FrameworkBundle\Controller\ControllerHelper;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
-final class PipelineStatusController
+final readonly class PipelineStatusController
 {
     public function __construct(
-        private readonly ControllerHelper $controller,
-        private readonly SourceRepositoryInterface $sourceRepository,
-        private readonly ArticleRepositoryInterface $articleRepository,
-        private readonly QueueDepthServiceInterface $queueDepthService,
-        private readonly ModelQualityTrackerInterface $modelQualityTracker,
-        private readonly ClockInterface $clock,
-        private readonly EmbeddingServiceInterface $embeddingService,
+        private ControllerHelper $controller,
+        private SourceRepositoryInterface $sourceRepository,
+        private ArticleRepositoryInterface $articleRepository,
+        private QueueDepthServiceInterface $queueDepthService,
+        private ModelQualityTrackerInterface $modelQualityTracker,
+        private ClockInterface $clock,
+        private EmbeddingServiceInterface $embeddingService,
     ) {
     }
 

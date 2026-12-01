@@ -95,12 +95,10 @@ final class ArticleIndexListenerTest extends TestCase
         $logger->expects(self::once())->method('warning')
             ->with(
                 self::stringContains('de-index failed'),
-                self::callback(static function (array $ctx): bool {
-                    return array_key_exists('id', $ctx)
-                        && array_key_exists('error', $ctx)
-                        && $ctx['id'] === 42
-                        && $ctx['error'] === 'Remove failed';
-                }),
+                self::callback(static fn (array $ctx): bool => array_key_exists('id', $ctx)
+                    && array_key_exists('error', $ctx)
+                    && $ctx['id'] === 42
+                    && $ctx['error'] === 'Remove failed'),
             );
 
         $listener = new ArticleIndexListener($searchService, $logger);
@@ -119,13 +117,11 @@ final class ArticleIndexListenerTest extends TestCase
         $logger->expects(self::once())->method('warning')
             ->with(
                 self::stringContains('Search index failed'),
-                self::callback(static function (array $ctx): bool {
-                    return array_key_exists('event', $ctx)
-                        && array_key_exists('title', $ctx)
-                        && array_key_exists('error', $ctx)
-                        && $ctx['title'] === 'Test Article'
-                        && $ctx['error'] === 'Index failed';
-                }),
+                self::callback(static fn (array $ctx): bool => array_key_exists('event', $ctx)
+                    && array_key_exists('title', $ctx)
+                    && array_key_exists('error', $ctx)
+                    && $ctx['title'] === 'Test Article'
+                    && $ctx['error'] === 'Index failed'),
             );
 
         $listener = new ArticleIndexListener($searchService, $logger);
@@ -144,12 +140,10 @@ final class ArticleIndexListenerTest extends TestCase
         $logger->expects(self::once())->method('warning')
             ->with(
                 self::stringContains('Search index failed'),
-                self::callback(static function (array $ctx): bool {
-                    return array_key_exists('event', $ctx)
-                        && array_key_exists('title', $ctx)
-                        && array_key_exists('error', $ctx)
-                        && $ctx['error'] === 'Update index failed';
-                }),
+                self::callback(static fn (array $ctx): bool => array_key_exists('event', $ctx)
+                    && array_key_exists('title', $ctx)
+                    && array_key_exists('error', $ctx)
+                    && $ctx['error'] === 'Update index failed'),
             );
 
         $listener = new ArticleIndexListener($searchService, $logger);

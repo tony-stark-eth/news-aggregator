@@ -15,13 +15,13 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
-final class ReadStateController
+final readonly class ReadStateController
 {
     public function __construct(
-        private readonly ControllerHelper $controller,
-        private readonly ArticleRepositoryInterface $articleRepository,
-        private readonly UserArticleReadRepositoryInterface $userArticleReadRepository,
-        private readonly ClockInterface $clock,
+        private ControllerHelper $controller,
+        private ArticleRepositoryInterface $articleRepository,
+        private UserArticleReadRepositoryInterface $userArticleReadRepository,
+        private ClockInterface $clock,
     ) {
     }
 

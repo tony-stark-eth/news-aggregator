@@ -61,13 +61,11 @@ final class AiSummarizationServiceTest extends TestCase
         $logger->expects(self::once())->method('warning')
             ->with(
                 self::stringContains('AI summarization failed'),
-                self::callback(static function (array $context): bool {
-                    return isset($context['error'])
-                        && isset($context['model'])
-                        && isset($context['attempt'])
-                        && isset($context['max'])
-                        && $context['model'] === 'openrouter/free';
-                }),
+                self::callback(static fn (array $context): bool => isset($context['error'])
+                    && isset($context['model'])
+                    && isset($context['attempt'])
+                    && isset($context['max'])
+                    && $context['model'] === 'openrouter/free'),
             );
 
         $service = new AiSummarizationService(
@@ -99,13 +97,11 @@ final class AiSummarizationServiceTest extends TestCase
         $logger->expects(self::once())->method('info')
             ->with(
                 self::stringContains('AI summary rejected'),
-                self::callback(static function (array $context): bool {
-                    return isset($context['length'])
-                        && isset($context['model'])
-                        && isset($context['attempt'])
-                        && isset($context['max'])
-                        && $context['model'] === 'openrouter/free';
-                }),
+                self::callback(static fn (array $context): bool => isset($context['length'])
+                    && isset($context['model'])
+                    && isset($context['attempt'])
+                    && isset($context['max'])
+                    && $context['model'] === 'openrouter/free'),
             );
 
         $service = new AiSummarizationService(
@@ -215,10 +211,8 @@ final class AiSummarizationServiceTest extends TestCase
         $logger->expects(self::once())->method('info')
             ->with(
                 self::stringContains('AI summary rejected'),
-                self::callback(static function (array $context): bool {
-                    return $context['length'] === 6
-                        && $context['model'] === 'openrouter/free';
-                }),
+                self::callback(static fn (array $context): bool => $context['length'] === 6
+                    && $context['model'] === 'openrouter/free'),
             );
 
         $service = new AiSummarizationService(
@@ -302,11 +296,11 @@ final class AiSummarizationServiceTest extends TestCase
         $logger->expects(self::once())->method('info')
             ->with(
                 self::stringContains('AI summary rejected'),
-                self::callback(static function (array $context): bool {
+                self::callback(
                     // mb_strlen("日日日日日") = 5, strlen would give 15
-                    return $context['length'] === 5
-                        && $context['model'] === 'openrouter/free';
-                }),
+                    static fn (array $context): bool => $context['length'] === 5
+                    && $context['model'] === 'openrouter/free'
+                ),
             );
 
         $service = new AiSummarizationService(

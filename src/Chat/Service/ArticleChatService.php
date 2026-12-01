@@ -187,7 +187,7 @@ final readonly class ArticleChatService implements ArticleChatServiceInterface
     {
         $count = preg_match_all('/\[Article\s+#(\d+)\]/i', $answer, $matches);
         if (\is_int($count) && $count > 0) {
-            return array_map('intval', $matches[1]);
+            return array_map(intval(...), $matches[1]);
         }
 
         return [];

@@ -106,11 +106,9 @@ final class FetchSourceHandlerTest extends TestCase
             ->method('info')
             ->with(
                 self::stringContains('new articles'),
-                self::callback(static function (array $context): bool {
-                    return $context['source'] === 'Test'
-                        && $context['count'] === 2
-                        && $context['total'] === 2;
-                }),
+                self::callback(static fn (array $context): bool => $context['source'] === 'Test'
+                    && $context['count'] === 2
+                    && $context['total'] === 2),
             );
 
         $handler = $this->createHandler(
@@ -154,11 +152,9 @@ final class FetchSourceHandlerTest extends TestCase
             ->method('warning')
             ->with(
                 self::stringContains('fetch failed'),
-                self::callback(static function (array $context): bool {
-                    return $context['source'] === 'Test'
-                        && \is_string($context['error'])
-                        && $context['error'] !== '';
-                }),
+                self::callback(static fn (array $context): bool => $context['source'] === 'Test'
+                    && \is_string($context['error'])
+                    && $context['error'] !== ''),
             );
 
         $handler = $this->createHandler(
@@ -221,9 +217,7 @@ final class FetchSourceHandlerTest extends TestCase
             ->method('info')
             ->with(
                 self::stringContains('new articles'),
-                self::callback(static function (array $context): bool {
-                    return $context['count'] === 1 && $context['total'] === 2;
-                }),
+                self::callback(static fn (array $context): bool => $context['count'] === 1 && $context['total'] === 2),
             );
 
         $handler = $this->createHandler(
