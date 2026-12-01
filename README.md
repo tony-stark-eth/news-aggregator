@@ -267,6 +267,8 @@ Articles are indexed via SEAL + Loupe (SQLite-based, zero infrastructure). Searc
 - **Navbar search** — full-text search via `/search?q=...`
 - **Inline filter** — type in the filter input above the dashboard article list for instant client-side filtering
 - **Auto-reindex** — new articles are indexed automatically via a Doctrine event listener. A daily full reindex runs as a safety net via the maintenance scheduler.
+- **One shared index** — the web container and all workers mount the `loupe_data` volume at `/app/var/loupe`, so an article is searchable as soon as a worker has stored it. Keep that mount on every service that runs application code if you write your own compose file.
+- **Memory** — Loupe keeps its vocabulary in memory while indexing (about 100 MB for 16,000 full-text articles), so the workers run with `memory_limit=512M` and stop gracefully at 256 MB.
 - **Reindex on start** — the web container brings the index up to date in the background when it starts. Unchanged articles are skipped, so this takes seconds unless the index is empty.
 - **Manual reindex**: `make sf c="app:search-reindex"` (add `-v` for progress and memory per batch). Building an empty index needs memory in proportion to the vocabulary — about 250 MB and 7 minutes for 16,000 full-text articles — so raise the limit for that case: `docker compose exec php php -d memory_limit=512M bin/console app:search-reindex`
 

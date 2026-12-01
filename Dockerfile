@@ -188,6 +188,9 @@ EOF
 
 COPY --link --exclude=var --from=frankenphp_prod_builder /app /app
 COPY --chown=www-data:www-data --from=frankenphp_prod_builder /app/var /app/var
+# The search index is a named volume (loupe_data). Docker creates a missing mount point as root,
+# which www-data cannot write to; an existing directory passes its owner on to a new volume.
+RUN install -d -o www-data -g www-data /app/var/loupe
 
 COPY --link --chmod=755 frankenphp/docker-entrypoint.sh /usr/local/bin/docker-entrypoint
 

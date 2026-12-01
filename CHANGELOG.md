@@ -104,6 +104,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Auto-fill language field when validation detects a language and the field is empty (#97)
 
 ### Fixed
+- New articles were not searchable until the web container restarted (#249): the workers wrote to a private search index. All workers now mount the `loupe_data` volume, in the development and the production compose file
+- Production image: the search index volume was owned by root and not writable for `www-data`, so nothing could be indexed. The image now ships `/app/var/loupe` owned by `www-data`; existing empty volumes pick this up
+- Workers run with an explicit PHP `memory_limit=512M` and stop gracefully at 256 MB. The enrichment worker's `--memory-limit=256M` was above PHP's own 128 MB limit and never took effect
 - Full search reindex ran out of memory at the default 128 MB limit and delayed container start (#248): articles are indexed in batches through the SEAL bulk API (an up-to-date index of 16,600 articles is checked in about 10 s instead of 34 s; a build from an empty index takes 437 s instead of 636 s), the batched article query is ordered by id, and the reindex at container start runs in the background with a 512 MB limit so the web server no longer waits for it
 - Full-text search returns no results after container rebuild — search index now rebuilds on container startup via entrypoint (#133)
 
