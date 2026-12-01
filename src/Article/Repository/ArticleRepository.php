@@ -12,6 +12,7 @@ use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -396,18 +397,33 @@ final class ArticleRepository extends ServiceEntityRepository implements Article
         ];
     }
 
-    public function findIdsNeedingEmbedding(string $model, int $limit): array
+    public function findIdsNeedingEmbedding(string $model, int $limit, ?\DateTimeImmutable $requestedBefore = null): array
     {
-        /** @var list<int> */
-        return $this->createQueryBuilder('a')
+        $qb = $this->createQueryBuilder('a')
             ->select('a.id')
             ->where('a.embedding IS NULL OR a.embeddingModel IS NULL OR a.embeddingModel <> :model')
             ->setParameter('model', $model)
             ->orderBy('a.fetchedAt', 'DESC')
             ->addOrderBy('a.id', 'DESC')
-            ->setMaxResults($limit)
-            ->getQuery()
-            ->getSingleColumnResult();
+            ->setMaxResults($limit);
+
+        if ($requestedBefore instanceof \DateTimeImmutable) {
+            $qb->andWhere('a.embeddingRequestedAt IS NULL OR a.embeddingRequestedAt < :requestedBefore')
+                ->setParameter('requestedBefore', $requestedBefore);
+        }
+
+        /** @var list<int> */
+        return $qb->getQuery()->getSingleColumnResult();
+    }
+
+    public function markEmbeddingRequested(array $ids, \DateTimeImmutable $requestedAt): void
+    {
+        $this->markRequested('embeddingRequestedAt', $ids, $requestedAt);
+    }
+
+    public function markSentimentRequested(array $ids, \DateTimeImmutable $requestedAt): void
+    {
+        $this->markRequested('sentimentRequestedAt', $ids, $requestedAt);
     }
 
     public function findWithoutSentiment(int $limit): array
@@ -427,6 +443,8 @@ final class ArticleRepository extends ServiceEntityRepository implements Article
         return $this->createQueryBuilder('a')
             ->select('a.id')
             ->where('a.sentimentScore IS NULL')
+            ->andWhere('a.sentimentRequestedAt IS NULL')
+            ->orderBy('a.id', 'DESC')
             ->setMaxResults($limit)
             ->getQuery()
             ->getSingleColumnResult();
@@ -503,12 +521,13 @@ final class ArticleRepository extends ServiceEntityRepository implements Article
     {
         $conn = $this->getEntityManager()->getConnection();
 
-        /** @var array{total: int|string, scored: int|string, unscored: int|string}|false $result */
+        /** @var array{total: int|string, scored: int|string, unscored: int|string, waiting: int|string}|false $result */
         $result = $conn->executeQuery('
             SELECT
                 COUNT(*) AS total,
                 COUNT(*) FILTER (WHERE sentiment_score IS NOT NULL) AS scored,
-                COUNT(*) FILTER (WHERE sentiment_score IS NULL) AS unscored
+                COUNT(*) FILTER (WHERE sentiment_score IS NULL) AS unscored,
+                COUNT(*) FILTER (WHERE sentiment_score IS NULL AND sentiment_requested_at IS NULL) AS waiting
             FROM article
         ')->fetchAssociative();
 
@@ -517,6 +536,7 @@ final class ArticleRepository extends ServiceEntityRepository implements Article
                 'total' => 0,
                 'scored' => 0,
                 'unscored' => 0,
+                'waiting' => 0,
             ];
         }
 
@@ -524,7 +544,29 @@ final class ArticleRepository extends ServiceEntityRepository implements Article
             'total' => (int) $result['total'],
             'scored' => (int) $result['scored'],
             'unscored' => (int) $result['unscored'],
+            'waiting' => (int) $result['waiting'],
         ];
+    }
+
+    /**
+     * A bulk update: no entity listener runs, so it does not queue another embedding job.
+     *
+     * @param list<int> $ids
+     */
+    private function markRequested(string $field, array $ids, \DateTimeImmutable $requestedAt): void
+    {
+        if ($ids === []) {
+            return;
+        }
+
+        $this->getEntityManager()->createQueryBuilder()
+            ->update(Article::class, 'a')
+            ->set('a.' . $field, ':requestedAt')
+            ->where('a.id IN (:ids)')
+            ->setParameter('requestedAt', $requestedAt, Types::DATETIME_IMMUTABLE)
+            ->setParameter('ids', $ids, ArrayParameterType::INTEGER)
+            ->getQuery()
+            ->execute();
     }
 
     private function applySentimentOrdering(QueryBuilder $qb, ?int $sentimentSlider): void

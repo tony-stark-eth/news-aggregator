@@ -39,8 +39,8 @@ final class QueueDepthServiceTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('warning')
             ->with(
-                'Failed to query enrich queue depth: {error}',
-                self::callback(static fn (array $ctx): bool => $ctx['error'] === 'Connection refused'),
+                'Failed to query {queue} queue depth: {error}',
+                self::callback(static fn (array $ctx): bool => $ctx['queue'] === 'enrich' && $ctx['error'] === 'Connection refused'),
             );
 
         $service = new QueueDepthService($connection, $logger);
@@ -79,5 +79,20 @@ final class QueueDepthServiceTest extends TestCase
         $service = new QueueDepthService($connection);
 
         self::assertSame(0, $service->getEnrichQueueDepth());
+    }
+
+    public function testGetBackgroundQueueDepthCountsTheBackgroundQueue(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects(self::once())->method('fetchOne')
+            ->with(
+                'SELECT COUNT(*) FROM messenger_messages WHERE queue_name = :queue',
+                [
+                    'queue' => 'background',
+                ],
+            )
+            ->willReturn('7');
+
+        self::assertSame(7, new QueueDepthService($connection)->getBackgroundQueueDepth());
     }
 }

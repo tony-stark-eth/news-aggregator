@@ -48,6 +48,7 @@ final readonly class PipelineStatusController
             'fullTextStats' => $this->buildFullTextStats(),
             'enrichmentStats' => $this->articleRepository->getEnrichmentStats(),
             'enrichQueueDepth' => $this->queueDepthService->getEnrichQueueDepth(),
+            'backgroundQueueDepth' => $this->queueDepthService->getBackgroundQueueDepth(),
             'modelStats' => $this->modelQualityTracker->getStatsByCategory(ModelQualityCategory::Enrichment),
             'embeddingModel' => $this->embeddingService->getModel(),
             'embeddingStats' => $this->articleRepository->getEmbeddingStats($this->embeddingService->getModel()),

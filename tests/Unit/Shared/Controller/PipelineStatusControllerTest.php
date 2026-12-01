@@ -94,6 +94,7 @@ final class PipelineStatusControllerTest extends TestCase
             'total' => 100,
             'scored' => 40,
             'unscored' => 60,
+            'waiting' => 40,
         ]);
         $this->articleRepository->method('getSentimentDistribution')->willReturn([
             'average' => 0.15,
@@ -103,6 +104,7 @@ final class PipelineStatusControllerTest extends TestCase
         ]);
 
         $this->queueDepthService->method('getEnrichQueueDepth')->willReturn(3);
+        $this->queueDepthService->method('getBackgroundQueueDepth')->willReturn(9);
         $this->modelQualityTracker->method('getStatsByCategory')
             ->willReturn(new ModelQualityStatsMap([]));
 
@@ -122,6 +124,7 @@ final class PipelineStatusControllerTest extends TestCase
                     && $feedStats['enabled'] === 4
                     && $fullTextStats['successRate'] === 94.1
                     && $params['enrichQueueDepth'] === 3
+                    && $params['backgroundQueueDepth'] === 9
                     && $params['embeddingModel'] === 'embed-model'
                     && $embeddingStats['outdated'] === 30;
             }))
@@ -170,6 +173,7 @@ final class PipelineStatusControllerTest extends TestCase
             'total' => 0,
             'scored' => 0,
             'unscored' => 0,
+            'waiting' => 0,
         ]);
         $this->articleRepository->method('getSentimentDistribution')->willReturn([
             'average' => 0.0,

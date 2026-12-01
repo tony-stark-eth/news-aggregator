@@ -15,6 +15,10 @@ use Symfony\Contracts\Cache\CacheInterface;
 #[AsSchedule('maintenance')]
 final readonly class MaintenanceScheduleProvider implements ScheduleProviderInterface
 {
+    public const string EMBED_BACKFILL = 'app:embed-articles --limit=10 --max-queue-depth=10';
+
+    public const string SENTIMENT_BACKFILL = 'app:backfill-sentiment --limit=100 --max-queue-depth=100';
+
     public function __construct(
         #[Autowire(service: 'scheduler_state.cache')]
         private CacheInterface $stateCache,
@@ -36,6 +40,17 @@ final readonly class MaintenanceScheduleProvider implements ScheduleProviderInte
 
         $schedule->add(
             RecurringMessage::every('1 day', new RunCommandMessage('app:search-reindex')),
+        );
+
+        // Backfills as a trickle: a few jobs every two minutes, only while the background queue
+        // has room, so live embeddings come first and the free embedding model is not rate
+        // limited. On the free tier a full re-embed of ~17,000 articles takes about two days (#253).
+        $schedule->add(
+            RecurringMessage::every('2 minutes', new RunCommandMessage(self::EMBED_BACKFILL)),
+        );
+
+        $schedule->add(
+            RecurringMessage::every('2 minutes', new RunCommandMessage(self::SENTIMENT_BACKFILL)),
         );
 
         return $schedule;
