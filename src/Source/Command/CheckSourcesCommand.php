@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Source\Command;
 
+use App\Source\Entity\Source;
 use App\Source\Repository\SourceRepositoryInterface;
 use App\Source\ValueObject\SourceHealth;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -39,27 +40,11 @@ final class CheckSourcesCommand extends Command
         $rows = [];
         $unhealthy = 0;
         foreach ($sources as $source) {
-            $health = $source->getHealthStatus();
-            $healthLabel = match ($health) {
-                SourceHealth::Healthy => '<fg=green>healthy</>',
-                SourceHealth::Degraded => '<fg=yellow>degraded</>',
-                SourceHealth::Failing => '<fg=red>failing</>',
-                SourceHealth::Disabled => '<fg=gray>disabled</>',
-            };
-
-            if ($health !== SourceHealth::Healthy) {
+            if ($source->getHealthStatus() !== SourceHealth::Healthy) {
                 $unhealthy++;
             }
 
-            $rows[] = [
-                $source->getName(),
-                $source->getFeedUrl(),
-                $healthLabel,
-                $source->getErrorCount(),
-                $source->getLastErrorMessage() ?? '-',
-                $source->getLastFetchedAt()?->format('Y-m-d H:i') ?? 'never',
-                $source->isEnabled() ? 'yes' : 'no',
-            ];
+            $rows[] = $this->buildRow($source);
         }
 
         $io->table(
@@ -74,5 +59,28 @@ final class CheckSourcesCommand extends Command
         }
 
         return Command::SUCCESS;
+    }
+
+    /**
+     * @return list<int|string>
+     */
+    private function buildRow(Source $source): array
+    {
+        $healthLabel = match ($source->getHealthStatus()) {
+            SourceHealth::Healthy => '<fg=green>healthy</>',
+            SourceHealth::Degraded => '<fg=yellow>degraded</>',
+            SourceHealth::Failing => '<fg=red>failing</>',
+            SourceHealth::Disabled => '<fg=gray>disabled</>',
+        };
+
+        return [
+            $source->getName(),
+            $source->getFeedUrl(),
+            $healthLabel,
+            $source->getErrorCount(),
+            $source->getLastErrorMessage() ?? '-',
+            $source->getLastFetchedAt()?->format('Y-m-d H:i') ?? 'never',
+            $source->isEnabled() ? 'yes' : 'no',
+        ];
     }
 }

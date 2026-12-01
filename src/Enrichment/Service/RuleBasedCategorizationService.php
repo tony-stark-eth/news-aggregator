@@ -57,12 +57,7 @@ final readonly class RuleBasedCategorizationService implements CategorizationSer
         $bestScore = 0;
 
         foreach (self::CATEGORY_KEYWORDS as $slug => $keywords) {
-            $score = 0;
-            foreach ($keywords as $keyword) {
-                if (str_contains($text, $keyword)) {
-                    $score++;
-                }
-            }
+            $score = $this->countMatches($text, $keywords);
 
             if ($score > $bestScore) {
                 $bestScore = $score;
@@ -76,5 +71,20 @@ final readonly class RuleBasedCategorizationService implements CategorizationSer
         }
 
         return new EnrichmentResult($bestCategory, EnrichmentMethod::RuleBased);
+    }
+
+    /**
+     * @param list<string> $keywords
+     */
+    private function countMatches(string $text, array $keywords): int
+    {
+        $score = 0;
+        foreach ($keywords as $keyword) {
+            if (str_contains($text, $keyword)) {
+                $score++;
+            }
+        }
+
+        return $score;
     }
 }

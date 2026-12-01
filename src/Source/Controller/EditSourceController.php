@@ -92,19 +92,9 @@ final class EditSourceController
             ]));
         }
 
-        try {
-            new FeedUrl($feedUrl);
-        } catch (InvalidFeedUrlException) {
-            $this->controller->addFlash('error', 'Invalid feed URL format.');
-
-            return new RedirectResponse($this->urlGenerator->generate('app_sources_edit', [
-                'id' => $id,
-            ]));
-        }
-
-        $existing = $this->sourceRepository->findByFeedUrl($feedUrl);
-        if ($existing instanceof Source && $existing->getId() !== $source->getId()) {
-            $this->controller->addFlash('error', 'A source with this feed URL already exists.');
+        $feedUrlError = $this->validateFeedUrl($feedUrl, $source);
+        if ($feedUrlError !== null) {
+            $this->controller->addFlash('error', $feedUrlError);
 
             return new RedirectResponse($this->urlGenerator->generate('app_sources_edit', [
                 'id' => $id,
@@ -129,6 +119,22 @@ final class EditSourceController
         $this->controller->addFlash('success', 'Source updated.');
 
         return new RedirectResponse($this->urlGenerator->generate('app_sources'));
+    }
+
+    private function validateFeedUrl(string $feedUrl, Source $source): ?string
+    {
+        try {
+            new FeedUrl($feedUrl);
+        } catch (InvalidFeedUrlException) {
+            return 'Invalid feed URL format.';
+        }
+
+        $existing = $this->sourceRepository->findByFeedUrl($feedUrl);
+        if ($existing instanceof Source && $existing->getId() !== $source->getId()) {
+            return 'A source with this feed URL already exists.';
+        }
+
+        return null;
     }
 
     private function parseFetchInterval(string $input): ?int

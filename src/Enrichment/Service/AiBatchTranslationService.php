@@ -127,26 +127,16 @@ PROMPT;
         ?string $originalSummary,
         array $originalKeywords,
     ): ?BatchTranslationResult {
-        // Title is required and must differ from original
-        if (! isset($decoded['title']) || ! is_string($decoded['title'])) {
-            return null;
-        }
-
-        $translatedTitle = $this->textCleanup->clean(trim($decoded['title']));
-        if ($translatedTitle === '' || $this->isTooSimilar($originalTitle, $translatedTitle)) {
-            $this->logger->info('Batch translation title too similar or empty');
-
+        $translatedTitle = $this->extractTitle($decoded, $originalTitle);
+        if ($translatedTitle === null) {
             return null;
         }
 
         // Summary: null if original was null, otherwise validate
         $translatedSummary = null;
         if ($originalSummary !== null) {
-            if (! isset($decoded['summary']) || ! is_string($decoded['summary'])) {
-                return null;
-            }
-            $translatedSummary = $this->textCleanup->clean(trim($decoded['summary']));
-            if ($translatedSummary === '') {
+            $translatedSummary = $this->extractSummary($decoded);
+            if ($translatedSummary === null) {
                 return null;
             }
         }
@@ -163,6 +153,41 @@ PROMPT;
             $translatedKeywords,
             true,
         );
+    }
+
+    /**
+     * Title is required and must differ from the original.
+     *
+     * @param array<string, mixed> $decoded
+     */
+    private function extractTitle(array $decoded, string $originalTitle): ?string
+    {
+        if (! isset($decoded['title']) || ! is_string($decoded['title'])) {
+            return null;
+        }
+
+        $translatedTitle = $this->textCleanup->clean(trim($decoded['title']));
+        if ($translatedTitle === '' || $this->isTooSimilar($originalTitle, $translatedTitle)) {
+            $this->logger->info('Batch translation title too similar or empty');
+
+            return null;
+        }
+
+        return $translatedTitle;
+    }
+
+    /**
+     * @param array<string, mixed> $decoded
+     */
+    private function extractSummary(array $decoded): ?string
+    {
+        if (! isset($decoded['summary']) || ! is_string($decoded['summary'])) {
+            return null;
+        }
+
+        $translatedSummary = $this->textCleanup->clean(trim($decoded['summary']));
+
+        return $translatedSummary !== '' ? $translatedSummary : null;
     }
 
     /**
