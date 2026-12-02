@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Installable app (PWA): a service worker keeps the pages and articles you open, so they stay readable when the server cannot be reached; a notice marks such a copy, a page never opened shows a "No connection" page, and logging out deletes the copies. The account menu offers "Install app" while the browser allows it; the manifest has shortcuts to Unread, Saved, Ask and Search.
+
 ### Fixed
 
 - Scheduled digests run again (#286). `app:process-digests` was in no schedule, and its cron check needed `dragonmantank/cron-expression`, which was not installed; every digest that had run once counted as not due. The maintenance schedule now runs the command every five minutes.

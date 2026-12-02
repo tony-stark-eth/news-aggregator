@@ -18,3 +18,4 @@ import './js/article-reader.js';
 import './js/sidebar-collapse.js';
 import './js/source-filter.js';
 import './js/sentiment-slider.js';
+import './js/pwa.js';

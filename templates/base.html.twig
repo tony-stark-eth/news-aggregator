@@ -133,6 +133,8 @@
                             {% endfor %}
                         </div>
                         <ul class="menu p-0 border-t border-base-300 pt-2">
+                            {# Shown by assets/ts/pwa.ts while the browser offers the installation #}
+                            <li data-install-app hidden><button type="button">Install app</button></li>
                             {% if app.user %}
                                 <li><a href="{{ path('app_settings') }}">Settings</a></li>
                                 <li><a href="{{ path('app_logout') }}">Log out</a></li>
@@ -147,6 +149,11 @@
             {# Below lg the bottom padding keeps the last row clear of the tab bar #}
             {# overflow-x-clip, not hidden: hidden makes main a scroll container and breaks every sticky element inside (reader pane, "N new" pill, card footer) #}
             <main id="main" class="flex-1 p-4 pb-[calc(5rem+env(safe-area-inset-bottom))] lg:p-6 min-w-0 overflow-x-clip" tabindex="-1">
+                {# assets/ts/pwa.ts shows it without a connection; public/sw.js matches "data-offline-notice hidden" to mark a kept copy #}
+                <div data-offline-notice hidden role="status" class="mb-4 flex items-center gap-2 rounded-box border border-warning px-3 py-2 text-sm">
+                    <span class="h-2 w-2 shrink-0 rounded-full bg-warning" aria-hidden="true"></span>
+                    No connection to the server. What you see may be out of date.
+                </div>
                 {% block body %}{% endblock %}
             </main>
 

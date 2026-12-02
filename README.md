@@ -42,6 +42,7 @@ Self-hosted, AI-enhanced RSS/Atom news aggregator built with Symfony 8 + Franken
 - **OPML import and export** — bulk source management with duplicate detection
 - **Full-text article fetch (Readability)** — Phase 1.5 pipeline with per-domain rate limiting and per-source toggle
 - **Real-time updates via Mercure SSE** — new articles banner, in-place enrichment updates
+- **Installable app (PWA)** — install from the browser, shortcuts to Unread, Saved, Ask and Search; pages and articles read before stay readable when the server cannot be reached
 - **htmx** — declarative partial page updates, no-reload filtering, inline actions
 - **Health check endpoint** (`/health`) — container orchestration, no auth required
 - **Settings UI** — sections for account (theme, reading language), reading, AI & privacy (models in use, what is sent to OpenRouter), notifications and system; runtime configuration of display languages, fetch interval, retention periods
@@ -317,6 +318,14 @@ New articles and enrichment completions are pushed to the browser in real time v
 The browser connects via the native `EventSource` API. No WebSocket server or polling required. Hub, app and browser speak Mercure protocol 1.0.
 
 The web container and all three workers publish to the hub at `MERCURE_URL` (plain HTTP inside the compose network) and sign with `MERCURE_JWT_SECRET`; both must be the same for every service (`CADDY_MERCURE_URL` and `CADDY_MERCURE_JWT_SECRET` set them for all at once). The browser subscribes on the page's own origin, so the hub works under any host name or port without further configuration.
+
+## Install as an App (PWA)
+
+The web app can be installed from the browser (Chrome, Edge, Safari "Add to Home Screen"); once the browser offers it, the account menu shows **Install app**. The installed app opens in its own window, and its icon has shortcuts to Unread, Saved, Ask and Search.
+
+A service worker (`public/sw.js`) keeps the pages and articles you open, so they stay readable when the server cannot be reached, for example away from home without a VPN. A kept copy says so in a notice at the top; a page you never opened shows a "No connection" page instead. Logging out deletes the kept pages.
+
+Browsers only run service workers on HTTPS with a certificate they trust (or on `http://localhost`). With Caddy's own local certificate, trust its root certificate on each device, or serve the app under a real certificate (for example through Tailscale). Without that, the app still works, only without offline copies.
 
 ## Full-text Article Fetch
 
