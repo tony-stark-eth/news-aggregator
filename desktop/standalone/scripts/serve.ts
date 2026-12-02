@@ -1,5 +1,6 @@
-// Static server for the spike: serves desktop/standalone/ with COOP/COEP (SharedArrayBuffer-ready).
-// Every unknown path returns web/index.html, so a reload of /sources still boots the app.
+// Static server for the spike: serves the shell (/web/), the php-wasm runtime and the app bundle with
+// COOP/COEP (SharedArrayBuffer-ready), and the request bridge at /sw.js. Any other path is a page of the app:
+// it redirects to the shell, which starts the app at that path (after that the bridge answers it).
 import { join, normalize } from 'node:path';
 
 const ROOT = join(import.meta.dir, '..');
@@ -14,14 +15,22 @@ const headers = {
 Bun.serve({
   port,
   async fetch(req) {
-    const path = normalize(decodeURIComponent(new URL(req.url).pathname));
-    const allowed = ['/web/', '/node_modules/', '/build/app.zip'].some((p) => path.startsWith(p));
-    const file = Bun.file(join(ROOT, path));
-    if (allowed && !path.endsWith('/') && (await file.exists())) {
-      const type = path.endsWith('.wasm') ? 'application/wasm' : file.type;
+    const url = new URL(req.url);
+    const path = normalize(decodeURIComponent(url.pathname));
+    if (path === '/web/' || path === '/web/index.html') {
+      return new Response(Bun.file(join(ROOT, 'web/index.html')), { headers: { ...headers, 'Content-Type': 'text/html' } });
+    }
+    const source = path === '/sw.js' ? '/web/dist/sw.js' : path;
+    const allowed = ['/web/', '/node_modules/', '/build/app.zip'].some((p) => source.startsWith(p));
+    const file = Bun.file(join(ROOT, source));
+    if (allowed && !source.endsWith('/') && (await file.exists())) {
+      const type = source.endsWith('.wasm') ? 'application/wasm' : file.type;
       return new Response(file, { headers: { ...headers, 'Content-Type': type } });
     }
-    return new Response(Bun.file(join(ROOT, 'web/index.html')), { headers: { ...headers, 'Content-Type': 'text/html' } });
+    if (source.startsWith('/web/') || source.startsWith('/node_modules/') || source.startsWith('/build/')) {
+      return new Response('Not found', { status: 404, headers });
+    }
+    return Response.redirect(`/web/?path=${encodeURIComponent(url.pathname + url.search)}`, 302);
   },
 });
-console.log(`standalone spike on http://localhost:${port}/`);
+console.log(`standalone spike on http://localhost:${port}/web/`);
