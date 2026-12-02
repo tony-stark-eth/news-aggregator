@@ -117,8 +117,8 @@ jobs:
         run: docker compose up -d database pgbouncer && docker compose exec -T database sh -c 'until pg_isready -U app; do sleep 1; done'
       - name: Install importmap vendor assets
         run: docker compose run --rm --no-deps --entrypoint "" php php bin/console importmap:install --no-interaction
-      - name: Build TypeScript assets
-        run: docker compose run --rm --no-deps --entrypoint "" php sh -c "bun build assets/ts/*.ts --outdir=assets/js/ --root=assets/ts"
+      - name: Build TypeScript assets and the stylesheet
+        run: docker compose run --rm --no-deps --entrypoint "" php sh -c "bun build assets/ts/*.ts --outdir=assets/js/ --root=assets/ts && bun install && bunx tailwindcss -c tailwind.config.js -i assets/styles/tailwind.src.css -o assets/styles/tailwind.css --minify"
       - name: Start app (vendor already installed — entrypoint skips composer install)
         run: docker compose up -d --wait --no-build php
       # Tests bypass PgBouncer and connect directly to database.

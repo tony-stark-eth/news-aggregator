@@ -1,0 +1,4 @@
+/* Input of the Tailwind build (tailwind.config.js); the output is assets/styles/tailwind.css. */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;

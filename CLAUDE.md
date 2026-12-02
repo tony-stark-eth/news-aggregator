@@ -63,6 +63,9 @@ make hooks       # Install git hooks
 | Target | Description |
 |--------|-------------|
 | `make ts-build` | Compile TypeScript via Bun |
+| `make css-build` | Build the Tailwind + daisyUI stylesheet (`assets/styles/tailwind.css`, build output) |
+| `make css-watch` | Rebuild the stylesheet on template/TS/PHP changes |
+| `make assets` | `ts-build` + `css-build` |
 | `make ts-watch` | Watch and compile TypeScript |
 
 ### Production image
@@ -171,6 +174,10 @@ src/
 | `RETENTION_ARTICLES` | Article retention period (overridable via Settings UI) | `90` |
 | `RETENTION_LOGS` | Notification/digest log retention (overridable via Settings UI) | `30` |
 | `DATABASE_URL` | PostgreSQL DSN | (set in compose) |
+
+## Front end
+
+Tailwind CSS 3.4 + daisyUI 4.12 are built by Bun from `tailwind.config.js` (no CDN). The build scans `templates/`, `assets/ts/` and `src/` for class names: write class names whole (`'badge-success'`), never assembled (`'badge-' ~ status`), or add them to the `safelist`. After adding a class that no page used before, run `make css-build` (or keep `make css-watch` running), else the dev stack has no style for it.
 
 ## Guidelines
 

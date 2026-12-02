@@ -29,6 +29,9 @@ docker-compose.override.yml
 # TypeScript build output (compiled from assets/ts/)
 /assets/js/
 
+# Tailwind build output (built from tailwind.config.js, `make css-build`)
+/assets/styles/tailwind.css
+
 # Node/Bun
 /node_modules/
 bun.lockb

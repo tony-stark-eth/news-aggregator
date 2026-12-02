@@ -10,16 +10,11 @@ use Symfony\Component\Panther\PantherTestCase;
 #[CoversNothing]
 final class SearchE2ETest extends PantherTestCase
 {
+    use LogsInTrait;
+
     public function testSearchPage(): void
     {
-        $client = self::createPantherClient([
-            'external_base_uri' => 'https://localhost',
-        ]);
-        $client->request('GET', '/login');
-        $client->submitForm('Sign In', [
-            '_username' => 'demo@localhost',
-            '_password' => 'demo',
-        ]);
+        $client = self::logIn();
 
         $client->request('GET', '/search?q=nonexistent_xyz');
         self::assertSelectorTextContains('body', 'No results');

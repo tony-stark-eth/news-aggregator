@@ -115,6 +115,20 @@ ts-build: ## Compile TypeScript via Bun
 ts-watch: ## Watch and compile TypeScript via Bun
 	$(BUN) build assets/ts/*.ts --outdir=assets/js/ --root=assets/ts --watch
 
+## —— CSS 🎨 ———————————————————————————————————————
+.PHONY: css-build css-watch assets
+
+TAILWIND = $(BUN) x tailwindcss -c tailwind.config.js -i assets/styles/tailwind.src.css -o assets/styles/tailwind.css
+
+css-build: ## Build the Tailwind + daisyUI stylesheet (assets/styles/tailwind.css)
+	$(BUN) install
+	$(TAILWIND) --minify
+
+css-watch: ## Rebuild the stylesheet whenever a template, TypeScript or PHP file changes
+	$(TAILWIND) --watch
+
+assets: ts-build css-build ## Build all front-end assets (TypeScript + CSS)
+
 ## —— Database 💾 ——————————————————————————————————
 .PHONY: db-create db-drop db-reset export-postgres import-postgres
 

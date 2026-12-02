@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+#### Self-hosted stylesheet (redesign stage 1a)
+- Tailwind CSS 3.4 and daisyUI 4.12 are built from `tailwind.config.js` into `assets/styles/tailwind.css` (`make css-build`, `make css-watch`, `make assets`) instead of loading the Tailwind Play CDN and the daisyUI stylesheet from jsDelivr. The pages look the same; they no longer request anything from a third-party host, and they no longer compile CSS in the browser.
+- The import map and its stylesheets moved into `<head>`, so the page never renders unstyled; the module scripts are deferred as before.
+- The production image builds the stylesheet in its asset stage; CI builds it before the E2E tests.
+- E2E tests wait until the login has finished before they open their page, and the category filter test waits for the htmx request; a request sent too early was overtaken by the redirect after the login.
+
 ### Added
 
 #### Scheduled embedding and sentiment backfills (#253)
