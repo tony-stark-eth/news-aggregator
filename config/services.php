@@ -237,22 +237,22 @@ return static function (ContainerConfigurator $container): void {
 
     // Wire env vars for SettingsController
     $services->set(SettingsController::class)
-        ->arg('$openrouterApiKey', '%env(default::OPENROUTER_API_KEY)%')
-        ->arg('$notifierDsn', '%env(default::NOTIFIER_CHATTER_DSN)%')
+        ->arg('$openrouterApiKey', '%env(string:default::OPENROUTER_API_KEY)%')
+        ->arg('$notifierDsn', '%env(string:default::NOTIFIER_CHATTER_DSN)%')
         ->arg('$paidFallbackModel', '%env(string:OPENROUTER_PAID_FALLBACK_MODEL)%')
         ->arg('$embeddingModel', '%env(string:OPENROUTER_EMBEDDING_MODEL)%');
 
     // Wire notifier DSN for the notification log (explains why matches are "skipped")
     $services->set(NotificationLogController::class)
-        ->arg('$notifierDsn', '%env(default::NOTIFIER_CHATTER_DSN)%');
+        ->arg('$notifierDsn', '%env(string:default::NOTIFIER_CHATTER_DSN)%');
 
     // Wire notifier DSN for TestNotificationController (to detect null transport)
     $services->set(TestNotificationController::class)
-        ->arg('$notifierDsn', '%env(default::NOTIFIER_CHATTER_DSN)%');
+        ->arg('$notifierDsn', '%env(string:default::NOTIFIER_CHATTER_DSN)%');
 
     // Wire notifier DSN for NotificationDispatchService (to detect null transport)
     $services->set(NotificationDispatchService::class)
-        ->arg('$notifierDsn', '%env(default::NOTIFIER_CHATTER_DSN)%');
+        ->arg('$notifierDsn', '%env(string:default::NOTIFIER_CHATTER_DSN)%');
 
     // Mercure publisher: real implementation when Hub is available
     $services->alias(MercurePublisherServiceInterface::class, MercurePublisherService::class);
