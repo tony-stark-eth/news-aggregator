@@ -79,8 +79,11 @@ final class InstallableAppTest extends WebTestCase
         $user = $repository->findFirst();
         if (! $user instanceof User) {
             $user = new User('pwa@example.com', 'hashed');
-            $repository->save($user, flush: true);
         }
+
+        // Every page behind the firewall needs ROLE_ADMIN; another test may have left a user without it
+        $user->setRoles(['ROLE_ADMIN']);
+        $repository->save($user, flush: true);
         $client->loginUser($user);
 
         $crawler = $client->request('GET', '/sources');
