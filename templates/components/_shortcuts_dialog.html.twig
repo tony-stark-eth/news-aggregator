@@ -1,0 +1,53 @@
+{#
+    Keyboard shortcuts (assets/ts/keyboard-shortcuts.ts). The "g" rows are the only list of those targets: the
+    script reads data-shortcut-go and href from here. The reader keys belong to assets/ts/article-reader.ts.
+#}
+{% set go_to = [
+    {key: 'f', label: 'Feed', href: path('app_dashboard')},
+    {key: 'u', label: 'Unread articles', href: path('app_dashboard', {unreadOnly: 1})},
+    {key: 's', label: 'Saved articles', href: path('app_dashboard', {bookmarkedOnly: 1})},
+    {key: 'a', label: 'Ask (chat)', href: path('app_chat')},
+    {key: 'o', label: 'Sources', href: path('app_sources')},
+    {key: 'p', label: 'Pipeline', href: path('app_pipelines')},
+] %}
+{% set kbd = 'kbd kbd-sm font-mono' %}
+<dialog id="shortcuts-dialog" class="modal" aria-labelledby="shortcuts-title" data-shortcuts-dialog>
+    <div class="modal-box max-w-lg">
+        <div class="flex items-center justify-between mb-4">
+            <h2 id="shortcuts-title" class="text-lg font-semibold">Keyboard shortcuts</h2>
+            <form method="dialog">
+                <button class="btn btn-ghost btn-sm btn-square h-11 w-11 lg:h-8 lg:w-8 min-h-0" aria-label="Close">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+                </button>
+            </form>
+        </div>
+
+        <div class="grid gap-6 sm:grid-cols-2">
+            <section>
+                <h3 class="text-xs font-medium uppercase tracking-wide text-secondary mb-2">Reading</h3>
+                <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-sm items-center">
+                    <dt><kbd class="{{ kbd }}">j</kbd> <kbd class="{{ kbd }}">k</kbd></dt><dd>Next / previous article</dd>
+                    <dt><kbd class="{{ kbd }}">o</kbd></dt><dd>Open or close the reader</dd>
+                    <dt><kbd class="{{ kbd }}">v</kbd></dt><dd>Open the original in a new tab</dd>
+                    <dt><kbd class="{{ kbd }}">b</kbd></dt><dd>Bookmark or remove the bookmark</dd>
+                    <dt><kbd class="{{ kbd }}">Esc</kbd></dt><dd>Close the reader</dd>
+                </dl>
+            </section>
+            <section>
+                <h3 class="text-xs font-medium uppercase tracking-wide text-secondary mb-2">Go to</h3>
+                <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-sm items-center">
+                    {% for target in go_to %}
+                        <dt><kbd class="{{ kbd }}">g</kbd> <kbd class="{{ kbd }}">{{ target.key }}</kbd></dt>
+                        <dd><a href="{{ target.href }}" class="link link-hover" data-shortcut-go="{{ target.key }}">{{ target.label }}</a></dd>
+                    {% endfor %}
+                </dl>
+                <h3 class="text-xs font-medium uppercase tracking-wide text-secondary mt-4 mb-2">Anywhere</h3>
+                <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-sm items-center">
+                    <dt><kbd class="{{ kbd }}">/</kbd></dt><dd>Search</dd>
+                    <dt><kbd class="{{ kbd }}">?</kbd></dt><dd>This list</dd>
+                </dl>
+            </section>
+        </div>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button tabindex="-1">Close</button></form>
+</dialog>

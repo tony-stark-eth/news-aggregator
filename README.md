@@ -35,6 +35,7 @@ Self-hosted, AI-enhanced RSS/Atom news aggregator built with Symfony 8 + Franken
 - **Sentiment scoring** — AI-extracted sentiment (-1.0 to +1.0) at zero extra cost, with rule-based keyword fallback
 - **Mood control** — labelled range (-10 to +10) in the feed toolbar re-ranks articles by tone; extreme values filter the opposite tone; chat tone adapts
 - **Reader** — article cards with tone and score chips; full text in a reader pane next to the feed from 1280px (inline below), keys `j` / `k` / `o` / `Esc`
+- **Keyboard shortcuts** — `?` lists them all; `/` search, `g` then `f` / `u` / `s` / `a` / `o` / `p` for Feed, Unread, Saved, Ask, Sources, Pipeline; `b` bookmarks and `v` opens the original of the current article
 - **Article scoring & ranking** based on recency, source reliability, and category weights
 - **Score explanation tooltip** — hover to see scoring breakdown
 - **Article bookmarks** — save for later, persist per-user, filter dashboard
