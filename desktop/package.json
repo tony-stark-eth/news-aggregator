@@ -1,0 +1,12 @@
+{
+  "name": "news-aggregator-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "ui:build": "rm -rf dist && bun build ui/start.ts --outdir dist --minify && cp ui/index.html ui/start.css dist/",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

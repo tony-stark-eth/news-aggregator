@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Start page only; the remote server page gets no capabilities.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

@@ -76,6 +76,9 @@ make hooks       # Install git hooks
 
 `.github/workflows/publish.yml` builds the image for amd64 and arm64 on native runners, smoke tests each and, on a `v*` tag, pushes `:<tag>-<arch>` and joins them in `:<tag>` and `:latest`. Anything the `Dockerfile` downloads must pick the architecture (`dpkg --print-architecture`).
 
+### Desktop shell (spike, package 8)
+`desktop/` is a Tauri 2 shell (plan: `docs/todo/package-8-tauri.md`): `ui/` is the bundled start page that stores the server URL in localStorage and navigates the window there; the server's pages run without Tauri capabilities. `make desktop-build` builds the Linux bundles in Docker (`desktop/Dockerfile`, no Rust on the host) and writes `Cargo.lock` next to them; copy it to `desktop/src-tauri/` after a dependency change. `desktop/run-xvfb.sh` runs the binary against the dev stack on a virtual display (it trusts Caddy's root CA inside the container) and writes `docs/screenshots/desktop-*.png`.
+
 ### Database
 | Target | Description |
 |--------|-------------|

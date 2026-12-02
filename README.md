@@ -329,6 +329,19 @@ A service worker (`public/sw.js`) keeps the pages and articles you open, so they
 
 Browsers only run service workers on HTTPS with a certificate they trust (or on `http://localhost`). With Caddy's own local certificate, trust its root certificate on each device, or serve the app under a real certificate (for example through Tailscale). Without that, the app still works, only without offline copies.
 
+### Desktop app (experimental)
+
+`desktop/` holds a thin [Tauri 2](https://tauri.app) shell: a window with the system web view that asks once for the server address and then shows the server's own pages (**Server → Change server…**, Ctrl/Cmd+Shift+S, to switch). The `.deb` is about 1.5 MB. It is a spike to compare with the PWA (epic #230), not a release; pull requests that touch `desktop/` build it for Linux, Windows and macOS (`.github/workflows/desktop.yml`, unsigned artifacts).
+
+```bash
+make desktop-build        # Linux .deb and AppImage in desktop/build/, built in Docker (no Rust needed)
+desktop/run-xvfb.sh       # run it on a virtual display against the dev stack and take screenshots
+```
+
+The system web view checks certificates like a browser: with Caddy's local certificate, trust its root certificate in the operating system first (`docker compose exec php cat /data/caddy/pki/authorities/local/root.crt`).
+
+<img src="docs/screenshots/desktop-start-page.png" width="420" alt="Desktop app: start page asking for the server address"> <img src="docs/screenshots/desktop-dashboard.png" width="420" alt="Desktop app showing the dashboard">
+
 ## Full-text Article Fetch
 
 Articles are fetched in full text during Phase 1.5 of the enrichment pipeline using Mozilla Readability. This runs between feed parsing and AI enrichment, so the AI receives the complete article text rather than a truncated RSS snippet.

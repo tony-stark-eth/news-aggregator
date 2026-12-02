@@ -79,3 +79,10 @@ infection.log
 /.phpunit.cache/
 ###< phpunit/phpunit ###
 .playwright-mcp
+/desktop/node_modules/
+/desktop/dist/
+/desktop/build/
+/desktop/src-tauri/target/
+/desktop/src-tauri/gen/
+# The desktop shell pins its dependencies (the root bun.lock rule above does not apply)
+!/desktop/bun.lock
