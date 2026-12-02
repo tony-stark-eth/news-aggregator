@@ -46,13 +46,14 @@ final class ComposeEnvironmentTest extends TestCase
     {
         foreach ($this->workers($file) as $name => $service) {
             self::assertIsArray($service);
-            self::assertSame(
-                [
-                    'disable' => true,
-                ],
-                $service['healthcheck'] ?? null,
-                sprintf('%s: service "%s" inherits the Caddy healthcheck of the image and would always report unhealthy', $file, $name),
-            );
+            $healthcheck = $service['healthcheck'] ?? null;
+            $message = sprintf('%s: service "%s" inherits the Caddy healthcheck of the image and would always report unhealthy', $file, $name);
+            self::assertIsArray($healthcheck, $message);
+            // Either switched off or a check of its own that does not ask the Caddy admin endpoint
+            if (($healthcheck['disable'] ?? false) !== true) {
+                self::assertArrayHasKey('test', $healthcheck, $message);
+                self::assertStringNotContainsString(':2019', (string) json_encode($healthcheck['test']), $message);
+            }
         }
     }
 
