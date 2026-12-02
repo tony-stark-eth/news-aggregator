@@ -6,7 +6,7 @@
 
 ## Where We Stopped
 
-*Updated 2026-12-02: packages 1–5 complete; next package 6 (UX audit, design preview with 2–3 variants for the user).*
+*Updated 2026-12-02: packages 1–5 complete. Package 6: UX audit done (`docs/ux/audit-2026-12.md`, 28 findings, stage plan in its section 5); three design variants (A Calm Editorial, B Control Room, C Refined Cards) are on the design canvas https://claude.ai/artifact/1SQeQLJN69acSiKDikSp1J — waiting for the user's pick, then redesign stages 1 tokens/theme (incl. self-hosted Tailwind/daisyUI and fonts), 3 navigation, 4 mobile, 2 article card, each PR with before/after screenshots.*
 
 Claude leads development autonomously since 2026-12-01 (PRs and merges without asking; the user contributes ideas). Rollback tag before this phase: `pre-upgrade-2026-12-01`.
 
