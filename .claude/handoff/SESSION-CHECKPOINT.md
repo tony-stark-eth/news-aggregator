@@ -6,14 +6,14 @@
 
 ## Where We Stopped
 
-*Updated 2026-12-02: packages 1–4 complete; follow-ups #270, #274, #253 and #273 done, next package 5.*
+*Updated 2026-12-02: packages 1–5 complete; next package 6 (UX audit, design preview with 2–3 variants for the user).*
 
 Claude leads development autonomously since 2026-12-01 (PRs and merges without asking; the user contributes ideas). Rollback tag before this phase: `pre-upgrade-2026-12-01`.
 
 **Done**
 
 - Package 1 merged: #245 — Symfony 8.0 → 8.2, Doctrine, PHPUnit 13.4, PHPStan 2.3, Rector 2.9, ECS 13.3, Infection 0.35, mercure-bundle 0.7, readability.php 4, Loupe 1.1. Dependabot #244 closed as superseded.
-- Competitor analysis written: `docs/research/competitor-analysis-2026-12.md` — **untracked, not committed yet**. Contains a ranked shortlist of 15 features and five personas.
+- Competitor analysis committed in package 5: `docs/research/competitor-analysis-2026-12.md` (ranked shortlist of 15 features, five personas). The product-owner agent uses the personas; `PITCH.md` "How It Compares" replaces the outdated table.
 
 **Uncommitted local files that are not Claude's**: `.claude/handoff/REVIEW-FEEDBACK.md` (modified) and `docs/screenshots/*.png` (untracked). Never stage them; stage by explicit path only.
 
@@ -43,7 +43,7 @@ Package order (one PR each, CI green, browser check, then merge; strictly one af
    - #270 merged (#275). #274 merged (#276): `fetch` schedule = one `DispatchDueSourcesMessage` per minute; `SourceFetchDispatcherInterface` queues fetches and sets `source.fetch_requested_at` (migration `Version20261202100000`); create, OPML import, seed, "Fetch", "Fetch all" and `app:fetch-sources` use it. Local test DB has no migration table: add columns to `app_test` by hand (psql), run DB suites with `DATABASE_URL` pointed at `database` instead of `pgbouncer`, e2e needs `PANTHER_CHROME_ARGUMENTS` as in CI.
    - #273 merged (#278): Handelsblatt failed because the sanitizer dropped Angular custom elements with their children (extractor now turns them into divs; `max_input_length` 1,000,000). MarketWatch (401), Kicker (403), Le Monde (402) are bot protection/paywall: full text switches off after 10 failures in a row (`source.full_text_failure_streak`, `full_text_disabled_at`, migration `Version20261202140000`), "off (failing)" on the sources page. Banner counts 24 hours. The DI deprecation comes from `cmsig/seal-symfony-bundle` 0.12.19 (upstream). Old failed articles were not re-queued (no command for it; the feed text is shown).
    - Follow-ups, in this order: #270 first-run account (`app:create-admin`, `app:seed-data` without account unless `--with-demo-user`, first fetch right after seeding); #274 fetch schedule built only at worker start (new sources, deleted sources and interval changes take effect only after the hourly restart; proposal: one recurring "dispatch due sources" message); #253 queue-aware backfill; #273 full-text extraction fails for almost every article of Handelsblatt, Le Monde, Kicker and MarketWatch.
-5. Product-owner agent with the five personas from the analysis; commit the analysis; update PITCH.md claims that no longer hold (section 7 of the analysis).
+5. ~~Product-owner agent with the five personas from the analysis; commit the analysis; update PITCH.md claims that no longer hold (section 7 of the analysis).~~ — done.
 6. UX audit with Playwright per persona (desktop and mobile), then a design direction shown to the user as a preview with 2–3 variants — the one point where the user's opinion is asked — then redesign in stages (tokens/theme, article card, navigation, mobile), each PR with before/after screenshots.
 7. Features from the shortlist; small independent starters: PWA, keyboard shortcuts, feed discovery, multi-arch image. Later: own LLM endpoint (Ollama/OpenAI-compatible), outgoing feeds with API tokens, story clustering, Google-Reader-compatible API.
 
