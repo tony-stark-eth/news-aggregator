@@ -1,3 +1,9 @@
 build/
 node_modules/
 web/dist/
+tauri/dist/
+tauri/build/
+tauri/node_modules/
+tauri/src-tauri/target/
+tauri/src-tauri/gen/
+tauri/build.log

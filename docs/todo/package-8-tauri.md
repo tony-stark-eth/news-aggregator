@@ -103,3 +103,29 @@ SQLite; `scripts/node-poc.mjs` drives it in Node; `web/` runs it in a Web Worker
   same shell: a Rust custom-scheme handler (`register_asynchronous_uri_scheme_protocol`) that emits each request
   to the shell and answers with what the shell returns (the shell's relay stays the same). Android's WebView
   (`http(s)://tauri.localhost`) supports service workers.
+
+## 8c step 4 result (2026-12-02): the standalone app in Tauri (Linux)
+
+- `desktop/standalone/tauri/`: its own Tauri app ("News Aggregator Standalone", `org.newsaggregator.standalone`),
+  separate from the thin shell in `desktop/src-tauri`. `scripts/stage-tauri.sh` assembles `tauri/dist` (shell,
+  php-wasm 8.5 asyncify + JSPI, `app.zip`; 125 MB), which is embedded in the binary (68 MB, brotli).
+- Bridge without a service worker: everything is served on the `app` scheme (`app://localhost`, on Windows and
+  Android `http://app.localhost`). The handler (`src-tauri/src/lib.rs`) serves `/web/`, `/node_modules/` and
+  `/build/` from the embedded assets and relays every other request to the shell as a `php-request` event; the
+  shell answers with `invoke('php_respond', body, { headers: { 'x-php-meta': … } })` (raw body, metadata as base64
+  JSON). The capability `shell` grants only `core:event:default` and `allow-php-respond` to `app://localhost`.
+- Web views do not follow redirects from a custom-scheme handler: the shell turns a redirect into a page that
+  moves on (`location.replace`) for page loads and follows it itself for htmx/fetch. Symfony builds redirect
+  URLs from the worker's origin (`http://localhost/…`), so localhost targets are reduced to their path.
+  `/sw.js` answers 404, so the app's own service worker never registers.
+- Checked under Xvfb (`tauri/run-xvfb.sh`, WebKitGTK 4.1 in Debian bookworm): login, dashboard with the htmx
+  status chips and the fonts, the keyboard shortcut `g o` to the sources page (importmap modules run).
+- Memory: WebKitWebProcess 1.15–1.26 GB RSS, UI process 256 MB (embedded assets). Too much for many phones; ideas
+  before the Android build: ship only the build the web view uses (WebKit has no JSPI: −26 MB), keep `app.zip`
+  out of the JS heap (stream it into the VFS), drop ICU data if search works without it, smaller bundle (no dev
+  `vendor` parts, no Loupe ngram sets that are not used).
+- Plain `cargo build --release --features tauri/custom-protocol` in Docker: the Tauri CLI failed because the
+  host's inotify instances were used up. Not in CI yet (the app bundle needs `scripts/build-bundle.sh`, which
+  builds the whole app).
+- Security note for later: the iframe has the same origin as the shell, so app pages could call
+  `php_respond`; a separate origin for the shell would close that.

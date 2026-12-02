@@ -1,6 +1,12 @@
-// Shell page (/web/): boots PHP in a worker, registers the request bridge (sw.ts at /sw.js) and shows the app
-// in a full-size iframe. The bridge sends every request of the iframe here; this page relays it to the worker.
+// Shell page (/web/): boots PHP in a worker and shows the app in a full-size iframe. Every request of the iframe
+// reaches this page through a bridge, and this page relays it to the worker:
+// - in a browser, the service worker web/sw.ts (served at /sw.js) posts it over a MessageChannel;
+// - in the Tauri app (tauri/src-tauri/src/lib.rs), the `app` scheme handler emits a `php-request` event and takes
+//   the answer through the `php_respond` command (web views run no service workers on custom schemes).
 // The shell never navigates, so PHP (and its in-memory SQLite file) survives every page change in the app.
+import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
+
 const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
 let nextId = 1;
 const pending = new Map<number, (data: any) => void>();
@@ -8,7 +14,8 @@ worker.onmessage = (e) => { pending.get(e.data.id)?.(e.data); pending.delete(e.d
 worker.onerror = (e) => console.error('[standalone] worker failed', e.message);
 
 type PhpRequest = { url: string; method?: string; headers?: Record<string, string>; body?: Uint8Array };
-type PhpResponse = { status: number; headers: Record<string, string[]>; body: Uint8Array; ms: number } | { error: string };
+type PhpAnswer = { status: number; headers: Record<string, string[]>; body: Uint8Array; ms: number };
+type PhpResponse = PhpAnswer | { error: string };
 
 function call<T>(msg: object, transfer: Transferable[] = []): Promise<T> {
   const id = nextId++;
@@ -19,25 +26,88 @@ const phpFetch = (req: PhpRequest) => call<PhpResponse>(req, req.body ? [req.bod
 const log: string[] = [];
 const status = (s: string) => { log.push(s); if (log.length > 200) log.shift(); };
 
-navigator.serviceWorker.startMessages();
-navigator.serviceWorker.addEventListener('message', (event: MessageEvent) => {
-  if (event.data?.type !== 'php-request') return;
-  const port = event.ports[0];
-  const { url, method, headers, body } = event.data as PhpRequest;
-  void phpFetch({ url, method, headers, body }).then((res) => {
-    if ('error' in res) {
-      console.error('[standalone] php error', res.error);
-      port.postMessage(res);
-      return;
-    }
-    status(`${method ?? 'GET'} ${url} -> ${res.status} in ${Math.round(res.ms)} ms`);
-    port.postMessage({ status: res.status, headers: res.headers, body: res.body.buffer }, [res.body.buffer]);
-  });
-});
+async function relay(req: PhpRequest): Promise<PhpResponse> {
+  const res = await phpFetch(req);
+  if ('error' in res) {
+    console.error('[standalone] php error', res.error);
+  } else {
+    status(`${req.method ?? 'GET'} ${req.url} -> ${res.status} in ${Math.round(res.ms)} ms`);
+  }
+  return res;
+}
 
+const toBase64 = (bytes: Uint8Array) => {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+};
+const fromBase64 = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+
+const inTauri = '__TAURI_INTERNALS__' in window;
 const t0 = performance.now();
-await navigator.serviceWorker.register('/sw.js', { scope: '/' });
-await navigator.serviceWorker.ready;
+
+/** Path of a redirect target inside the app, or null for another site. Symfony builds absolute URLs from the
+ * worker's origin (http://localhost), so any localhost origin counts as the app. */
+function appPath(location: string): string | null {
+  const target = new URL(location, 'http://localhost');
+  return ['localhost', 'app.localhost'].includes(target.hostname) ? target.pathname + target.search + target.hash : null;
+}
+
+/** Web views do not follow redirects from a custom-scheme handler: a page load gets a page that moves on to
+ * the target (so the address and history are right), any other request gets the target's response. */
+async function relayFollowingRedirects(req: PhpRequest): Promise<PhpResponse> {
+  const headers = req.headers ?? {};
+  const navigation = !('hx-request' in headers) && (headers.accept ?? '').startsWith('text/html');
+  let res = await relay(req);
+  for (let hops = 0; hops < 5 && !('error' in res) && res.status >= 300 && res.status < 400; hops++) {
+    const target = res.headers.location?.[0] ? appPath(res.headers.location[0]) : null;
+    if (target === null) break;
+    if (navigation) {
+      const html = `<!doctype html><meta http-equiv="refresh" content="0;url=${target.replaceAll('"', '&quot;')}">`
+        + `<script>location.replace(${JSON.stringify(target)})</script>`;
+      return { status: 200, headers: { 'content-type': ['text/html; charset=utf-8'] }, body: new TextEncoder().encode(html), ms: res.ms };
+    }
+    const { 'content-type': _type, 'content-length': _length, ...rest } = headers;
+    res = await relay({ url: target, method: 'GET', headers: rest });
+  }
+  return res;
+}
+
+if (inTauri) {
+  type Bridged = { id: number; url: string; method: string; headers: Record<string, string>; body?: string };
+  await listen<Bridged>('php-request', ({ payload }) => {
+    void relayFollowingRedirects({
+      url: payload.url,
+      method: payload.method,
+      headers: payload.headers,
+      body: payload.body ? fromBase64(payload.body) : undefined,
+    }).then((res) => {
+      const answer = 'error' in res
+        ? { status: 500, headers: { 'content-type': ['text/plain'] }, body: new TextEncoder().encode(res.error) }
+        : res;
+      const meta = toBase64(new TextEncoder().encode(JSON.stringify({ id: payload.id, status: answer.status, headers: answer.headers })));
+      return invoke('php_respond', answer.body, { headers: { 'x-php-meta': meta } });
+    }).catch((error: unknown) => console.error('[standalone] relay failed', payload.url, error));
+  });
+} else {
+  navigator.serviceWorker.startMessages();
+  navigator.serviceWorker.addEventListener('message', (event: MessageEvent) => {
+    if (event.data?.type !== 'php-request') return;
+    const port = event.ports[0];
+    // Only the request fields: the worker reads a `type` field as a control message
+    const { url, method, headers, body } = event.data as PhpRequest;
+    void relay({ url, method, headers, body }).then((res) => {
+      if ('error' in res) {
+        port.postMessage(res);
+        return;
+      }
+      port.postMessage({ status: res.status, headers: res.headers, body: res.body.buffer }, [res.body.buffer]);
+    });
+  });
+  await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+  await navigator.serviceWorker.ready;
+}
+
 // First request boots PHP; the iframe would otherwise wait on it without any sign of life
 const warm = await phpFetch({ url: '/health' });
 const bootMs = performance.now() - t0;
@@ -57,6 +127,7 @@ document.body.replaceChildren(frame);
 (window as any).standalone = {
   log,
   bootMs,
+  bridge: inTauri ? 'tauri' : 'service-worker',
   warmStatus: 'error' in warm ? warm.error : warm.status,
   phpFetch,
   timings: () => call({ type: 'timings' }),
