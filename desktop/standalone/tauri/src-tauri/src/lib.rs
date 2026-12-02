@@ -94,15 +94,40 @@ fn serve_static(app: &AppHandle, path: &str) -> Response<Vec<u8>> {
     }
 }
 
+/// Spike measurement (tauri/xvfb-inner.sh, tauri/emulator-inner.sh): stderr with `STANDALONE_LOG` on the desktop,
+/// logcat (tag `standalone`) on Android, where an app has no environment of its own and stderr goes nowhere.
+#[cfg(target_os = "android")]
+fn log_line(line: &str) {
+    #[link(name = "log")]
+    extern "C" {
+        fn __android_log_write(priority: i32, tag: *const std::ffi::c_char, text: *const std::ffi::c_char) -> i32;
+    }
+    if let Ok(text) = std::ffi::CString::new(line) {
+        // 4 = ANDROID_LOG_INFO
+        unsafe { __android_log_write(4, c"standalone".as_ptr(), text.as_ptr()) };
+    }
+}
+
+#[cfg(not(target_os = "android"))]
+fn log_line(line: &str) {
+    if std::env::var_os("STANDALONE_LOG").is_some() {
+        eprintln!("{line}");
+    }
+}
+
 fn http_client() -> &'static reqwest::Client {
     static CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
     CLIENT.get_or_init(|| {
-        reqwest::Client::builder()
+        let builder = reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(30))
             // php-wasm follows redirects itself and must see them
-            .redirect(reqwest::redirect::Policy::none())
-            .build()
-            .expect("HTTP client")
+            .redirect(reqwest::redirect::Policy::none());
+        // The platform verifier needs a JNI handle and its Kotlin classes on Android; the Mozilla roots need neither
+        #[cfg(target_os = "android")]
+        let builder = builder.tls_certs_only(
+            webpki_root_certs::TLS_SERVER_ROOT_CERTS.iter().filter_map(|der| reqwest::Certificate::from_der(der).ok()),
+        );
+        builder.build().expect("HTTP client")
     })
 }
 
@@ -150,10 +175,13 @@ fn handle(app: &AppHandle, request: Request<Vec<u8>>, responder: UriSchemeRespon
             Some(query) => format!("{rest}?{query}"),
             None => rest.to_string(),
         };
-        if std::env::var_os("STANDALONE_LOG").is_some() {
-            eprintln!("[proxy] {} ms {} {}", started().elapsed().as_millis(), request.method(), target);
-        }
-        tauri::async_runtime::spawn(async move { responder.respond(proxy(target, request).await) });
+        log_line(&format!("[proxy] {} ms {} {}", started().elapsed().as_millis(), request.method(), target));
+        tauri::async_runtime::spawn(async move {
+            let began = std::time::Instant::now();
+            let response = proxy(target.clone(), request).await;
+            log_line(&format!("[proxied] {} in {} ms {}", response.status().as_u16(), began.elapsed().as_millis(), target));
+            responder.respond(response)
+        });
         return;
     }
     if STATIC_PREFIXES.iter().any(|prefix| path.starts_with(prefix)) {
@@ -183,9 +211,7 @@ fn handle(app: &AppHandle, request: Request<Vec<u8>>, responder: UriSchemeRespon
         .filter_map(|(name, value)| Some((name.to_string(), value.to_str().ok()?.to_string())))
         .collect();
     // Spike measurement (tauri/xvfb-inner.sh): when each request reaches the relay, in ms since the app started
-    if std::env::var_os("STANDALONE_LOG").is_some() {
-        eprintln!("[relay] {} ms {} {}", started().elapsed().as_millis(), request.method(), url);
-    }
+    log_line(&format!("[relay] {} ms {} {}", started().elapsed().as_millis(), request.method(), url));
     let body = (!request.body().is_empty()).then(|| BASE64.encode(request.body()));
     let message = PhpRequest { id, url, method: request.method().to_string(), headers, body };
 
