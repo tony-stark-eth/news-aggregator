@@ -19,6 +19,10 @@ base64 = "0.22"
 # Fetches for PHP that the web view refuses (CORS): feeds, full text, AI (web/worker.ts, tcpOverFetch)
 reqwest = "0.13"
 
+[target.'cfg(target_os = "android")'.dependencies]
+# Root certificates for reqwest on Android (src/lib.rs, http_client)
+webpki-root-certs = "1"
+
 [profile.release]
 codegen-units = 1
 lto = true

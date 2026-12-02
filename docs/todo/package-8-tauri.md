@@ -242,3 +242,21 @@ SQLite; `scripts/node-poc.mjs` drives it in Node; `web/` runs it in a Web Worker
 - Open: enrichment (`async_enrich`), full text and the maintenance schedule are not consumed yet; Mercure
   publishes fail on every new article (no hub, logged as warnings); a page waits up to one feed fetch (~4 s);
   reqwest adds ~590 lines to `Cargo.lock` (default features); proxy on Android untested.
+
+## 8c step 9 result (2026-12-02): Android fetches feeds and keeps its data
+
+- reqwest verifies TLS with `rustls-platform-verifier`, which needs a JNI handle and its Kotlin classes on Android.
+  The Android build trusts the Mozilla roots instead (`tls_certs_only` with `webpki-root-certs`, already in the
+  lock file through the verifier); the desktop keeps the platform verifier.
+- Rust logs go to logcat on Android (tag `standalone`: `[relay]`, `[proxy]`, `[proxied] status in ms`), since an
+  app there has no environment for `STANDALONE_LOG` and stderr goes nowhere.
+- Emulator (Android 16, WebView 133, x86_64; `tauri/android-emulator.sh`): the fetch schedule ran while the login
+  page was open, 12 feeds went through the proxy in 74–714 ms each (9 × 200, two 301 redirects, one
+  404 of Yahoo Finance), the dashboard showed 757 articles with "last fetch 1m ago"
+  (`standalone-android-fetch.png`). PSS: renderer 559 MB, app 94 MB after fetching (521/90 MB at the login page).
+- Force stop and start again: the worker restored 11 files from IndexedDB in 104 ms (`state: restored`, boot
+  3.9 s), the app opened the dashboard signed in and went on fetching (893 articles, `standalone-android-restart.png`).
+- Open: the bundle queues one `async_enrich` and one `async_background` message per article (573 each in the
+  bundled database) that nothing consumes; without an API key the AI chain would try every model per article,
+  so the next step routes or skips them in the standalone app instead of consuming them as they are. Mercure
+  publishes still fail per article. Real device and the aarch64 APK are untested.
