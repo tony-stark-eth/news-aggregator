@@ -26,6 +26,7 @@ docs/
 public/bundles/
 # Build output and tooling of the development machine
 assets/js/
+assets/styles/tailwind.css
 node_modules/
 .claude/
 .code-review-graph/

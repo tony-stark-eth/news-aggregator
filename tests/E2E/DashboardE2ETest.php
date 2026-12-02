@@ -10,46 +10,28 @@ use Symfony\Component\Panther\PantherTestCase;
 #[CoversNothing]
 final class DashboardE2ETest extends PantherTestCase
 {
+    use LogsInTrait;
+
     public function testLoginAndDashboard(): void
     {
-        $client = self::createPantherClient([
-            'external_base_uri' => 'https://localhost',
-        ]);
-        $client->request('GET', '/login');
-
-        $client->submitForm('Sign In', [
-            '_username' => 'demo@localhost',
-            '_password' => 'demo',
-        ]);
+        $client = self::logIn();
 
         self::assertSelectorTextContains('body', 'News Aggregator');
     }
 
     public function testCategoryFilter(): void
     {
-        $client = self::createPantherClient([
-            'external_base_uri' => 'https://localhost',
-        ]);
-        $client->request('GET', '/login');
-        $client->submitForm('Sign In', [
-            '_username' => 'demo@localhost',
-            '_password' => 'demo',
-        ]);
+        $client = self::logIn();
 
         $client->clickLink('Tech');
+        // The filter is an htmx request that pushes the URL once its response has been swapped in.
+        $client->wait()->until(static fn (): bool => str_contains($client->getCurrentURL(), 'category=tech'));
         self::assertStringContainsString('category=tech', $client->getCurrentURL());
     }
 
     public function testThemeToggle(): void
     {
-        $client = self::createPantherClient([
-            'external_base_uri' => 'https://localhost',
-        ]);
-        $client->request('GET', '/login');
-        $client->submitForm('Sign In', [
-            '_username' => 'demo@localhost',
-            '_password' => 'demo',
-        ]);
+        $client = self::logIn();
 
         // Set theme directly via localStorage + attribute (same as theme-toggle.ts does)
         $client->executeScript("localStorage.setItem('theme','winter'); document.documentElement.setAttribute('data-theme','winter')");

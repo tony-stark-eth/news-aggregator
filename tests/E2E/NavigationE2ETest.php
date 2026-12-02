@@ -10,16 +10,11 @@ use Symfony\Component\Panther\PantherTestCase;
 #[CoversNothing]
 final class NavigationE2ETest extends PantherTestCase
 {
+    use LogsInTrait;
+
     public function testAllNavLinksWork(): void
     {
-        $client = self::createPantherClient([
-            'external_base_uri' => 'https://localhost',
-        ]);
-        $client->request('GET', '/login');
-        $client->submitForm('Sign In', [
-            '_username' => 'demo@localhost',
-            '_password' => 'demo',
-        ]);
+        $client = self::logIn();
 
         $pages = ['/sources', '/alerts', '/notifications', '/digests', '/search', '/stats/ai', '/settings'];
         foreach ($pages as $page) {

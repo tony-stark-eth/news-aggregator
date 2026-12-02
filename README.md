@@ -54,7 +54,7 @@ Self-hosted, AI-enhanced RSS/Atom news aggregator built with Symfony 8 + Franken
 - **Backend**: Symfony 8.2, PHP 8.5, Doctrine ORM
 - **Server**: FrankenPHP 1.14 + Caddy (automatic HTTPS, HTTP/3)
 - **Database**: PostgreSQL 17 + PgBouncer (connection pooling)
-- **Frontend**: Twig + DaisyUI + plain TypeScript (via Bun + AssetMapper)
+- **Frontend**: Twig + Tailwind CSS/daisyUI (built locally, no CDN) + plain TypeScript (via Bun + AssetMapper)
 - **AI**: Symfony AI Bundle + OpenRouter (free models, ModelFailoverPlatform)
 - **Search**: SEAL + Loupe (SQLite-based, swap to Meilisearch later)
 - **Async**: Symfony Messenger (Doctrine transport)
@@ -441,6 +441,7 @@ make infection       # Run mutation testing
 make coverage        # Generate coverage report
 make hooks           # Install git hooks
 make ts-build        # Compile TypeScript
+make css-build       # Build the Tailwind + daisyUI stylesheet (assets/styles/tailwind.css)
 ```
 
 Start the stack with `make up`: it passes `.env.local` to Compose (`docker compose --env-file .env.local`), so values that Compose itself needs (`SERVER_NAME`, `HTTP_PORT`, `HTTPS_PORT`, `POSTGRES_*`) take effect. Application settings such as `OPENROUTER_API_KEY` are read from `.env.local` by Symfony in every container, with or without that flag.

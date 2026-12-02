@@ -108,4 +108,5 @@ Run `make help` for the full list. Key targets:
 - `make infection` - Mutation testing (80/90% MSI thresholds)
 - `make sf c="..."` - Symfony console commands
 - `make ts-build` / `make ts-watch` - TypeScript compilation via Bun
+- `make css-build` / `make css-watch` - Tailwind + daisyUI stylesheet via Bun (`tailwind.config.js`)
 - `make hooks` - Install git hooks

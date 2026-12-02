@@ -5,9 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}News Aggregator{% endblock %}</title>
     <meta name="mercure-url" content="{{ mercure()|default('') }}">
-    <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.23/dist/full.min.css" rel="stylesheet" type="text/css" />
-    <script src="https://cdn.tailwindcss.com"></script>
     {% block stylesheets %}{% endblock %}
+    {# In the head, so its stylesheets (Tailwind build of tailwind.config.js, `make css-build`) load before the
+       page renders; the module scripts are deferred and still run after the document is parsed. #}
+    {% block javascripts %}
+        {{ importmap('app') }}
+    {% endblock %}
     <script>
         const savedTheme = localStorage.getItem('theme') || 'night';
         document.documentElement.setAttribute('data-theme', savedTheme);
@@ -214,8 +217,5 @@
         </main>
     </div>
 
-    {% block javascripts %}
-        {{ importmap('app') }}
-    {% endblock %}
 </body>
 </html>
