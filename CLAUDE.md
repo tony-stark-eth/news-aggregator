@@ -74,6 +74,8 @@ make hooks       # Install git hooks
 | `make prod-build` | Build the production image (`app-php-prod`) |
 | `make prod-smoke` | Build it, start it in its own Compose project (ports 18180/18443) and smoke test it (`tests/smoke/production.sh`) |
 
+`.github/workflows/publish.yml` builds the image for amd64 and arm64 on native runners, smoke tests each and, on a `v*` tag, pushes `:<tag>-<arch>` and joins them in `:<tag>` and `:latest`. Anything the `Dockerfile` downloads must pick the architecture (`dpkg --print-architecture`).
+
 ### Database
 | Target | Description |
 |--------|-------------|
