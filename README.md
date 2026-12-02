@@ -54,7 +54,7 @@ Self-hosted, AI-enhanced RSS/Atom news aggregator built with Symfony 8 + Franken
 - **Backend**: Symfony 8.2, PHP 8.5, Doctrine ORM
 - **Server**: FrankenPHP 1.14 + Caddy (automatic HTTPS, HTTP/3)
 - **Database**: PostgreSQL 17 + PgBouncer (connection pooling)
-- **Frontend**: Twig + Tailwind CSS/daisyUI (built locally, no CDN) + plain TypeScript (via Bun + AssetMapper)
+- **Frontend**: Twig + Tailwind CSS/daisyUI (built locally, no CDN; light and dark theme following the system setting, IBM Plex fonts self-hosted) + plain TypeScript (via Bun + AssetMapper)
 - **AI**: Symfony AI Bundle + OpenRouter (free models, ModelFailoverPlatform)
 - **Search**: SEAL + Loupe (SQLite-based, swap to Meilisearch later)
 - **Async**: Symfony Messenger (Doctrine transport)

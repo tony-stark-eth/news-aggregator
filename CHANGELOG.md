@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+#### Control Room themes, fonts and app icon (redesign stage 1b)
+- Two themes of the chosen redesign (variant B, "Control Room") replace the six stock daisyUI themes: `control-dark` and `control-light` in `tailwind.config.js`, every text colour checked for 4.5:1 contrast on its backgrounds. The colour-scheme menu offers System (default, follows the operating system), Light and Dark; a stored stock theme maps to Light or Dark.
+- IBM Plex Sans and Mono are served from `assets/fonts` (latin subset, SIL Open Font License).
+- Favicon (SVG and ICO), Apple touch icon, web manifest and `theme-color`; `/favicon.ico` no longer returns 404.
+- The pipeline status and the sentiment notice on the dashboard are readable in both themes (they were 1.6:1 and 1.25:1 in the dark theme); the unused `skyblue` body background is gone.
+
 #### Self-hosted stylesheet (redesign stage 1a)
 - Tailwind CSS 3.4 and daisyUI 4.12 are built from `tailwind.config.js` into `assets/styles/tailwind.css` (`make css-build`, `make css-watch`, `make assets`) instead of loading the Tailwind Play CDN and the daisyUI stylesheet from jsDelivr. The pages look the same; they no longer request anything from a third-party host, and they no longer compile CSS in the browser.
 - The import map and its stylesheets moved into `<head>`, so the page never renders unstyled; the module scripts are deferred as before.

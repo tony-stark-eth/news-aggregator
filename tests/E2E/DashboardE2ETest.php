@@ -33,14 +33,29 @@ final class DashboardE2ETest extends PantherTestCase
     {
         $client = self::logIn();
 
-        // Set theme directly via localStorage + attribute (same as theme-toggle.ts does)
-        $client->executeScript("localStorage.setItem('theme','winter'); document.documentElement.setAttribute('data-theme','winter')");
-        $theme = $client->executeScript("return document.documentElement.getAttribute('data-theme')");
-        self::assertSame('winter', $theme);
+        // "Light" pins the light theme (assets/ts/theme-toggle.ts); the menu entry sits in a closed dropdown.
+        $client->executeScript("document.querySelector('[data-theme-choice=\"light\"]').click()");
+        self::assertSame('control-light', $client->executeScript("return document.documentElement.getAttribute('data-theme')"));
+        self::assertSame('light', $client->executeScript("return localStorage.getItem('theme')"));
 
-        // Verify persistence across navigation
+        // The inline script of base.html.twig applies the stored choice on the next page.
         $client->request('GET', '/sources');
-        $theme = $client->executeScript("return localStorage.getItem('theme')");
-        self::assertSame('winter', $theme);
+        self::assertSame('control-light', $client->executeScript("return document.documentElement.getAttribute('data-theme')"));
+
+        // "System" removes the attribute, so daisyUI follows prefers-color-scheme.
+        $client->executeScript("document.querySelector('[data-theme-choice=\"system\"]').click()");
+        self::assertNull($client->executeScript("return document.documentElement.getAttribute('data-theme')"));
+        self::assertSame('system', $client->executeScript("return localStorage.getItem('theme')"));
+    }
+
+    public function testLegacyThemeIsMappedToLightOrDark(): void
+    {
+        $client = self::logIn();
+
+        // A stock theme stored before the redesign ("night") becomes the dark theme.
+        $client->executeScript("localStorage.setItem('theme','night')");
+        $client->request('GET', '/sources');
+        self::assertSame('control-dark', $client->executeScript("return document.documentElement.getAttribute('data-theme')"));
+        self::assertSame('dark', $client->executeScript("return localStorage.getItem('theme')"));
     }
 }
