@@ -61,6 +61,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Blocked models displayed as red badges for quick visibility
 
 ### Changed
+- Product docs follow the competitor analysis of 2026-12-01 (`docs/research/competitor-analysis-2026-12.md`, now in the repository): `PITCH.md` drops the claim of being the only self-hosted aggregator with free AI, compares against current projects (NewsBlur, Oksskolten) with corrected cells for Inoreader, Feedly and FreshRSS, names the gaps, adds the chat assistant, and updates the test and status numbers. The product-owner agent works with the analysis's five personas and its ranked shortlist.
 - `app:seed-data` no longer creates an account (#270). `--with-demo-user` creates `ADMIN_EMAIL` with the password `demo` for development; the production environment refuses it. Digest configs go to the first existing account and are skipped when there is none.
   - **Upgrade note:** `ADMIN_PASSWORD_HASH` and `ADMIN_PASSWORD` are gone; no code read the hash, and the seed password was always `demo` unless `ADMIN_PASSWORD` was set. An installation that still signs in with `demo` should set a new password: `bin/console app:create-admin --reset-password`.
 - PHP 8.5 and a pinned base image (#267): the image is built from `dunglas/frankenphp:1.14-php8.5` instead of the floating `1-php8.4`, so a rebuild no longer changes the FrankenPHP, Caddy or Mercure hub version; Dependabot proposes the next one. `composer.json` requires PHP 8.5; PHPStan and Rector target it.

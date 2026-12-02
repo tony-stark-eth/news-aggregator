@@ -14,11 +14,16 @@ A self-hosted RSS/Atom aggregator that uses free AI models to categorize, summar
 
 **AI Enrichment (Three-Phase Pipeline)**
 - Phase 1 (sync): rule-based categorization, summarization, keyword extraction, scoring -- articles appear instantly
-- Phase 1.5 (sync): full-text article fetch via Readability with per-domain rate limiting
+- Phase 1.5 (async): full-text article fetch via Readability with per-domain rate limiting; switches itself off for a source after 10 failed fetches in a row (paywall, bot protection)
 - Phase 2 (async): AI enrichment via OpenRouter free models -- articles upgrade in-place when complete
 - Keyword quality filter removes noise tokens, keeps named entities (people, orgs, places)
 - Sentiment scoring (-1.0 to +1.0) extracted in the same AI call at zero extra cost; rule-based keyword fallback
 - Multi-language translation to all configured display languages (EN/DE/FR) with originals preserved
+
+**Chat Assistant**
+- Ask questions over the article archive (RAG with pgvector embeddings plus keyword search)
+- Answers cite the articles they use; conversations keep their history across turns
+- Embeddings are backfilled in the background below the free model's rate limit
 
 **Smart Alerts**
 - Keyword-based rules (instant, free, no AI)
@@ -67,29 +72,35 @@ A self-hosted RSS/Atom aggregator that uses free AI models to categorize, summar
 - AI model quality tracking with circuit breaker (3 failures = 24h fallback)
 - Blocked model list via environment variable
 
-## Competitive Advantage
+## How It Compares
 
-| Feature | Miniflux | FreshRSS | Inoreader | Feedly | Readwise Reader | **News Aggregator** |
-|---------|----------|----------|-----------|--------|-----------------|---------------------|
-| Self-hosted | Yes | Yes | No | No | No | **Yes** |
-| AI categorization | No | No | Paid | Paid | No | **Free (OpenRouter)** |
-| AI summarization | No | No | Paid | Paid (Leo) | No | **Free** |
-| Keyword extraction | No | No | No | No | No | **Yes** |
-| Multi-language translation | No | No | No | No | No | **Yes** |
-| Smart alerts with AI | No | No | Paid | Paid | No | **Free** |
-| AI editorial digests | No | No | No | No | No | **Yes** |
-| Full-text fetch (Readability) | Yes | Partial | Yes | Yes | Yes | **Yes** |
-| Sentiment-based ranking | No | No | No | No | No | **AI + rule-based, slider UI** |
-| Content deduplication | Basic | No | No | No | No | **URL + title + fingerprint** |
-| Real-time push (SSE) | No | No | No | No | No | **Mercure SSE** |
-| Rule-based fallback | N/A | N/A | N/A | N/A | N/A | **Always active** |
-| Cost | Free | Free | $10-15/mo | $8-18/mo | $8/mo | **Free** |
+Checked on 2026-12-01; details, sources and the claims that could not be confirmed are in [`docs/research/competitor-analysis-2026-12.md`](docs/research/competitor-analysis-2026-12.md). "n/c" means not checked.
 
-The core differentiator: this is the only self-hosted aggregator with free AI enrichment. Every AI feature has a rule-based fallback, so the system works without an API key. When AI is available, it enhances -- it never blocks.
+| | Miniflux | FreshRSS | NewsBlur | Oksskolten | Inoreader | Feedly | **News Aggregator** |
+|---|---|---|---|---|---|---|---|
+| Self-hosted | Yes | Yes | Yes, heavy stack (PostgreSQL, MongoDB, Redis, Celery) | Yes, one container | No | No | **Yes, six containers incl. PostgreSQL** |
+| AI summaries | Add-on (miniflux-ai) | Third-party extensions | Ask AI, Daily Briefing (Premium Archive) | Yes | Yes (Pro) | Pro+ | **Yes, free models** |
+| Translation | No | No | n/c | Yes | Yes | n/c | **Yes, every display language** |
+| Rule-based fallback for every AI feature | – | – | No | No | No | No | **Yes** |
+| Own or local LLM endpoint | – | Via extension | Yes (self-hosted) | No (cloud providers) | Own API key | No | **No (OpenRouter only, planned)** |
+| Deduplication | Requested (#797) | Requested (#948) | Story clustering | n/c | Duplicate filters (unconfirmed) | Pro+ | **URL, title, fingerprint; no cluster view** |
+| Alerts with a context prompt | No | No | No | No | Rules | AI Feeds (Pro+) | **Keyword first, AI confirms** |
+| Sentiment control | No | No | No | No | No | No | **Slider, AI + rule-based** |
+| Briefing or digest | No | No | Daily Briefing | n/c | Email digests | n/c | **Configurable AI digests** |
+| MCP server | No | No | Yes | Yes | n/c | n/c | **No** |
+| Client sync API (Fever, Google Reader) | Yes | Yes | Own apps | n/c | API | n/c | **No** |
+| Real-time UI updates | No | No (WebSub for ingestion) | n/c | n/c | n/c | n/c | **Mercure SSE** |
+| Cost | Free | Free | Free self-hosted; $36–99/yr hosted | Free | €6.67/mo | about $7–13/mo | **Free** |
+
+**Still unique here:** enrichment that always runs, with a rule-based fallback for every AI feature, so the system works without an API key; alerts that check keywords first and let AI judge the hits against a context prompt; the sentiment slider; explainable scoring; and model failover with quality tracking. No other product found has a sentiment control or a rule-based fallback for every AI feature.
+
+**No longer unique:** free AI enrichment in a self-hosted reader. At least eight open-source projects now ship AI summaries, translation or chat (Oksskolten, zenfeed, Glean, feeds.fun, MrRSS, Krss, self-hosted NewsBlur, FreshRSS extensions), and Readwise Reader, Inoreader and Feedly sell AI summaries.
+
+**Where it lags:** no local or OpenAI-compatible LLM endpoint, no PWA or client sync API, no keyboard navigation, no mute rules, and an install heavier than the single-binary readers. The ranked list of what to build next is in section 4.3 of the analysis.
 
 ## Architecture
 
-- **Domain-driven design** with 6 bounded contexts + Shared (Article, Enrichment, Source, Notification, Digest, User)
+- **Domain-driven design** with 7 bounded contexts + Shared (Article, Enrichment, Source, Notification, Digest, Chat, User)
 - **Interface-first** -- all service and repository boundaries defined by interfaces
 - **Three-phase enrichment pipeline** -- articles appear instantly with rule-based data, upgrade in-place when AI completes
 - **ModelFailoverPlatform** -- decorator chains free models with automatic fallback (openrouter/free -> minimax -> glm -> gpt-oss -> qwen -> nemotron)
@@ -115,18 +126,18 @@ The core differentiator: this is the only self-hosted aggregator with free AI en
 
 ## Quality Standards
 
-- **PHPStan level max** with 10 extensions, zero `ignoreErrors` entries
+- **PHPStan level max** with 10 extensions and two narrow `ignoreErrors` entries (checked exceptions in config closures, dynamic static calls)
 - **Mutation testing** via Infection -- 80% MSI minimum, 90% covered code MSI
-- **879+ test methods** across 92 test classes (unit + integration)
+- **1,200+ test methods** across 147 test classes (unit, integration, functional, browser end-to-end)
 - **Xdebug path coverage** for accurate branch coverage
 - **PHPat architecture tests** enforcing bounded context boundaries
 - **ECS + Rector** auto-enforcement of coding standards
-- **Pre-commit hook** runs ECS + PHPStan; pre-push hook runs full test suite
-- **CI pipeline** runs quality checks + tests on every PR in Docker (same containers as local dev)
+- **Pre-commit hook** runs ECS + PHPStan; pre-push hook runs mutation testing when `src/` changed
+- **CI pipeline** runs quality checks + tests on every PR in Docker (same containers as local dev) and smoke-tests the production image
 
 ## Status
 
-Production-ready. 88 merged PRs, 73 issues resolved, all planned features implemented. Active maintenance with continuous improvements.
+In daily use on a home server. 137 merged PRs and 119 closed issues as of December 2026. Current work: the gaps listed in "Where it lags", in the order of the analysis's shortlist.
 
 ## License
 
