@@ -1,14 +1,59 @@
-{% if query %}
-    {% if results is empty %}
-        {% include 'components/_empty_state.html.twig' with {
-            message: 'No results for "' ~ query ~ '"'
-        } %}
-    {% else %}
-        <p class="text-base-content/50 mb-4">{{ results|length }} result(s) for "{{ query }}"</p>
-        <div class="flex flex-col gap-3">
-            {% for article in results %}
-                {% include 'components/_article_card.html.twig' %}
-            {% endfor %}
-        </div>
-    {% endif %}
+{#
+    Category filter, result count and results; the search page swaps this partial in with htmx.
+    The hidden input belongs to #search-form, so typing and a plain submit keep the chosen category.
+#}
+<input type="hidden" name="category" value="{{ currentCategory }}" form="search-form">
+
+{% set chip_class = 'inline-flex items-center h-11 lg:h-8 px-3 rounded-full border text-sm whitespace-nowrap' %}
+{% set chip_on = 'bg-primary border-primary text-primary-content font-semibold' %}
+{% set chip_off = 'border-base-300 bg-base-100 text-base-content hover:bg-base-300' %}
+<div role="group" aria-label="Category" class="flex flex-nowrap gap-2 overflow-x-auto mb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    {% for chip in [{slug: null, name: 'All categories'}]|merge(categories|map(c => {slug: c.slug, name: c.name})) %}
+        {% set active = chip.slug == currentCategory %}
+        <a href="{{ path('app_search', {q: query ?: null, category: chip.slug}) }}"
+           hx-get="{{ path('app_search', {q: query ?: null, category: chip.slug}) }}"
+           hx-target="#search-results"
+           hx-swap="innerHTML"
+           hx-push-url="true"
+           hx-indicator="#search-loader"
+           data-search-category="{{ chip.slug ?? 'all' }}"
+           {% if active %}aria-current="true"{% endif %}
+           class="{{ chip_class }} {{ active ? chip_on : chip_off }}">{{ chip.name }}</a>
+    {% endfor %}
+</div>
+
+{% set category_name = null %}
+{% for category in categories %}{% if category.slug == currentCategory %}{% set category_name = category.name %}{% endif %}{% endfor %}
+
+{% if query == '' %}
+    <div class="max-w-2xl rounded-box border border-base-300 bg-base-100 p-5 text-sm" data-search-hint>
+        <p class="font-medium text-base-content mb-2">Search every article, read or not</p>
+        <ul class="list-disc pl-5 space-y-1 text-secondary">
+            <li>Titles, text, summaries, sources, categories and keywords are searched.</li>
+            <li>Names work well: a person, a company, a place.</li>
+            <li>To ask a question across articles, use <a href="{{ path('app_chat') }}" class="link link-primary">Chat</a>.</li>
+        </ul>
+    </div>
+{% elseif results is empty %}
+    <div class="max-w-2xl rounded-box border border-base-300 bg-base-100 p-5 text-sm" data-empty-state>
+        <p class="text-lg font-medium text-base-content mb-2">No results for “{{ query }}”{% if category_name %} in {{ category_name }}{% endif %}</p>
+        <ul class="list-disc pl-5 space-y-1 text-secondary">
+            {% if category_name %}
+                <li><a href="{{ path('app_search', {q: query}) }}" class="link link-primary">Search all categories</a> instead.</li>
+            {% endif %}
+            <li>Use fewer or more general words.</li>
+            <li>Articles older than the retention period are deleted and no longer found.</li>
+            <li>Ask <a href="{{ path('app_chat') }}" class="link link-primary">Chat</a>; it also finds articles by meaning, not only by words.</li>
+        </ul>
+    </div>
+{% else %}
+    <p class="font-mono text-xs text-secondary mb-3" data-result-count>
+        <span class="text-base-content">{{ results|length }} {{ results|length == 1 ? 'result' : 'results' }}</span> for “{{ query }}”{% if category_name %} in {{ category_name }}{% endif %}
+        {% if results|length >= resultLimit %} · showing the best {{ resultLimit }}, add words to narrow it down{% endif %}
+    </p>
+    <div class="flex flex-col gap-3">
+        {% for article in results %}
+            {% include 'components/_article_card.html.twig' %}
+        {% endfor %}
+    </div>
 {% endif %}

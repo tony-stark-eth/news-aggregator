@@ -62,6 +62,18 @@ final class NavigationE2ETest extends PantherTestCase
         self::assertFalse($client->executeScript("return document.documentElement.classList.contains('sidebar-collapsed')"));
     }
 
+    public function testSettingsPageIsSplitIntoSections(): void
+    {
+        $client = self::logIn();
+
+        $client->request('GET', '/settings');
+        foreach (['account', 'reading', 'ai', 'notifications', 'system'] as $section) {
+            self::assertSelectorExists(sprintf('section#%s[data-settings-section]', $section));
+        }
+        self::assertSelectorExists('#account [data-theme-choice="dark"]');
+        self::assertSelectorExists('#ai [data-privacy-summary]');
+    }
+
     public function testLoginPageHasNoAppChrome(): void
     {
         $client = self::createPantherClient([

@@ -17,6 +17,8 @@ final readonly class SettingsController
         private SettingsServiceInterface $settingsService,
         private string $openrouterApiKey,
         private string $notifierDsn,
+        private string $paidFallbackModel,
+        private string $embeddingModel,
     ) {
     }
 
@@ -27,6 +29,8 @@ final readonly class SettingsController
             'hasOpenrouterKey' => $this->openrouterApiKey !== '',
             'hasNotifierDsn' => $this->notifierDsn !== '' && $this->notifierDsn !== 'null://null',
             'settings' => $this->settingsService->getAll(),
+            'paidFallbackModel' => $this->paidFallbackModel,
+            'embeddingModel' => $this->embeddingModel,
         ]);
     }
 

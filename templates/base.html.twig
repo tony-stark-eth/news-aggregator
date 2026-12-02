@@ -105,13 +105,16 @@
                     <span class="hidden sm:inline">News Aggregator</span>
                 </a>
 
-                <form action="{{ path('app_search') }}" method="GET" role="search" class="hidden md:block">
-                    <label class="flex items-center gap-2 h-9 w-64 xl:w-96 px-3 rounded-btn bg-base-100 border border-base-300 text-secondary focus-within:border-primary">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">{{ icons.search|raw }}</svg>
-                        <span class="sr-only">Search all articles</span>
-                        <input type="search" name="q" placeholder="Search articles" class="grow min-w-0 bg-transparent outline-none text-sm text-base-content placeholder:text-secondary" value="{{ nav.searchQuery }}">
-                    </label>
-                </form>
+                {# The search page has its own, larger input; one search field per page #}
+                {% if nav.activeItem != 'search' %}
+                    <form action="{{ path('app_search') }}" method="GET" role="search" class="hidden md:block">
+                        <label class="flex items-center gap-2 h-9 w-64 xl:w-96 px-3 rounded-btn bg-base-100 border border-base-300 text-secondary focus-within:border-primary">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">{{ icons.search|raw }}</svg>
+                            <span class="sr-only">Search all articles</span>
+                            <input type="search" name="q" placeholder="Search articles" class="grow min-w-0 bg-transparent outline-none text-sm text-base-content placeholder:text-secondary" value="{{ nav.searchQuery }}">
+                        </label>
+                    </form>
+                {% endif %}
 
                 <div id="pipeline-status" class="ml-auto"
                      hx-get="{{ path('app_pipelines_status') }}" hx-trigger="load, every 60s"

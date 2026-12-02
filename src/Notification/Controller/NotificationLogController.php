@@ -19,6 +19,7 @@ final readonly class NotificationLogController
         private ControllerHelper $controller,
         private NotificationLogRepositoryInterface $notificationLogRepository,
         private AlertRuleRepositoryInterface $alertRuleRepository,
+        private string $notifierDsn,
     ) {
     }
 
@@ -41,6 +42,7 @@ final readonly class NotificationLogController
             'alertRules' => $this->alertRuleRepository->findAll(),
             'ruleFilter' => $rule,
             'statusFilter' => $status,
+            'hasNotifierDsn' => $this->notifierDsn !== '' && $this->notifierDsn !== 'null://null',
         ];
 
         if ($isHtmx) {

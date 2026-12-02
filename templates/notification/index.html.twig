@@ -1,26 +1,37 @@
 {% extends 'base.html.twig' %}
 {% block title %}Notification Log{% endblock %}
 {% block body %}
-    <h1 class="text-2xl font-bold mb-6">Notification Log</h1>
+    <h1 class="text-xl font-semibold mb-4">Notification log</h1>
 
-    <div class="flex gap-4 mb-6">
-        <select name="rule" class="select select-bordered select-sm"
+    {% if not hasNotifierDsn %}
+        <div role="status" data-notifier-missing class="flex flex-wrap items-start gap-3 rounded-box border border-warning bg-base-100 p-4 mb-4 text-sm max-w-4xl">
+            <span class="mt-1 h-2 w-2 shrink-0 rounded-full bg-warning" aria-hidden="true"></span>
+            <div class="grow basis-64">
+                <p class="font-medium text-base-content">No delivery channel is set up, so matches are logged as “skipped”.</p>
+                <p class="text-secondary mt-1">Alert rules still run; nothing is sent until a notifier DSN is configured.</p>
+            </div>
+            <a href="{{ path('app_settings') }}#notifications" class="btn btn-sm btn-outline h-11 lg:h-9">Set up notifications</a>
+        </div>
+    {% endif %}
+
+    <div class="flex flex-wrap gap-2 mb-4">
+        <select name="rule" class="select select-bordered select-sm h-11 lg:h-9" aria-label="Alert rule"
                 hx-get="{{ path('app_notifications') }}"
                 hx-target="#log-table"
                 hx-include="[name='status']"
                 hx-push-url="true">
-            <option value="">All Rules</option>
+            <option value="">All rules</option>
             {% for alertRule in alertRules %}
                 <option value="{{ alertRule.id }}" {{ ruleFilter == alertRule.id ? 'selected' }}>{{ alertRule.name }}</option>
             {% endfor %}
         </select>
 
-        <select name="status" class="select select-bordered select-sm"
+        <select name="status" class="select select-bordered select-sm h-11 lg:h-9" aria-label="Status"
                 hx-get="{{ path('app_notifications') }}"
                 hx-target="#log-table"
                 hx-include="[name='rule']"
                 hx-push-url="true">
-            <option value="">All Statuses</option>
+            <option value="">All statuses</option>
             <option value="sent" {{ statusFilter == 'sent' ? 'selected' }}>Sent</option>
             <option value="skipped" {{ statusFilter == 'skipped' ? 'selected' }}>Skipped</option>
             <option value="failed" {{ statusFilter == 'failed' ? 'selected' }}>Failed</option>

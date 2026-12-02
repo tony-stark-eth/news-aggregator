@@ -1,37 +1,38 @@
 {% if logs is empty %}
     {% include 'components/_empty_state.html.twig' with {
-        message: 'No alert matches found for the selected filters.'
+        message: 'No alert matches',
+        hint: 'Nothing matches the selected rule and status. Matches appear here once an alert rule fires.'
     } %}
 {% else %}
-    <div class="overflow-x-auto">
-        <table class="table table-zebra">
+    <div class="overflow-x-auto rounded-box border border-base-300 bg-base-100">
+        <table class="table table-sm table-fixed w-full min-w-[48rem]">
             <thead>
-                <tr>
-                    <th>Time</th>
-                    <th>Alert Rule</th>
+                <tr class="text-secondary">
+                    <th class="w-36">Time</th>
+                    <th class="w-44">Alert rule</th>
                     <th>Article</th>
-                    <th>Type</th>
-                    <th>Severity</th>
-                    <th>Status</th>
+                    <th class="w-24">Match</th>
+                    <th class="w-20">Severity</th>
+                    <th class="w-24">Status</th>
                 </tr>
             </thead>
             <tbody>
                 {% for log in logs %}
                     <tr>
-                        <td><time datetime="{{ log.sentAt|date('c') }}" class="timeago">{{ log.sentAt|date('Y-m-d H:i') }}</time></td>
-                        <td>{{ log.alertRule.name }}</td>
-                        <td class="max-w-xs truncate">
-                            <a href="{{ log.article.url }}" target="_blank" rel="noopener" class="link link-hover">{{ log.article.title }}</a>
+                        <td class="font-mono text-xs whitespace-nowrap"><time datetime="{{ log.sentAt|date('c') }}">{{ log.sentAt|date('Y-m-d H:i') }}</time></td>
+                        <td class="truncate" title="{{ log.alertRule.name }}">{{ log.alertRule.name }}</td>
+                        <td class="truncate">
+                            <a href="{{ log.article.url }}" target="_blank" rel="noopener" class="link link-hover" title="{{ log.article.title }}">{{ log.article.title }}</a>
                         </td>
-                        <td><span class="badge badge-outline badge-sm">{{ log.matchType }}</span></td>
-                        <td>{{ log.aiSeverity ?? '-' }}</td>
+                        <td><span class="font-mono text-xs">{{ log.matchType }}</span></td>
+                        <td class="font-mono text-xs">{{ log.aiSeverity ?? '–' }}</td>
                         <td>
                             {% if log.deliveryStatus.value == 'sent' %}
-                                <span class="badge badge-success badge-sm">sent</span>
+                                <span class="inline-flex items-center gap-1.5 font-mono text-xs"><span class="h-2 w-2 rounded-full bg-success" aria-hidden="true"></span>sent</span>
                             {% elseif log.deliveryStatus.value == 'skipped' %}
-                                <span class="badge badge-ghost badge-sm">skipped</span>
+                                <span class="inline-flex items-center gap-1.5 font-mono text-xs text-secondary"><span class="h-2 w-2 rounded-full bg-base-300 border border-secondary" aria-hidden="true"></span>skipped</span>
                             {% else %}
-                                <span class="badge badge-error badge-sm">failed</span>
+                                <span class="inline-flex items-center gap-1.5 font-mono text-xs"><span class="h-2 w-2 rounded-full bg-error" aria-hidden="true"></span>failed</span>
                             {% endif %}
                         </td>
                     </tr>

@@ -32,6 +32,24 @@ final class DashboardE2ETest extends PantherTestCase
         self::assertStringContainsString('category=tech', $client->getCurrentURL());
     }
 
+    public function testShowSegmentMarksTheChosenFilter(): void
+    {
+        $client = self::logIn();
+
+        $client->waitFor('[data-feed-segment="unread"]');
+        self::assertSelectorExists('[data-feed-segment="all"][aria-current="true"]');
+
+        // The response swaps the segment out of band, so the pressed state follows the request
+        $client->executeScript("document.querySelector('[data-feed-segment=\"unread\"]').click()");
+        $client->waitFor('[data-feed-segment="unread"][aria-current="true"]');
+        self::assertSelectorNotExists('[data-feed-segment="all"][aria-current="true"]');
+
+        // Bulk read asks first
+        $confirm = $client->executeScript("return document.querySelector('[data-mark-all-read]').getAttribute('hx-confirm')");
+        self::assertIsString($confirm);
+        self::assertStringContainsString('every unread article', $confirm);
+    }
+
     public function testThemeToggle(): void
     {
         $client = self::logIn();

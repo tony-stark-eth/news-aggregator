@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Shared\Controller;
 
 use App\Article\Repository\ArticleRepositoryInterface;
+use App\Shared\Repository\CategoryRepositoryInterface;
 use App\Shared\Search\Service\ArticleSearchServiceInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\ControllerHelper;
 use Symfony\Component\HttpFoundation\Request;
@@ -14,10 +15,16 @@ use Symfony\Component\Routing\Attribute\Route;
 
 final readonly class SearchController
 {
+    /**
+     * Most results one search shows; the page says so when a search reaches it.
+     */
+    public const int RESULT_LIMIT = 50;
+
     public function __construct(
         private ControllerHelper $controller,
         private ArticleRepositoryInterface $articleRepository,
         private ArticleSearchServiceInterface $searchService,
+        private CategoryRepositoryInterface $categoryRepository,
     ) {
     }
 
@@ -34,7 +41,7 @@ final readonly class SearchController
         $results = [];
 
         if ($query !== '') {
-            $ids = $this->searchService->search($query, $categorySlug);
+            $ids = $this->searchService->search($query, $categorySlug, self::RESULT_LIMIT);
 
             if ($ids !== []) {
                 $results = $this->articleRepository->findByIds($ids);
@@ -48,6 +55,9 @@ final readonly class SearchController
         return $this->controller->render($template, [
             'query' => $query,
             'results' => $results,
+            'currentCategory' => $categorySlug,
+            'categories' => $this->categoryRepository->findAllOrderedByWeight(),
+            'resultLimit' => self::RESULT_LIMIT,
         ]);
     }
 }
