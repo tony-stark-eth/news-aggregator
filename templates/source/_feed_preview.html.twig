@@ -5,6 +5,28 @@
         </svg>
         <span>{{ error }}</span>
     </div>
+{% elseif discovered is defined %}
+    {# A web page, not a feed (FeedDiscoveryService); assets/ts/feed-discovery.ts puts the chosen address into the field and checks it #}
+    {% if discovered is empty %}
+        <div class="alert alert-warning mt-2" data-feed-discovery="none">
+            <span>This address is a web page, and no RSS or Atom feed was found for it. Look for an RSS or Atom link on the site and paste that address here.</span>
+        </div>
+    {% else %}
+        <div class="mt-2 rounded-box border border-base-300 p-3" data-feed-discovery="found" data-page-url="{{ pageUrl }}">
+            <p class="text-sm mb-2">This address is a web page. {{ discovered|length == 1 ? 'Its feed:' : 'It has ' ~ discovered|length ~ ' feeds:' }}</p>
+            <ul class="divide-y divide-base-300">
+                {% for feed in discovered %}
+                    <li class="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+                        <div class="min-w-0 flex-1 basis-56">
+                            <p class="font-medium truncate">{{ feed.title ?? 'Untitled feed' }}</p>
+                            <p class="font-mono text-xs text-secondary truncate" title="{{ feed.url }}">{{ feed.url }}</p>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline h-11 lg:h-8 min-h-0" data-use-feed="{{ feed.url }}">Use this feed</button>
+                    </li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
 {% elseif preview is defined and preview %}
     <div class="alert alert-success mt-2" data-detected-language="{{ preview.detectedLanguage }}">
         <svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-5 w-5" fill="none" viewBox="0 0 24 24">

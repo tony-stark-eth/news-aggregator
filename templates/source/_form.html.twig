@@ -23,7 +23,7 @@
                 <div class="flex flex-wrap gap-2">
                     <input type="url" id="feed_url" name="feed_url" class="input input-bordered {{ control }} flex-1 basis-64 font-mono text-sm" required
                            value="{{ source ? source.feedUrl }}" placeholder="https://example.com/feed.xml" aria-describedby="help-feed-url">
-                    <button type="button"
+                    <button type="button" data-check-feed
                             class="btn btn-outline h-11 lg:h-10 min-h-0 mt-2"
                             hx-post="{{ path('app_sources_validate_url') }}"
                             hx-include="[name=feed_url], [name=_validate_token]"
@@ -33,7 +33,7 @@
                         Check feed
                     </button>
                 </div>
-                <p id="help-feed-url" class="{{ help }}">The RSS or Atom address, not the website. "Check feed" reads it once and shows the title, the number of items and the language.</p>
+                <p id="help-feed-url" class="{{ help }}">The RSS or Atom address, or the address of the website: "Check feed" then lists the feeds it finds there. For a feed it shows the title, the number of items and the language.</p>
                 <input type="hidden" name="_validate_token" value="{{ csrf_token('validate_feed_url') }}">
                 <div id="feed-preview" aria-live="polite"></div>
             </div>

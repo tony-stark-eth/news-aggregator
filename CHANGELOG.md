@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Feed discovery: "Check feed" in the source form accepts the address of a website and lists the RSS and Atom feeds it links to; when it links to none, common addresses (`/feed`, `/rss`, `/feed.xml`, `/rss.xml`, `/atom.xml`, `/index.xml`) are tried in parallel. "Use this feed" takes one over, checks it and fills an empty website field.
 - Keyboard shortcuts beyond the reader: `?` opens a list of all shortcuts (also in the account menu), `/` goes to the search field, `g` then a key goes to Feed, Unread, Saved, Ask, Sources or Pipeline, `b` bookmarks and `v` opens the original of the current article.
 - Installable app (PWA): a service worker keeps the pages and articles you open, so they stay readable when the server cannot be reached; a notice marks such a copy, a page never opened shows a "No connection" page, and logging out deletes the copies. The account menu offers "Install app" while the browser allows it; the manifest has shortcuts to Unread, Saved, Ask and Search.
 

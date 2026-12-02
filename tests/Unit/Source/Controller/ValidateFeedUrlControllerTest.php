@@ -7,7 +7,10 @@ namespace App\Tests\Unit\Source\Controller;
 use App\Source\Controller\ValidateFeedUrlController;
 use App\Source\Exception\FeedFetchException;
 use App\Source\Exception\InvalidFeedUrlException;
+use App\Source\Exception\NotAFeedException;
+use App\Source\Service\FeedDiscoveryServiceInterface;
 use App\Source\Service\FeedValidationServiceInterface;
+use App\Source\ValueObject\DiscoveredFeed;
 use App\Source\ValueObject\FeedPreview;
 use App\Source\ValueObject\FeedUrl;
 use App\User\Entity\User;
@@ -33,6 +36,11 @@ final class ValidateFeedUrlControllerTest extends TestCase
     private MockObject $feedValidation;
 
     /**
+     * @var FeedDiscoveryServiceInterface&MockObject
+     */
+    private MockObject $feedDiscovery;
+
+    /**
      * @var LoggerInterface&MockObject
      */
     private MockObject $logger;
@@ -43,11 +51,13 @@ final class ValidateFeedUrlControllerTest extends TestCase
     {
         $this->controllerHelper = $this->createMock(ControllerHelper::class);
         $this->feedValidation = $this->createMock(FeedValidationServiceInterface::class);
+        $this->feedDiscovery = $this->createMock(FeedDiscoveryServiceInterface::class);
         $this->logger = $this->createMock(LoggerInterface::class);
 
         $this->controller = new ValidateFeedUrlController(
             $this->controllerHelper,
             $this->feedValidation,
+            $this->feedDiscovery,
             $this->logger,
         );
     }
@@ -264,5 +274,35 @@ final class ValidateFeedUrlControllerTest extends TestCase
         $response = ($this->controller)($request);
 
         self::assertSame($expectedResponse, $response);
+    }
+
+    public function testOffersTheFeedsOfAWebPage(): void
+    {
+        $user = new User('test@example.com', 'hashed');
+        $this->controllerHelper->method('getUser')->willReturn($user);
+        $this->controllerHelper->method('isCsrfTokenValid')->willReturn(true);
+        $this->feedValidation->method('validate')
+            ->willThrowException(NotAFeedException::fromUrl('https://example.com'));
+        $feeds = [new DiscoveredFeed('https://example.com/feed.xml', 'Example')];
+        $this->feedDiscovery->expects(self::once())
+            ->method('discover')
+            ->with('https://example.com')
+            ->willReturn($feeds);
+
+        $expectedResponse = new Response('feeds html');
+        $this->controllerHelper->expects(self::once())
+            ->method('render')
+            ->with('source/_feed_preview.html.twig', [
+                'pageUrl' => 'https://example.com',
+                'discovered' => $feeds,
+            ])
+            ->willReturn($expectedResponse);
+
+        $request = new Request(request: [
+            'feed_url' => ' https://example.com ',
+            '_validate_token' => 'valid',
+        ]);
+
+        self::assertSame($expectedResponse, ($this->controller)($request));
     }
 }

@@ -40,6 +40,7 @@ Self-hosted, AI-enhanced RSS/Atom news aggregator built with Symfony 8 + Franken
 - **Score explanation tooltip** — hover to see scoring breakdown
 - **Article bookmarks** — save for later, persist per-user, filter dashboard
 - **Deduplication** across sources (URL, title similarity, content fingerprint)
+- **Feed discovery** — paste the address of a website into the source form; "Check feed" lists the RSS and Atom feeds it links to (or finds at common addresses such as `/feed`)
 - **OPML import and export** — bulk source management with duplicate detection
 - **Full-text article fetch (Readability)** — Phase 1.5 pipeline with per-domain rate limiting and per-source toggle
 - **Real-time updates via Mercure SSE** — new articles banner, in-place enrichment updates

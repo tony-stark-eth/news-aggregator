@@ -6,6 +6,8 @@ namespace App\Source\Controller;
 
 use App\Source\Exception\FeedFetchException;
 use App\Source\Exception\InvalidFeedUrlException;
+use App\Source\Exception\NotAFeedException;
+use App\Source\Service\FeedDiscoveryServiceInterface;
 use App\Source\Service\FeedValidationServiceInterface;
 use App\User\Entity\User;
 use Psr\Log\LoggerInterface;
@@ -19,6 +21,7 @@ final readonly class ValidateFeedUrlController
     public function __construct(
         private ControllerHelper $controller,
         private FeedValidationServiceInterface $feedValidation,
+        private FeedDiscoveryServiceInterface $feedDiscovery,
         private LoggerInterface $logger,
     ) {
     }
@@ -49,6 +52,12 @@ final readonly class ValidateFeedUrlController
         } catch (InvalidFeedUrlException) {
             return $this->controller->render('source/_feed_preview.html.twig', [
                 'error' => 'Invalid URL format. Please enter a valid HTTP or HTTPS URL.',
+            ]);
+        } catch (NotAFeedException) {
+            // Usually the address of the site: offer the feeds it links to
+            return $this->controller->render('source/_feed_preview.html.twig', [
+                'pageUrl' => $url,
+                'discovered' => $this->feedDiscovery->discover($url),
             ]);
         } catch (FeedFetchException $e) {
             $this->logger->warning('Feed validation fetch failed', [
