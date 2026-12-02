@@ -1,9 +1,9 @@
 {% extends 'base.html.twig' %}
 {% block title %}Alert Rules{% endblock %}
 {% block body %}
-    <div class="flex justify-between items-center mb-6">
+    <div class="flex flex-wrap justify-between items-center gap-3 mb-6">
         <h1 class="text-2xl font-bold">Alert Rules</h1>
-        <a href="{{ path('app_alerts_new') }}" class="btn btn-primary btn-sm">New Alert Rule</a>
+        <a href="{{ path('app_alerts_new') }}" class="btn btn-primary btn-sm h-11 lg:h-8">New Alert Rule</a>
     </div>
 
     {% if rules is empty %}
@@ -14,7 +14,7 @@
         } %}
     {% else %}
         <div class="overflow-x-auto">
-            <table class="table table-zebra">
+            <table class="table table-stack">
                 <thead>
                     <tr>
                         <th>Name</th>
@@ -25,43 +25,43 @@
                         <th>Enabled</th>
                         <th>Matches</th>
                         <th>Last Triggered</th>
-                        <th>Actions</th>
+                        <th data-cell="actions"><span class="sr-only">Actions</span></th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for rule in rules %}
                         <tr>
-                            <td class="font-bold">{{ rule.name }}</td>
-                            <td><span class="badge badge-outline badge-sm">{{ rule.type.value }}</span></td>
-                            <td class="text-sm max-w-xs truncate">{{ rule.keywords|join(', ') }}</td>
-                            <td>
+                            <td data-cell="primary" class="font-bold">{{ rule.name }}</td>
+                            <td data-label="Type"><span class="badge badge-outline badge-sm">{{ rule.type.value }}</span></td>
+                            <td data-label="Keywords" data-cell="wide" class="text-sm md:max-w-xs md:truncate">{{ rule.keywords|join(', ') }}</td>
+                            <td data-label="Urgency">
                                 {% set urgency_class = { 'high': 'badge-error', 'medium': 'badge-warning', 'low': 'badge-info' } %}
                                 <span class="badge badge-sm {{ urgency_class[rule.urgency.value] ?? 'badge-ghost' }}">{{ rule.urgency.value }}</span>
                             </td>
-                            <td>{{ rule.cooldownMinutes }}m</td>
-                            <td>
+                            <td data-label="Cooldown">{{ rule.cooldownMinutes }}m</td>
+                            <td data-label="Enabled">
                                 {% include 'alert/_toggle_badge.html.twig' with { rule: rule } %}
                             </td>
-                            <td>
+                            <td data-label="Matches">
                                 {% set stats = matchStats[rule.id] ?? null %}
                                 {{ stats ? stats.count : 0 }}
                             </td>
-                            <td>
+                            <td data-label="Last triggered">
                                 {% set stats = matchStats[rule.id] ?? null %}
                                 {% if stats and stats.lastTriggeredAt %}
                                     <time datetime="{{ stats.lastTriggeredAt|date('c') }}" class="timeago">{{ stats.lastTriggeredAt|date('Y-m-d H:i') }}</time>
                                 {% else %}
-                                    <span class="text-base-content/50">never</span>
+                                    <span class="text-secondary">never</span>
                                 {% endif %}
                             </td>
-                            <td class="flex gap-1">
-                                <a href="{{ path('app_alerts_edit', {id: rule.id}) }}" class="btn btn-ghost btn-xs">Edit</a>
+                            <td data-cell="actions" class="whitespace-nowrap">
+                                <a href="{{ path('app_alerts_edit', {id: rule.id}) }}" class="btn btn-ghost btn-xs h-11 lg:h-6 min-h-0 px-3">Edit</a>
                                 <button hx-post="{{ path('app_alerts_delete', {id: rule.id}) }}"
                                         hx-headers='{"X-CSRF-Token": "{{ csrf_token('delete_alert_rule') }}"}'
                                         hx-confirm="Delete this alert rule?"
                                         hx-target="closest tr"
                                         hx-swap="outerHTML swap:300ms"
-                                        class="btn btn-ghost btn-xs text-error">Delete</button>
+                                        class="btn btn-ghost btn-xs h-11 lg:h-6 min-h-0 px-3 text-error">Delete</button>
                             </td>
                         </tr>
                     {% endfor %}

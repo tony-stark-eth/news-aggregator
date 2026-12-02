@@ -13,6 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+#### Phones: tab bar and tables as cards (redesign stage 4)
+- Below 1024px a tab bar at the bottom replaces the menu button: Feed, Saved, Ask (Chat) and System (Sources) are one tap away, More opens the drawer with every page. Tabs are 48px or taller, the active one is highlighted, and the bar keeps clear of the iPhone home indicator.
+- The tables of sources, alert rules, digests, notifications, AI stats, pipelines and the OPML check turn into cards on phones: the name on top, every value with its label in two columns, the actions in a row at the bottom. Nothing has to be scrolled sideways any more. On wider screens they stay tables, and the actions column stays visible at the right edge while a wide table scrolls.
+- Sources: the success rate no longer wraps inside its badge ("99.1%", the counts next to it), the last error of a failing source fits in one line on wide screens, and the page buttons wrap instead of running off the screen.
+- Buttons in tables and page headers are 44px high on touch screens.
+
 #### Forms for sources, alerts and digests, OPML check (redesign stage 3c)
 - The source, alert rule and digest forms are split into sections with the heading and a short explanation on the left and the fields on the right (one column on phones). Every field has help text in readable contrast, inputs are 44px high on touch screens, and new and edit share one template per form.
 - Source form: "Check feed" (was "Validate"), explanations for the language, reliability, fetch interval and full-text settings.
