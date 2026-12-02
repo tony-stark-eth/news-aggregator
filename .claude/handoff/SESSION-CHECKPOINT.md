@@ -6,7 +6,7 @@
 
 ## Where We Stopped
 
-*Updated 2026-12-02: packages 1–5 complete. Package 6: UX audit done (`docs/ux/audit-2026-12.md`, 28 findings, stage plan in its section 5); three design variants (A Calm Editorial, B Control Room, C Refined Cards) are on the design canvas https://claude.ai/artifact/1SQeQLJN69acSiKDikSp1J — waiting for the user's pick, then redesign stages 1 tokens/theme (incl. self-hosted Tailwind/daisyUI and fonts), 3 navigation, 4 mobile, 2 article card, each PR with before/after screenshots.*
+*Updated 2026-12-02: packages 1–5 complete. Package 6: UX audit done (`docs/ux/audit-2026-12.md`, 28 findings, stage plan in its section 5). The user chose variant B (Control Room) from the design canvas https://claude.ai/artifact/1SQeQLJN69acSiKDikSp1J, with a light counterpart theme (prefers-color-scheme), A's tone chips ("Upbeat +0.6") and the reader pane only from ~1280px. Stage 1a (self-hosted Tailwind 3.4 + daisyUI 4.12, #281) and stage 1b (themes control-dark/control-light, System/Light/Dark toggle, IBM Plex self-hosted, favicon + manifest, UX-05/06/14/16) merged. Next: stage 3 navigation, 4 mobile, 2 article card, each PR with before/after screenshots. Known: `DashboardE2ETest::testCategoryFilter` fails locally with a stale element (live updates), green in CI.*
 
 Claude leads development autonomously since 2026-12-01 (PRs and merges without asking; the user contributes ideas). Rollback tag before this phase: `pre-upgrade-2026-12-01`.
 

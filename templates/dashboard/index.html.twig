@@ -22,7 +22,7 @@
 
     {# Pipeline status — shows pending/failed counts so user knows why articles are "Rule" #}
     {% if pipelineStats is defined and pipelineStats and (pipelineStats.pending_fulltext > 0 or pipelineStats.pending_enrichment > 0 or pipelineStats.failed_fulltext > 0) %}
-        <div class="alert alert-info alert-sm mb-4 py-2 text-sm">
+        <div class="flex items-center gap-2 bg-base-100 border border-base-300 rounded-lg px-3 py-2 mb-4 text-sm text-base-content" data-testid="pipeline-status">
             <span>Pipeline:
                 {% if pipelineStats.pending_fulltext > 0 %}
                     {{ pipelineStats.pending_fulltext }} fetching content
@@ -31,7 +31,7 @@
                     {{ pipelineStats.pending_fulltext > 0 ? ' · ' : '' }}{{ pipelineStats.pending_enrichment }} awaiting AI enrichment
                 {% endif %}
                 {% if pipelineStats.failed_fulltext > 0 %}
-                    {{ (pipelineStats.pending_fulltext > 0 or pipelineStats.pending_enrichment > 0) ? ' · ' : '' }}<a href="{{ path('app_sources') }}" class="link text-warning" title="Articles from the last 24 hours whose full text could not be fetched; they show the feed text">{{ pipelineStats.failed_fulltext }} content fetch failed (24 h)</a>
+                    {{ (pipelineStats.pending_fulltext > 0 or pipelineStats.pending_enrichment > 0) ? ' · ' : '' }}<a href="{{ path('app_sources') }}" class="link link-hover font-medium text-base-content" title="Articles from the last 24 hours whose full text could not be fetched; they show the feed text">{{ pipelineStats.failed_fulltext }} content fetch failed (24 h)</a>
                 {% endif %}
             </span>
         </div>
@@ -39,9 +39,9 @@
 
     {# Sentiment filter notice — shown when slider != 0, dismissible #}
     {% if nav.sentimentSlider != 0 %}
-        <div class="flex items-center gap-2 bg-warning/10 border border-warning/30 rounded-lg px-3 py-1.5 mb-4 text-sm text-warning-content" id="sentiment-notice" data-sentiment-value="{{ nav.sentimentSlider }}">
+        <div class="flex items-center gap-2 bg-base-100 border border-base-300 rounded-lg px-3 py-1.5 mb-4 text-sm text-base-content" id="sentiment-notice" data-sentiment-value="{{ nav.sentimentSlider }}">
             <span>{{ nav.sentimentSlider > 0 ? '☀️' : '⚡' }} Sentiment {{ nav.sentimentSlider > 0 ? '+' : '' }}{{ nav.sentimentSlider }} — {% if nav.sentimentSlider|abs >= 6 %}filtering + ranking{% else %}re-ranking{% endif %}</span>
-            <button class="ml-auto text-base-content/50 hover:text-base-content" onclick="this.parentElement.classList.add('hidden'); localStorage.setItem('sentiment-notice-dismissed', '{{ nav.sentimentSlider }}')">✕</button>
+            <button class="ml-auto text-base-content/70 hover:text-base-content" aria-label="Dismiss" onclick="this.parentElement.classList.add('hidden'); localStorage.setItem('sentiment-notice-dismissed', '{{ nav.sentimentSlider }}')">✕</button>
         </div>
         <script>
             (function() {

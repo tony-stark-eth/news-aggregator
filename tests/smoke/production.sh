@@ -105,6 +105,28 @@ while IFS= read -r asset; do
 done <<< "$assets"
 printf '%d assets served\n' "$count"
 
+# Fonts are referenced only from the stylesheets (url() in assets/styles/tailwind.src.css); the icons
+# and the web manifest are static files in public/
+references=$(while IFS= read -r asset; do
+    case "$asset" in
+        *.css) curl -fsSk "$base$asset" | python3 -c '
+import re, sys, urllib.parse
+for ref in re.findall(r"url\(\s*[\"'"'"']?([^\"'"'"')]+)", sys.stdin.read()):
+    if not ref.startswith("data:"):
+        print(urllib.parse.urljoin(sys.argv[1], ref))
+' "$asset" ;;
+    esac
+done <<< "$assets")
+grep -q '\.woff2$' <<< "$references" || fail "no stylesheet references a web font (assets/fonts)"
+references+=$'\n/favicon.svg\n/favicon.ico\n/apple-touch-icon.png\n/manifest.json\n/icon-192.png\n/icon-512.png\n/icon-maskable-512.png'
+count=0
+while IFS= read -r reference; do
+    code=$(curl -sk -o /dev/null -w '%{http_code}' "$base$reference")
+    [ "$code" = 200 ] || fail "$reference answered $code"
+    count=$((count + 1))
+done <<< "$(sort -u <<< "$references")"
+printf '%d fonts, icons and manifest served\n' "$count"
+
 step "First start: create the account and load the demo sources, as the README says"
 # The demo account has a well-known password; production refuses it
 if compose exec -T php php bin/console app:seed-data --with-demo-user --no-interaction > /dev/null 2>&1; then

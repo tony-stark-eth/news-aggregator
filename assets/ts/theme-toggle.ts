@@ -1,59 +1,82 @@
+/**
+ * Colour scheme: "System" follows prefers-color-scheme (no data-theme attribute, daisyUI's darkTheme
+ * applies in dark mode), "Light" and "Dark" pin one of the two themes of tailwind.config.js.
+ * The inline script in base.html.twig applies the stored choice before the first paint.
+ */
+type ThemePreference = 'system' | 'light' | 'dark';
+type Scheme = 'light' | 'dark';
+
 const THEME_KEY = 'theme';
-const DEFAULT_THEME = 'night';
 
-interface ThemePreset {
-    key: string;
-    label: string;
-    type: 'dark' | 'light';
+const THEMES: Record<Scheme, string> = { light: 'control-light', dark: 'control-dark' };
+
+// base-200 of each theme: the browser UI colour (meta theme-color).
+const THEME_COLORS: Record<Scheme, string> = { light: '#F3F4F6', dark: '#0E1116' };
+
+const LABELS: Record<ThemePreference, string> = { system: 'System', light: 'Light', dark: 'Dark' };
+
+// Presets of the six stock daisyUI themes the app offered before the redesign.
+const LEGACY_THEMES: Record<string, Scheme> = {
+    night: 'dark',
+    dracula: 'dark',
+    forest: 'dark',
+    winter: 'light',
+    lemonade: 'light',
+    valentine: 'light',
+};
+
+function isPreference(value: string | undefined | null): value is ThemePreference {
+    return value === 'system' || value === 'light' || value === 'dark';
 }
 
-const THEME_PRESETS: ThemePreset[] = [
-    { key: 'night', label: 'Dark Blue', type: 'dark' },
-    { key: 'dracula', label: 'Dark Purple', type: 'dark' },
-    { key: 'forest', label: 'Dark Emerald', type: 'dark' },
-    { key: 'winter', label: 'Light Blue', type: 'light' },
-    { key: 'lemonade', label: 'Light Warm', type: 'light' },
-    { key: 'valentine', label: 'Light Rose', type: 'light' },
-];
+function readPreference(): ThemePreference {
+    const stored = localStorage.getItem(THEME_KEY);
+    if (isPreference(stored)) {
+        return stored;
+    }
+    const legacy = stored === null ? undefined : LEGACY_THEMES[stored];
+    if (legacy !== undefined) {
+        localStorage.setItem(THEME_KEY, legacy);
+        return legacy;
+    }
 
-function getCurrentTheme(): string {
-    return localStorage.getItem(THEME_KEY) ?? DEFAULT_THEME;
+    return 'system';
 }
 
-function setTheme(theme: string): void {
-    document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem(THEME_KEY, theme);
-    updateActiveStates(theme);
-}
+function applyPreference(preference: ThemePreference): void {
+    const root = document.documentElement;
+    if (preference === 'system') {
+        root.removeAttribute('data-theme');
+    } else {
+        root.setAttribute('data-theme', THEMES[preference]);
+    }
 
-function updateActiveStates(theme: string): void {
-    document.querySelectorAll('[data-theme-swatch]').forEach((el) => {
-        const swatchTheme = (el as HTMLElement).dataset.themeSwatch;
-        if (swatchTheme === theme) {
-            el.classList.add('ring-2', 'ring-primary', 'ring-offset-2', 'ring-offset-base-100');
-        } else {
-            el.classList.remove('ring-2', 'ring-primary', 'ring-offset-2', 'ring-offset-base-100');
-        }
+    document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((meta) => {
+        const scheme: Scheme = meta.dataset.scheme === 'light' ? 'light' : 'dark';
+        meta.content = THEME_COLORS[preference === 'system' ? scheme : preference];
     });
 
-    const currentLabel = document.getElementById('theme-current-label');
-    if (currentLabel) {
-        const preset = THEME_PRESETS.find((p) => p.key === theme);
-        currentLabel.textContent = preset ? preset.label : theme;
+    document.querySelectorAll<HTMLElement>('[data-theme-choice]').forEach((el) => {
+        const active = el.dataset.themeChoice === preference;
+        el.classList.toggle('active', active);
+        el.setAttribute('aria-checked', active ? 'true' : 'false');
+    });
+
+    const label = document.getElementById('theme-current-label');
+    if (label !== null) {
+        label.textContent = LABELS[preference];
     }
 }
 
-// Apply saved theme
-setTheme(getCurrentTheme());
+applyPreference(readPreference());
 
-// Bind all theme swatch buttons (navbar dropdown + settings page)
-document.querySelectorAll('[data-theme-swatch]').forEach((el) => {
+document.querySelectorAll<HTMLElement>('[data-theme-choice]').forEach((el) => {
     el.addEventListener('click', () => {
-        const theme = (el as HTMLElement).dataset.themeSwatch;
-        if (theme) {
-            setTheme(theme);
-            // Close any open DaisyUI dropdown by blurring
-            (document.activeElement as HTMLElement)?.blur();
+        const choice = el.dataset.themeChoice;
+        if (isPreference(choice)) {
+            localStorage.setItem(THEME_KEY, choice);
+            applyPreference(choice);
+            (document.activeElement as HTMLElement | null)?.blur();
         }
     });
 });

@@ -179,6 +179,8 @@ src/
 
 Tailwind CSS 3.4 + daisyUI 4.12 are built by Bun from `tailwind.config.js` (no CDN). The build scans `templates/`, `assets/ts/` and `src/` for class names: write class names whole (`'badge-success'`), never assembled (`'badge-' ~ status`), or add them to the `safelist`. After adding a class that no page used before, run `make css-build` (or keep `make css-watch` running), else the dev stack has no style for it.
 
+Themes: `control-dark` and `control-light` (daisyUI custom themes in `tailwind.config.js`). Without a `data-theme` attribute the page follows `prefers-color-scheme`; `assets/ts/theme-toggle.ts` and the inline script in `base.html.twig` store and apply System/Light/Dark (`localStorage.theme`). Use the semantic colours (`base-content`, `primary`, `warning` …), not hex values or low `/opacity` text; new colours need 4.5:1 contrast in both themes. Fonts: IBM Plex Sans/Mono from `assets/fonts` (`font-sans`, `font-mono`). Icons and the web manifest are static files in `public/`.
+
 ## Guidelines
 
 - `.claude/coding-php.md` — PHP coding rules (includes scaffolding commands)
