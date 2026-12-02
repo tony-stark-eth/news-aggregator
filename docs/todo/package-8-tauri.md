@@ -203,3 +203,22 @@ SQLite; `scripts/node-poc.mjs` drives it in Node; `web/` runs it in a Web Worker
   instead of migrating on the device, freeing the boot peak.
 - Assessment: PGlite works and persists, but costs ~0.3 GB settled and up to 2 GB at boot. SQLite stays the
   default; the SQLite file needs persistence of its own (next). PGlite returns once the boot peak is cut.
+
+## 8c step 7 result (2026-12-02): the SQLite app keeps its data across starts
+
+- `web/persist.ts` keeps the mutable files of the default (SQLite) worker in IndexedDB: `var/data.db`, the Loupe
+  index `var/loupe/`, the PHP sessions (`session.save_path` = `var/sessions`) and the cookies of the worker's cookie
+  store. MEMFS stays the working copy; after each request the worker stores the files whose mtime or size changed
+  (after the answer, one save after another), and on boot writes the stored set over the unpacked bundle.
+- The stored state belongs to the bundle it started from (SHA-256 of the bundled `data.db`): a new bundle starts
+  fresh, as there are no migrations between bundles yet (`state` in the timings: `fresh`, `restored`, `discarded`).
+- The shell now starts on `/`, so a kept session opens the dashboard and no session moves on to `/login`.
+- Tauri (WebKitGTK, `tauri/run-xvfb.sh`): first start stores 11 MB once (`fresh`); the second start restores 11
+  files in 42 ms, boots in 3.6 s and opens the dashboard signed in (`standalone-tauri-restart.png`). WebKit
+  process 0.63–0.66 GB, as before. Chromium: Mark all read, reload, all 20 articles still read; restore 20 ms.
+- Open: the browser shell's service worker never sees `Origin` or `Sec-Fetch-Site`, so htmx posts that rely on
+  Symfony's stateless CSRF check (Mark all read) get 403 in the browser shell (`phpFetch` with `Origin` gets 200).
+  Not fixed here; check the same posts in Tauri and on Android.
+- Risks: the whole changed file is written each time (the 2 MB database after every write; fine now, slow with a
+  large database: page-level saves or OPFS where it exists would fix that); a write in the last moment before the
+  app is closed can be lost.

@@ -1,13 +1,16 @@
 // Web Worker: boots php-wasm 8.5, unpacks the app bundle into MEMFS at /app and answers request messages.
+// The database, search index, sessions and cookies are kept in IndexedDB across starts (persist.ts).
 import { PHP, PHPRequestHandler, setPhpIniEntries } from '@php-wasm/universal';
 import { loadWebRuntime } from '@php-wasm/web';
 import { Unzip, UnzipInflate } from 'fflate';
+import { Persistence } from './persist';
 
 type Req = { id: number; url: string; method?: string; headers?: Record<string, string>; body?: Uint8Array };
 
-const timings: Record<string, number> = {};
+const timings: Record<string, number | string> = {};
 const t = () => performance.now();
 let php: PHP | undefined;
+let persistence: Persistence | undefined;
 let appBytes = 0;
 
 /** Streams the app bundle into MEMFS at /app: each file is inflated and written while the zip downloads, so
@@ -77,6 +80,8 @@ function memory(): Record<string, number | null> {
     wasmMB: module?.HEAPU8 ? mb(module.HEAPU8.byteLength) : null,
     appMB: mb(appBytes),
     opcacheMB: php ? mb(treeBytes(php, '/internal/shared/opcache')) : null,
+    saves: persistence?.saves ?? null,
+    savedMB: persistence ? mb(persistence.savedBytes) : null,
   };
 }
 
@@ -93,12 +98,26 @@ async function boot(): Promise<PHPRequestHandler> {
   await unpack(php, zip);
   timings.unpack = t() - t1;
 
-  await setPhpIniEntries(php, { memory_limit: '512M', display_errors: '0', 'opcache.enable': '1' });
+  const t2 = t();
+  const restore = await Persistence.boot(php);
+  persistence = restore.persistence;
+  timings.restore = t() - t2;
+  timings.state = restore.restored;
+  timings.stateFiles = restore.files;
+
+  await setPhpIniEntries(php, {
+    memory_limit: '512M',
+    display_errors: '0',
+    'opcache.enable': '1',
+    // Symfony's native session handler uses this path; persist.ts keeps it
+    'session.save_path': '/app/var/sessions',
+  });
   timings.boot = t() - t0;
   return new PHPRequestHandler({
     php,
     documentRoot: '/app/public',
     absoluteUrl: self.location.origin,
+    cookieStore: persistence.cookieStore,
     getFileNotFoundAction: () => ({ type: 'internal-redirect', uri: '/index.php' }),
   });
 }
@@ -122,13 +141,14 @@ self.onmessage = async (event: MessageEvent<Req | { id: number; type: 'timings' 
   let res;
   try {
     res = await handler.request({
-    url: msg.url,
-    method: (msg.method ?? 'GET') as 'GET',
-    headers: msg.headers,
-    body: msg.body,
+      url: msg.url,
+      method: (msg.method ?? 'GET') as 'GET',
+      headers: msg.headers,
+      body: msg.body,
     });
   } catch (error) {
     self.postMessage({ id: msg.id, error: String((error as Error)?.stack ?? error) });
+    void persistence?.sync();
     return;
   }
   const body = res.bytes.slice();
@@ -136,4 +156,6 @@ self.onmessage = async (event: MessageEvent<Req | { id: number; type: 'timings' 
     { id: msg.id, status: res.httpStatusCode, headers: res.headers, body, ms: t() - a },
     [body.buffer],
   );
+  // After the answer, so saving does not delay the page; the next request's save waits for this one
+  void persistence?.sync();
 };
