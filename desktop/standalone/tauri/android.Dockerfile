@@ -35,6 +35,7 @@ RUN mkdir -p $CARGO_HOME && ln -s /usr/local/cargo/bin $CARGO_HOME/bin
 WORKDIR /app
 COPY --chown=builder src-tauri ./src-tauri
 COPY --chown=builder dist ./dist
+COPY --chown=builder android ./android
 # largeHeap: the app bundle and the runtime pass through the Java heap once on their way to the web view
 RUN --mount=type=cache,target=/home/builder/.cargo/registry,uid=10001 \
     --mount=type=cache,target=/home/builder/.cargo/git,uid=10001 \
@@ -42,6 +43,8 @@ RUN --mount=type=cache,target=/home/builder/.cargo/registry,uid=10001 \
     --mount=type=cache,target=/app/src-tauri/target,uid=10001 \
     tauri android init --ci \
     && sed -i 's/<application/<application android:largeHeap="true"/' src-tauri/gen/android/app/src/main/AndroidManifest.xml \
+    && ACTIVITY=$(find src-tauri/gen/android/app/src/main -name MainActivity.kt) \
+    && echo "generated MainActivity:" && cat "$ACTIVITY" && cp android/MainActivity.kt "$ACTIVITY" \
     && tauri android build --ci --apk $(for t in $TARGETS; do printf -- '--target %s ' "$t"; done) \
     && APK=$(find src-tauri/gen/android/app/build/outputs/apk -name '*release-unsigned.apk' | head -1) \
     && keytool -genkeypair -keystore /tmp/debug.keystore -storepass android -keypass android -alias debug \

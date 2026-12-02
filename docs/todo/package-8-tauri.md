@@ -151,5 +151,10 @@ SQLite; `scripts/node-poc.mjs` drives it in Node; `web/` runs it in a Web Worker
 - The Tauri CLI refuses a `node_modules` folder in `frontendDist`: the runtime is staged under `php-wasm/` and the
   handler maps `/node_modules/@php-wasm/web-8-5/` to it. It also always watches its config; root on this host
   has no inotify instances left, so the build runs as a user of its own (the counter is per user ID).
-- Open: the page draws under Android's status bar (edge-to-edge; needs `viewport-fit=cover` and safe-area insets
-  in the app or a non-edge-to-edge window); a real device; aarch64 APK size; ICU data (30 MB) is still loaded.
+- Safe-area insets: Android 15+ draws every app edge to edge, and WebView 133 (emulator image) reports no
+  `env(safe-area-inset-*)`, so the page sat under the status bar. `tauri/android/MainActivity.kt` replaces the
+  generated activity: it keeps edge to edge and pads the content view by the system bars, the display cutout and
+  the keyboard; the padding shows the top bar's colour (base-200 of the system theme). Top bar and tab bar now
+  sit clear of the status bar and the gesture bar (`standalone-android-*.png`).
+- Open: a real device; aarch64 APK size; ICU data (30 MB) is still loaded; the inset colour follows the system
+  theme, not a theme chosen in the app.
