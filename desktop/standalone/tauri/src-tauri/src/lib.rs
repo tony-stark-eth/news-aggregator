@@ -20,6 +20,13 @@ const SCHEME: &str = "app";
 const SHELL_PATH: &str = "/web/";
 const STATIC_PREFIXES: [&str; 3] = ["/web/", "/node_modules/", "/build/"];
 const RUNTIME_URL: &str = "/node_modules/@php-wasm/web-8-5/";
+/// `/__proxy/https://host/path`: PHP's outgoing HTTP(S) requests that the web view's fetch() refuses (CORS)
+const PROXY_PREFIX: &str = "/__proxy/";
+/// php-wasm accepts a proxied response only with this header (`fetchWithCorsProxy`)
+const PROXY_MARKER: &str = "X-Playground-Cors-Proxy";
+/// Request headers the proxy does not pass on: the web view's own, and those reqwest sets itself
+const PROXY_DROPPED: [&str; 10] =
+    ["host", "origin", "referer", "cookie", "connection", "content-length", "accept-encoding", "sec-fetch-mode", "sec-fetch-site", "sec-fetch-dest"];
 
 /// Requests waiting for the shell's answer.
 #[derive(Default)]
@@ -87,8 +94,68 @@ fn serve_static(app: &AppHandle, path: &str) -> Response<Vec<u8>> {
     }
 }
 
+fn http_client() -> &'static reqwest::Client {
+    static CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
+    CLIENT.get_or_init(|| {
+        reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(30))
+            // php-wasm follows redirects itself and must see them
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+            .expect("HTTP client")
+    })
+}
+
+/// Forwards one request of PHP to the internet. Only http(s) targets; the answer keeps status, headers and body.
+async fn proxy(target: String, request: Request<Vec<u8>>) -> Response<Vec<u8>> {
+    let Ok(url) = reqwest::Url::parse(&target) else {
+        return plain(StatusCode::BAD_REQUEST, "Invalid proxy target");
+    };
+    if !matches!(url.scheme(), "http" | "https") {
+        return plain(StatusCode::BAD_REQUEST, "Only http and https");
+    }
+    let mut outgoing = http_client().request(request.method().clone(), url);
+    for (name, value) in request.headers() {
+        if !PROXY_DROPPED.contains(&name.as_str()) {
+            outgoing = outgoing.header(name, value);
+        }
+    }
+    if !request.body().is_empty() {
+        outgoing = outgoing.body(request.body().clone());
+    }
+    let answer = match outgoing.send().await {
+        Ok(answer) => answer,
+        Err(error) => return plain(StatusCode::BAD_GATEWAY, &format!("Proxy request failed: {error}")),
+    };
+    let mut response = Response::builder().status(answer.status().as_u16());
+    for (name, value) in answer.headers() {
+        // The body arrives decoded and whole; the web view must not decode or frame it again
+        if !matches!(name.as_str(), "content-encoding" | "content-length" | "transfer-encoding" | "connection") {
+            response = response.header(name, value);
+        }
+    }
+    let body = answer.bytes().await.map(|bytes| bytes.to_vec()).unwrap_or_default();
+    response
+        .header(PROXY_MARKER, "true")
+        .header("Access-Control-Allow-Origin", "*")
+        .header("Access-Control-Expose-Headers", "*")
+        .body(body)
+        .unwrap()
+}
+
 fn handle(app: &AppHandle, request: Request<Vec<u8>>, responder: UriSchemeResponder) {
     let path = request.uri().path().to_string();
+    if let Some(rest) = path.strip_prefix(PROXY_PREFIX) {
+        let target = match request.uri().query() {
+            Some(query) => format!("{rest}?{query}"),
+            None => rest.to_string(),
+        };
+        if std::env::var_os("STANDALONE_LOG").is_some() {
+            eprintln!("[proxy] {} ms {} {}", started().elapsed().as_millis(), request.method(), target);
+        }
+        tauri::async_runtime::spawn(async move { responder.respond(proxy(target, request).await) });
+        return;
+    }
     if STATIC_PREFIXES.iter().any(|prefix| path.starts_with(prefix)) {
         responder.respond(serve_static(app, &path));
         return;

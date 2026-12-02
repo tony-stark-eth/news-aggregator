@@ -217,4 +217,5 @@ document.body.replaceChildren(frame);
   warmStatus: 'error' in warm ? warm.error : warm.status,
   phpFetch,
   timings: () => call({ type: 'timings' }),
+  consume: () => call({ type: 'consume' }),
 };

@@ -70,6 +70,12 @@ xdotool key g o
 sleep 4
 shot standalone-tauri-sources.png
 rss "after dashboard and sources"
+# Feed fetches without a server: the worker consumes the fetch schedule every 30 s (the seeded sources are due), and
+# PHP's requests that the web view refuses for CORS go out through the scheme handler's /__proxy/ (reqwest)
+sleep 20
+shot standalone-tauri-fetch.png
+grep -E '^\[proxy\]' /tmp/app.log | head -5 | cut -c1-200 || true
+echo "proxied: $(grep -c '^\[proxy\]' /tmp/app.log || true)"
 grep -vE '\[relay\]|dbus|AT-SPI|^$' /tmp/app.log | tail -10 || true
 grep -E '\[relay\] [0-9]+ ms GET /__standalone/timings' /tmp/app.log | cut -c1-600 || true
 # Second start: the database, the session and the cookies come back from IndexedDB (web/persist.ts), so the app

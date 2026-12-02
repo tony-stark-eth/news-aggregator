@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The standalone app fetches feeds without a server (package 8c step 8): PHP's HTTP requests run over `fetch()` in the web view, and those the web view refuses for CORS go through a proxy in the Tauri scheme handler (reqwest); the worker consumes the fetch schedule and the fetch queue itself, one message at a time between page requests.
 - The standalone app keeps its data across starts (package 8c step 7): the SQLite database, the search index, the sessions and the cookies are stored in IndexedDB after each change and restored on boot (`desktop/standalone/web/persist.ts`); the Tauri app opens signed in on the dashboard after a restart.
 - Standalone app on PGlite in the web view (package 8c step 6, `?db=pglite`): PHP and PGlite share one Web Worker, the database lives in IndexedDB, and login and articles survive a restart in Chromium and the Tauri app; SQLite stays the default (PGlite needs ~0.3 GB more and up to 2 GB while booting).
 - Standalone spike on PGlite (package 8c step 2, `desktop/standalone/pglite/`): the app runs on PostgreSQL in WebAssembly (PGlite with pgvector) inside PHP in WebAssembly (seanmorris php-wasm 8.5 with pdo_pglite) in Node; migrations, login, the dashboard and the vector search work without a change in the application code.

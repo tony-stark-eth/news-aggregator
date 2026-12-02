@@ -7,7 +7,7 @@ declare const self: ServiceWorkerGlobalScope;
 
 const SHELL = '/web/';
 // Files of the shell itself, served by the static server
-const PASSTHROUGH = ['/web/', '/node_modules/', '/build/', '/sw.js'];
+const PASSTHROUGH = ['/web/', '/node_modules/', '/build/', '/sw.js', '/__proxy/'];
 const ISOLATION = {
   'Cross-Origin-Embedder-Policy': 'require-corp',
   'Cross-Origin-Resource-Policy': 'same-origin',

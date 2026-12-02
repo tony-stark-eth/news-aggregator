@@ -12,10 +12,32 @@ const headers = {
   'Cache-Control': 'no-store',
 };
 
+const PROXY = '/__proxy/';
+const DROPPED = ['host', 'origin', 'referer', 'cookie', 'connection', 'content-length', 'accept-encoding'];
+
+/** The Tauri scheme handler's /__proxy/ (src-tauri/src/lib.rs) for the browser shell: PHP's outgoing requests. */
+async function proxy(req: Request, target: string): Promise<Response> {
+  if (!/^https?:\/\//.test(target)) return new Response('Only http and https', { status: 400 });
+  const forward = new Headers([...req.headers].filter(([name]) => !DROPPED.includes(name) && !name.startsWith('sec-')));
+  const answer = await fetch(target, {
+    method: req.method,
+    headers: forward,
+    body: ['GET', 'HEAD'].includes(req.method) ? undefined : await req.arrayBuffer(),
+    redirect: 'manual',
+  }).catch((error: unknown) => new Response(`Proxy request failed: ${error}`, { status: 502 }));
+  const out = new Headers([...answer.headers].filter(([name]) => !['content-encoding', 'content-length', 'transfer-encoding', 'connection'].includes(name)));
+  out.set('X-Playground-Cors-Proxy', 'true');
+  out.set('Access-Control-Allow-Origin', '*');
+  out.set('Cross-Origin-Resource-Policy', 'cross-origin');
+  return new Response(await answer.arrayBuffer(), { status: answer.status, headers: out });
+}
+
 Bun.serve({
   port,
   async fetch(req) {
     const url = new URL(req.url);
+    const at = req.url.indexOf(PROXY);
+    if (at !== -1 && url.pathname.startsWith(PROXY)) return proxy(req, req.url.slice(at + PROXY.length));
     const path = normalize(decodeURIComponent(url.pathname));
     if (path === '/web/' || path === '/web/index.html') {
       return new Response(Bun.file(join(ROOT, 'web/index.html')), { headers: { ...headers, 'Content-Type': 'text/html' } });
