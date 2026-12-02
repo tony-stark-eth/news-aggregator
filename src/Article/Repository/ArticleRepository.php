@@ -190,26 +190,6 @@ final class ArticleRepository extends ServiceEntityRepository implements Article
             ->getSingleScalarResult();
     }
 
-    /**
-     * @return list<Article>
-     */
-    public function findUnreadForUser(User $user): array
-    {
-        $subDql = $this->getEntityManager()
-            ->getRepository(UserArticleRead::class)
-            ->createQueryBuilder('r')
-            ->select('IDENTITY(r.article)')
-            ->where('r.user = :user')
-            ->getDQL();
-
-        /** @var list<Article> */
-        return $this->createQueryBuilder('a')
-            ->where("a.id NOT IN ({$subDql})")
-            ->setParameter('user', $user)
-            ->getQuery()
-            ->getResult();
-    }
-
     public function findWithoutTranslations(int $limit): array
     {
         /** @var list<Article> */
