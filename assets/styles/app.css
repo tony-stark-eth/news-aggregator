@@ -1,3 +1,8 @@
+/* The hidden attribute wins over display utilities and daisyUI (`.menu li` is display: flex) */
+[hidden] {
+    display: none !important;
+}
+
 /* Article read/unread visual distinction */
 /*
  * Read state of an article card (docs/ux/audit-2026-12.md, UX-10): unread is a dot and a bold title, read a
