@@ -5,7 +5,7 @@
     } %}
 {% else %}
     <div class="overflow-x-auto rounded-box border border-base-300 bg-base-100">
-        <table class="table table-sm table-fixed w-full min-w-[48rem]">
+        <table class="table table-stack table-sm md:table-fixed w-full md:min-w-[48rem]">
             <thead>
                 <tr class="text-secondary">
                     <th class="w-36">Time</th>
@@ -19,14 +19,14 @@
             <tbody>
                 {% for log in logs %}
                     <tr>
-                        <td class="font-mono text-xs whitespace-nowrap"><time datetime="{{ log.sentAt|date('c') }}">{{ log.sentAt|date('Y-m-d H:i') }}</time></td>
-                        <td class="truncate" title="{{ log.alertRule.name }}">{{ log.alertRule.name }}</td>
-                        <td class="truncate">
+                        <td data-label="Time" class="font-mono text-xs whitespace-nowrap"><time datetime="{{ log.sentAt|date('c') }}">{{ log.sentAt|date('Y-m-d H:i') }}</time></td>
+                        <td data-label="Alert rule" class="md:truncate" title="{{ log.alertRule.name }}">{{ log.alertRule.name }}</td>
+                        <td data-cell="primary" class="md:truncate">
                             <a href="{{ log.article.url }}" target="_blank" rel="noopener" class="link link-hover" title="{{ log.article.title }}">{{ log.article.title }}</a>
                         </td>
-                        <td><span class="font-mono text-xs">{{ log.matchType }}</span></td>
-                        <td class="font-mono text-xs">{{ log.aiSeverity ?? '–' }}</td>
-                        <td>
+                        <td data-label="Match"><span class="font-mono text-xs">{{ log.matchType }}</span></td>
+                        <td data-label="Severity" class="font-mono text-xs">{{ log.aiSeverity ?? '–' }}</td>
+                        <td data-label="Status">
                             {% if log.deliveryStatus.value == 'sent' %}
                                 <span class="inline-flex items-center gap-1.5 font-mono text-xs"><span class="h-2 w-2 rounded-full bg-success" aria-hidden="true"></span>sent</span>
                             {% elseif log.deliveryStatus.value == 'skipped' %}

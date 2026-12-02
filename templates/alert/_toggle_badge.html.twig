@@ -2,8 +2,9 @@
         hx-headers='{"X-CSRF-Token": "{{ csrf_token('toggle_alert_rule') }}"}'
         hx-target="this"
         hx-swap="outerHTML"
-        class="btn btn-ghost btn-xs"
-        title="Click to {{ rule.enabled ? 'disable' : 'enable' }}">
+        class="btn btn-ghost btn-xs h-11 lg:h-6 min-h-0 -mx-2 px-2"
+        title="Click to {{ rule.enabled ? 'disable' : 'enable' }}"
+        aria-label="{{ rule.enabled ? 'Enabled, click to disable' : 'Disabled, click to enable' }}">
     {% if rule.enabled %}
         <span class="badge badge-success badge-sm">yes</span>
     {% else %}

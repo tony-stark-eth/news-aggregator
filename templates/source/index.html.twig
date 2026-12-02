@@ -3,19 +3,19 @@
 {% block title %}Sources — News Aggregator{% endblock %}
 
 {% block body %}
-    <div class="flex justify-between items-center mb-6">
+    <div class="flex flex-wrap justify-between items-center gap-3 mb-6">
         <h1 class="text-2xl font-bold">Feed Sources</h1>
-        <div class="flex gap-2">
-            <a href="{{ path('app_sources_export_opml') }}" class="btn btn-ghost btn-sm">Export OPML</a>
-            <a href="{{ path('app_sources_import_opml') }}" class="btn btn-ghost btn-sm">Import OPML</a>
+        <div class="flex flex-wrap gap-2">
+            <a href="{{ path('app_sources_export_opml') }}" class="btn btn-ghost btn-sm h-11 lg:h-8">Export OPML</a>
+            <a href="{{ path('app_sources_import_opml') }}" class="btn btn-ghost btn-sm h-11 lg:h-8">Import OPML</a>
             <span id="fetch-all-btn">
                 <button hx-post="{{ path('app_sources_fetch_all') }}"
                         hx-headers='{"X-CSRF-Token": "{{ csrf_token('fetch_all_sources') }}"}'
                         hx-target="#fetch-all-btn"
                         hx-swap="innerHTML"
-                        class="btn btn-secondary btn-sm">Fetch All</button>
+                        class="btn btn-secondary btn-sm h-11 lg:h-8">Fetch All</button>
             </span>
-            <a href="{{ path('app_sources_new') }}" class="btn btn-primary btn-sm">New Source</a>
+            <a href="{{ path('app_sources_new') }}" class="btn btn-primary btn-sm h-11 lg:h-8">New Source</a>
         </div>
     </div>
 
@@ -27,7 +27,7 @@
         } %}
     {% else %}
         <div class="overflow-x-auto">
-            <table class="table table-zebra">
+            <table class="table table-stack" data-testid="sources-table">
                 <thead>
                     <tr>
                         <th>Name</th>
@@ -39,77 +39,79 @@
                         <th>Interval</th>
                         <th>Enabled</th>
                         <th>Full text</th>
-                        <th>Actions</th>
+                        <th data-cell="actions"><span class="sr-only">Actions</span></th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for source in sources %}
                         <tr>
-                            <td>
+                            <td data-cell="primary">
                                 <div class="font-bold">{{ source.name }}</div>
-                                <div class="text-xs text-base-content/50 truncate max-w-xs">{{ source.feedUrl }}</div>
+                                <div class="text-xs text-secondary truncate max-w-full md:max-w-xs">{{ source.feedUrl }}</div>
                             </td>
-                            <td>
+                            <td data-label="Category">
                                 <span class="badge badge-sm" style="background-color: {{ source.category.color }}; color: {{ source.category.color|contrast_text_color }};">
                                     {{ source.category.name }}
                                 </span>
                             </td>
-                            <td>
+                            <td data-label="Health"{% if source.lastErrorMessage %} data-cell="wide"{% endif %}>
                                 {% include 'components/_source_health_badge.html.twig' with { health: source.healthStatus.value } %}
                                 {% if source.lastErrorMessage %}
-                                    <div class="collapse collapse-arrow bg-base-200 mt-1">
+                                    <div class="collapse collapse-arrow bg-base-200 mt-1 w-full md:w-auto">
                                         <input type="checkbox" class="min-h-0" />
-                                        <div class="collapse-title min-h-0 py-1 px-2 text-xs text-error">
+                                        <div class="collapse-title min-h-0 py-1 px-2 text-xs text-error md:whitespace-nowrap">
                                             Last error{% if source.lastErrorAt %} <time datetime="{{ source.lastErrorAt|date('c') }}" class="timeago">{{ source.lastErrorAt|date('Y-m-d H:i') }}</time>{% endif %}
                                         </div>
                                         <div class="collapse-content px-2">
-                                            <p class="text-xs text-base-content/70 break-all">{{ source.lastErrorMessage }}</p>
+                                            <p class="text-xs text-secondary break-all">{{ source.lastErrorMessage }}</p>
                                         </div>
                                     </div>
                                 {% endif %}
                             </td>
-                            <td>
+                            <td data-label="Success rate">
                                 {% set rate = source.successRate %}
                                 {% if rate is not null %}
                                     {% set total = source.successCount + source.failureCount %}
-                                    <span class="badge badge-sm {% if rate >= 90 %}badge-success{% elseif rate >= 70 %}badge-warning{% else %}badge-error{% endif %}">
-                                        {{ rate }}% ({{ source.successCount }}/{{ total }})
+                                    <span class="inline-flex items-center gap-1.5 whitespace-nowrap">
+                                        <span class="badge badge-sm {% if rate >= 90 %}badge-success{% elseif rate >= 70 %}badge-warning{% else %}badge-error{% endif %}"
+                                              title="{{ source.successCount }} of {{ total }} fetches succeeded" data-testid="success-rate">{{ rate }}%</span>
+                                        <span class="text-xs text-secondary">{{ source.successCount }}/{{ total }}</span>
                                     </span>
                                 {% else %}
                                     <span class="badge badge-ghost badge-sm">no data</span>
                                 {% endif %}
                             </td>
-                            <td>
+                            <td data-label="Reliability">
                                 {% if source.reliabilityWeight is not null %}
                                     <span class="badge badge-info badge-sm">{{ source.reliabilityWeight }}</span>
                                 {% else %}
-                                    <span class="text-base-content/30">default</span>
+                                    <span class="text-secondary">default</span>
                                 {% endif %}
                             </td>
-                            <td>
+                            <td data-label="Last fetched">
                                 {% if source.lastFetchedAt %}
                                     <time datetime="{{ source.lastFetchedAt|date('c') }}" class="timeago">{{ source.lastFetchedAt|date('Y-m-d H:i') }}</time>
                                 {% elseif source.enabled %}
                                     <span class="badge badge-warning badge-sm">Never fetched</span>
                                 {% else %}
-                                    <span class="text-base-content/30">never</span>
+                                    <span class="text-secondary">never</span>
                                 {% endif %}
                             </td>
-                            <td>
+                            <td data-label="Interval">
                                 {% if source.fetchIntervalMinutes %}
                                     <span class="badge badge-info badge-sm">{{ source.fetchIntervalMinutes }}m</span>
                                 {% else %}
-                                    <span class="text-base-content/30">default</span>
+                                    <span class="text-secondary">default</span>
                                 {% endif %}
                             </td>
-                            <td>
+                            <td data-label="Enabled">
                                 {% if source.enabled %}
                                     <span class="badge badge-success badge-sm">yes</span>
                                 {% else %}
                                     <span class="badge badge-ghost badge-sm">no</span>
                                 {% endif %}
                             </td>
-                            <td>
+                            <td data-label="Full text">
                                 {% if source.fullTextEnabled %}
                                     <span class="badge badge-success badge-sm">on</span>
                                 {% elseif source.fullTextDisabledAt %}
@@ -118,21 +120,21 @@
                                     <span class="badge badge-ghost badge-sm">off</span>
                                 {% endif %}
                             </td>
-                            <td class="flex gap-1">
-                                <a href="{{ path('app_sources_edit', {id: source.id}) }}" class="btn btn-ghost btn-xs">Edit</a>
+                            <td data-cell="actions" class="whitespace-nowrap">
+                                <a href="{{ path('app_sources_edit', {id: source.id}) }}" class="btn btn-ghost btn-xs h-11 lg:h-6 min-h-0 px-3">Edit</a>
                                 <span id="fetch-btn-{{ source.id }}">
                                     <button hx-post="{{ path('app_sources_fetch', {id: source.id}) }}"
                                             hx-headers='{"X-CSRF-Token": "{{ csrf_token('trigger_fetch_source') }}"}'
                                             hx-target="#fetch-btn-{{ source.id }}"
                                             hx-swap="innerHTML"
-                                            class="btn btn-ghost btn-xs text-info">Fetch</button>
+                                            class="btn btn-ghost btn-xs h-11 lg:h-6 min-h-0 px-3 text-info">Fetch</button>
                                 </span>
                                 <button hx-post="{{ path('app_sources_delete', {id: source.id}) }}"
                                         hx-headers='{"X-CSRF-Token": "{{ csrf_token('delete_source') }}"}'
                                         hx-confirm="Delete this source?"
                                         hx-target="closest tr"
                                         hx-swap="outerHTML swap:300ms"
-                                        class="btn btn-ghost btn-xs text-error">Delete</button>
+                                        class="btn btn-ghost btn-xs h-11 lg:h-6 min-h-0 px-3 text-error">Delete</button>
                             </td>
                         </tr>
                     {% endfor %}

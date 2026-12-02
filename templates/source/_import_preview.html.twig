@@ -24,7 +24,7 @@
 
     {% if preview.feeds is not empty %}
         <div class="overflow-x-auto rounded-lg border border-base-300">
-            <table class="table table-sm table-fixed w-full">
+            <table class="table table-stack table-sm md:table-fixed w-full">
                 <thead>
                     <tr class="text-secondary">
                         <th class="w-[32%]">Feed</th>
@@ -36,10 +36,10 @@
                 <tbody>
                     {% for feed in preview.feeds %}
                         <tr data-import-feed="{{ feed.status }}">
-                            <td class="truncate" title="{{ feed.name }}">{{ feed.name }}</td>
-                            <td class="truncate">{{ feed.category }}</td>
-                            <td class="truncate font-mono text-xs text-secondary" title="{{ feed.feedUrl }}">{{ feed.feedUrl }}</td>
-                            <td class="whitespace-nowrap">
+                            <td data-cell="primary" class="md:truncate" title="{{ feed.name }}">{{ feed.name }}</td>
+                            <td data-label="Category" class="md:truncate">{{ feed.category }}</td>
+                            <td data-label="URL" data-cell="wide" class="break-all md:break-normal md:truncate font-mono text-xs text-secondary" title="{{ feed.feedUrl }}">{{ feed.feedUrl }}</td>
+                            <td data-label="Result" class="whitespace-nowrap">
                                 {% if feed.isNew %}
                                     <span class="inline-flex items-center gap-1.5 text-success"><span class="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true"></span>new</span>
                                 {% elseif feed.status == 'existing' %}

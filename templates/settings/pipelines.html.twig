@@ -2,18 +2,18 @@
 {% block title %}Pipeline Status{% endblock %}
 {% block body %}
     <div class="flex items-center gap-3 mb-6">
-        <a href="{{ path('app_settings') }}" class="btn btn-ghost btn-sm">
+        <a href="{{ path('app_settings') }}" class="btn btn-ghost btn-sm h-11 lg:h-8">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>
         </a>
         <h1 class="text-2xl font-bold">Pipeline Status</h1>
     </div>
 
-    <div class="grid gap-6 max-w-4xl">
+    <div class="grid grid-cols-1 gap-6 max-w-4xl min-w-0">
 
         {# ── Feed Fetch Pipeline ── #}
         <div class="collapse collapse-arrow bg-base-100 shadow-sm" tabindex="0">
             <input type="checkbox" checked />
-            <div class="collapse-title text-lg font-semibold flex items-center gap-2">
+            <div class="collapse-title text-lg font-semibold flex flex-wrap items-center gap-2 pr-10">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-info" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 5c7.18 0 13 5.82 13 13M6 11c4 0 7 3 7 7m-6-1a1 1 0 110-2 1 1 0 010 2z" /></svg>
                 Feed Fetch Pipeline
                 {% if feedStats.failing > 0 %}
@@ -24,7 +24,7 @@
                     <span class="badge badge-success badge-sm">healthy</span>
                 {% endif %}
             </div>
-            <div class="collapse-content">
+            <div class="collapse-content min-w-0">
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
                     {% include 'components/_stat_widget.html.twig' with {label: 'Total Sources', value: feedStats.total, color: 'base-content'} %}
                     {% include 'components/_stat_widget.html.twig' with {label: 'Enabled', value: feedStats.enabled, color: 'success'} %}
@@ -34,7 +34,7 @@
 
                 {% if sources|length > 0 %}
                     <div class="overflow-x-auto">
-                        <table class="table table-xs">
+                        <table class="table table-stack table-xs">
                             <thead>
                                 <tr>
                                     <th>Source</th>
@@ -48,41 +48,41 @@
                             <tbody>
                                 {% for source in sources %}
                                     <tr class="{{ source.healthStatus.value in ['failing', 'degraded'] ? 'bg-error/5' : '' }}">
-                                        <td>
+                                        <td data-cell="primary">
                                             <div class="font-medium">{{ source.name }}</div>
-                                            <div class="text-xs text-base-content/50 truncate max-w-48">{{ source.feedUrl }}</div>
+                                            <div class="text-xs text-secondary truncate max-w-full md:max-w-48">{{ source.feedUrl }}</div>
                                         </td>
-                                        <td>
+                                        <td data-label="Status">
                                             {% include 'components/_source_health_badge.html.twig' with {health: source.healthStatus.value} %}
                                             {% if not source.enabled %}
                                                 <span class="badge badge-ghost badge-xs ml-1">off</span>
                                             {% endif %}
                                         </td>
-                                        <td class="text-xs">
+                                        <td data-label="Last fetch" class="text-xs">
                                             {% if source.lastFetchedAt %}
                                                 {{ source.lastFetchedAt|date('M j, H:i') }}
                                             {% else %}
-                                                <span class="text-base-content/40">never</span>
+                                                <span class="text-secondary">never</span>
                                             {% endif %}
                                         </td>
-                                        <td>
+                                        <td data-label="Errors" data-cell="wide">
                                             {% if source.errorCount > 0 %}
                                                 <span class="text-error font-medium">{{ source.errorCount }}</span>
                                                 {% if source.lastErrorMessage %}
-                                                    <div class="text-xs text-error/70 truncate max-w-48" title="{{ source.lastErrorMessage }}">{{ source.lastErrorMessage|length > 60 ? source.lastErrorMessage|slice(0, 60) ~ '...' : source.lastErrorMessage }}</div>
+                                                    <div class="text-xs text-error break-words md:truncate md:max-w-48" title="{{ source.lastErrorMessage }}">{{ source.lastErrorMessage|length > 60 ? source.lastErrorMessage|slice(0, 60) ~ '...' : source.lastErrorMessage }}</div>
                                                 {% endif %}
                                             {% else %}
-                                                <span class="text-base-content/40">0</span>
+                                                <span class="text-secondary">0</span>
                                             {% endif %}
                                         </td>
-                                        <td>
+                                        <td data-label="Success rate">
                                             {% if source.successRate is not null %}
                                                 <span class="{{ source.successRate >= 90 ? 'text-success' : (source.successRate >= 70 ? 'text-warning' : 'text-error') }}">{{ source.successRate }}%</span>
                                             {% else %}
-                                                <span class="text-base-content/40">n/a</span>
+                                                <span class="text-secondary">n/a</span>
                                             {% endif %}
                                         </td>
-                                        <td class="text-xs">{{ source.fetchIntervalMinutes ? source.fetchIntervalMinutes ~ 'min' : 'default' }}</td>
+                                        <td data-label="Interval" class="text-xs">{{ source.fetchIntervalMinutes ? source.fetchIntervalMinutes ~ 'min' : 'default' }}</td>
                                     </tr>
                                 {% endfor %}
                             </tbody>
@@ -97,7 +97,7 @@
         {# ── Full-Text Fetch Pipeline ── #}
         <div class="collapse collapse-arrow bg-base-100 shadow-sm" tabindex="0">
             <input type="checkbox" checked />
-            <div class="collapse-title text-lg font-semibold flex items-center gap-2">
+            <div class="collapse-title text-lg font-semibold flex flex-wrap items-center gap-2 pr-10">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-info" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
                 Full-Text Fetch Pipeline
                 {% if fullTextStats.failed > 0 %}
@@ -106,7 +106,7 @@
                     <span class="badge badge-success badge-sm">healthy</span>
                 {% endif %}
             </div>
-            <div class="collapse-content">
+            <div class="collapse-content min-w-0">
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
                     {% include 'components/_stat_widget.html.twig' with {label: 'Total Articles', value: fullTextStats.total, color: 'base-content'} %}
                     {% include 'components/_stat_widget.html.twig' with {label: 'Fetched', value: fullTextStats.fetched, color: 'success'} %}
@@ -122,7 +122,7 @@
 
                 {% if fullTextStats.total > 0 %}
                     <progress class="progress progress-success w-full" value="{{ fullTextStats.fetched }}" max="{{ fullTextStats.total }}"></progress>
-                    <div class="text-xs text-base-content/50 mt-1">
+                    <div class="text-xs text-secondary mt-1">
                         {{ fullTextStats.fetched }} of {{ fullTextStats.total }} articles have full-text content
                     </div>
                 {% endif %}
@@ -132,7 +132,7 @@
         {# ── AI Enrichment Pipeline ── #}
         <div class="collapse collapse-arrow bg-base-100 shadow-sm" tabindex="0">
             <input type="checkbox" checked />
-            <div class="collapse-title text-lg font-semibold flex items-center gap-2">
+            <div class="collapse-title text-lg font-semibold flex flex-wrap items-center gap-2 pr-10">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-info" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
                 AI Enrichment Pipeline
                 {% if enrichQueueDepth > 0 %}
@@ -141,7 +141,7 @@
                     <span class="badge badge-success badge-sm">idle</span>
                 {% endif %}
             </div>
-            <div class="collapse-content">
+            <div class="collapse-content min-w-0">
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
                     {% include 'components/_stat_widget.html.twig' with {label: 'Total Articles', value: enrichmentStats.total, color: 'base-content'} %}
                     {% include 'components/_stat_widget.html.twig' with {label: 'AI Enriched', value: enrichmentStats.ai, color: 'success'} %}
@@ -157,7 +157,7 @@
 
                 {% if enrichmentStats.total > 0 %}
                     <progress class="progress progress-info w-full" value="{{ enrichmentStats.ai + enrichmentStats.rule_based }}" max="{{ enrichmentStats.total }}"></progress>
-                    <div class="text-xs text-base-content/50 mt-1">
+                    <div class="text-xs text-secondary mt-1">
                         {{ enrichmentStats.ai + enrichmentStats.rule_based }} of {{ enrichmentStats.total }} articles enriched
                     </div>
                 {% endif %}
@@ -165,7 +165,7 @@
                 {% if modelStats.count > 0 %}
                     <h4 class="font-semibold mt-4 mb-2">Model Usage</h4>
                     <div class="overflow-x-auto">
-                        <table class="table table-xs">
+                        <table class="table table-stack table-xs">
                             <thead>
                                 <tr>
                                     <th>Model</th>
@@ -177,10 +177,10 @@
                             <tbody>
                                 {% for modelId, modelStat in modelStats %}
                                     <tr>
-                                        <td class="font-mono text-xs">{{ modelId }}</td>
-                                        <td class="text-success">{{ modelStat.accepted }}</td>
-                                        <td class="text-error">{{ modelStat.rejected }}</td>
-                                        <td>
+                                        <td data-cell="primary" class="font-mono text-xs break-all">{{ modelId }}</td>
+                                        <td data-label="Accepted" class="text-success">{{ modelStat.accepted }}</td>
+                                        <td data-label="Rejected" class="text-error">{{ modelStat.rejected }}</td>
+                                        <td data-label="Acceptance rate">
                                             {% set rate = (modelStat.acceptanceRate * 100)|round(1) %}
                                             <span class="{{ rate >= 80 ? 'text-success' : (rate >= 50 ? 'text-warning' : 'text-error') }}">{{ rate }}%</span>
                                         </td>
@@ -190,7 +190,7 @@
                         </table>
                     </div>
                 {% else %}
-                    <div class="text-sm text-base-content/50 mt-4">No model quality data recorded yet.</div>
+                    <div class="text-sm text-secondary mt-4">No model quality data recorded yet.</div>
                 {% endif %}
             </div>
         </div>
@@ -198,7 +198,7 @@
         {# ── Embedding Pipeline ── #}
         <div class="collapse collapse-arrow bg-base-100 shadow-sm" tabindex="0">
             <input type="checkbox" checked />
-            <div class="collapse-title text-lg font-semibold flex items-center gap-2">
+            <div class="collapse-title text-lg font-semibold flex flex-wrap items-center gap-2 pr-10">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-info" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4" /></svg>
                 Embedding Pipeline
                 {% if embeddingStats.with_embedding > 0 %}
@@ -207,8 +207,8 @@
                     <span class="badge badge-ghost badge-sm">inactive</span>
                 {% endif %}
             </div>
-            <div class="collapse-content">
-                <div class="text-sm text-base-content/70 mb-3">
+            <div class="collapse-content min-w-0">
+                <div class="text-sm text-secondary mb-3">
                     Model: <code class="font-mono">{{ embeddingModel }}</code>
                     · {{ backgroundQueueDepth }} embedding and sentiment jobs queued
                 </div>
@@ -220,7 +220,7 @@
 
                 {% if embeddingStats.total > 0 %}
                     <progress class="progress progress-accent w-full" value="{{ embeddingStats.with_embedding }}" max="{{ embeddingStats.total }}"></progress>
-                    <div class="text-xs text-base-content/50 mt-1">
+                    <div class="text-xs text-secondary mt-1">
                         {% if embeddingStats.with_embedding == 0 %}
                             No embeddings generated. Embedding model may not be configured or available.
                         {% else %}
@@ -239,7 +239,7 @@
         {# ── Sentiment Pipeline ── #}
         <div class="collapse collapse-arrow bg-base-100 shadow-sm" tabindex="0">
             <input type="checkbox" checked />
-            <div class="collapse-title text-lg font-semibold flex items-center gap-2">
+            <div class="collapse-title text-lg font-semibold flex flex-wrap items-center gap-2 pr-10">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-warning" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                 Sentiment Pipeline
                 {% if sentimentStats.scored > 0 %}
@@ -248,7 +248,7 @@
                     <span class="badge badge-ghost badge-sm">inactive</span>
                 {% endif %}
             </div>
-            <div class="collapse-content">
+            <div class="collapse-content min-w-0">
                 <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
                     {% include 'components/_stat_widget.html.twig' with {label: 'Total Articles', value: sentimentStats.total, color: 'base-content'} %}
                     {% include 'components/_stat_widget.html.twig' with {label: 'Scored', value: sentimentStats.scored, color: 'success'} %}
@@ -257,7 +257,7 @@
 
                 {% if sentimentStats.total > 0 %}
                     <progress class="progress progress-warning w-full" value="{{ sentimentStats.scored }}" max="{{ sentimentStats.total }}"></progress>
-                    <div class="text-xs text-base-content/50 mt-1">
+                    <div class="text-xs text-secondary mt-1">
                         {% if sentimentStats.scored == 0 %}
                             No articles scored yet. The backfill (<code>app:backfill-sentiment</code>) scores them every two minutes.
                         {% else %}
@@ -265,7 +265,7 @@
                         {% endif %}
                     </div>
                     {% if sentimentStats.unscored > 0 %}
-                        <div class="text-xs text-base-content/50 mt-1">
+                        <div class="text-xs text-secondary mt-1">
                             {{ sentimentStats.waiting }} unscored articles wait for the backfill (every two minutes);
                             {{ sentimentStats.unscored - sentimentStats.waiting }} contain no sentiment words.
                         </div>

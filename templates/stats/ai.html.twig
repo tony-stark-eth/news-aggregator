@@ -6,23 +6,23 @@
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
         <div class="card bg-base-200 shadow-sm">
             <div class="card-body p-4">
-                <h3 class="text-sm font-semibold text-base-content/70">Primary Model</h3>
+                <h3 class="text-sm font-semibold text-secondary">Primary Model</h3>
                 <p class="font-mono text-sm">{{ primaryModel }}</p>
             </div>
         </div>
 
         <div class="card bg-base-200 shadow-sm">
             <div class="card-body p-4">
-                <h3 class="text-sm font-semibold text-base-content/70">Paid Fallback</h3>
+                <h3 class="text-sm font-semibold text-secondary">Paid Fallback</h3>
                 <p class="font-mono text-sm">{{ paidFallbackModel ?: 'Not configured' }}</p>
             </div>
         </div>
 
         <div class="card bg-base-200 shadow-sm">
             <div class="card-body p-4">
-                <h3 class="text-sm font-semibold text-base-content/70">Blocked Models</h3>
+                <h3 class="text-sm font-semibold text-secondary">Blocked Models</h3>
                 {% if blockedModels is empty %}
-                    <p class="text-sm text-base-content/50">None</p>
+                    <p class="text-sm text-secondary">None</p>
                 {% else %}
                     <div class="flex flex-wrap gap-1 mt-1">
                         {% for model in blockedModels %}
@@ -56,7 +56,7 @@
         <div class="alert alert-info mb-6">No {{ title|lower }} model quality data yet.</div>
     {% else %}
         <div class="overflow-x-auto mb-8">
-            <table class="table table-zebra">
+            <table class="table table-stack">
                 <thead>
                     <tr>
                         <th>Model</th>
@@ -68,10 +68,10 @@
                 <tbody>
                     {% for model, data in stats %}
                         <tr>
-                            <td class="font-mono text-sm">{{ model }}</td>
-                            <td>{{ data.accepted }}</td>
-                            <td>{{ data.rejected }}</td>
-                            <td>
+                            <td data-cell="primary" class="font-mono text-sm break-all">{{ model }}</td>
+                            <td data-label="Accepted">{{ data.accepted }}</td>
+                            <td data-label="Rejected">{{ data.rejected }}</td>
+                            <td data-label="Rate">
                                 <div class="flex items-center gap-2">
                                     <progress class="progress {{ data.acceptanceRate > 0.7 ? 'progress-success' : (data.acceptanceRate > 0.4 ? 'progress-warning' : 'progress-error') }} w-20" value="{{ (data.acceptanceRate * 100)|round }}" max="100"></progress>
                                     <span class="text-sm">{{ (data.acceptanceRate * 100)|round(1) }}%</span>

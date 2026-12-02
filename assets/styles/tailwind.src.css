@@ -47,3 +47,105 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/*
+ * Responsive table (docs/ux/audit-2026-12.md, UX-03, UX-04). Put .table-stack on a daisyUI .table:
+ * below md every row becomes a card with two columns of "label above value" tiles; the label comes
+ * from the cell's data-label. data-cell="primary" is the card title (no label, full width),
+ * data-cell="wide" a full-width tile for long values, data-cell="actions" the button row at the
+ * bottom (no label). From md it is a normal table whose actions column stays visible at the right
+ * edge while the table scrolls sideways.
+ */
+@layer components {
+    @media (max-width: 767.98px) {
+        .table-stack,
+        .table-stack tbody {
+            display: block;
+            width: 100%;
+            min-width: 0;
+        }
+
+        .table-stack thead {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+        }
+
+        .table-stack tr {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            margin-bottom: 0.75rem;
+            border: 1px solid oklch(var(--b3));
+            border-radius: var(--rounded-box, 1rem);
+            background-color: oklch(var(--b1));
+            overflow: hidden;
+        }
+
+        .table-stack td {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 0.25rem;
+            min-width: 0;
+            padding: 0.5rem 1rem;
+            overflow-wrap: anywhere;
+            border: 0;
+        }
+
+        .table-stack td::before {
+            content: attr(data-label);
+            font-size: 0.75rem;
+            line-height: 1rem;
+            color: oklch(var(--s));
+        }
+
+        .table-stack td[data-cell='primary'],
+        .table-stack td[data-cell='wide'],
+        .table-stack td[data-cell='actions'] {
+            grid-column: 1 / -1;
+        }
+
+        /* The title comes first, wherever its column is */
+        .table-stack td[data-cell='primary'] {
+            order: -1;
+            display: block;
+            padding-top: 0.75rem;
+            border-top: 0;
+        }
+
+        .table-stack td[data-cell='actions'] {
+            flex-direction: row;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem;
+            margin-top: 0.5rem;
+            padding: 0.25rem 0.5rem;
+            border-top: 1px solid oklch(var(--b3));
+            background-color: oklch(var(--b2) / 0.5);
+        }
+
+        .table-stack td[data-cell='primary']::before,
+        .table-stack td[data-cell='actions']::before,
+        .table-stack td:not([data-label])::before {
+            content: none;
+        }
+    }
+
+    @media (min-width: 768px) {
+        /* The sticky actions column needs an opaque background; the table gets the same */
+        .table-stack {
+            background-color: oklch(var(--b1));
+        }
+
+        .table-stack td[data-cell='actions'],
+        .table-stack th[data-cell='actions'] {
+            position: sticky;
+            right: 0;
+            background-color: oklch(var(--b1));
+            box-shadow: -1px 0 0 oklch(var(--b3));
+        }
+    }
+}

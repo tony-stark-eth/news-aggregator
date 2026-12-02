@@ -1,9 +1,9 @@
 {% extends 'base.html.twig' %}
 {% block title %}Digests{% endblock %}
 {% block body %}
-    <div class="flex justify-between items-center mb-6">
+    <div class="flex flex-wrap justify-between items-center gap-3 mb-6">
         <h1 class="text-2xl font-bold">Digest Configuration</h1>
-        <a href="{{ path('app_digests_new') }}" class="btn btn-primary btn-sm">New Digest Config</a>
+        <a href="{{ path('app_digests_new') }}" class="btn btn-primary btn-sm h-11 lg:h-8">New Digest Config</a>
     </div>
 
     {% if configs is empty %}
@@ -14,7 +14,7 @@
         } %}
     {% else %}
         <div class="overflow-x-auto mb-8">
-            <table class="table table-zebra">
+            <table class="table table-stack">
                 <thead>
                     <tr>
                         <th>Name</th>
@@ -22,40 +22,40 @@
                         <th>Categories</th>
                         <th>Limit</th>
                         <th>Last Run</th>
-                        <th>Actions</th>
+                        <th data-cell="actions"><span class="sr-only">Actions</span></th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for config in configs %}
                         <tr>
-                            <td class="font-bold">{{ config.name }}{% if not config.enabled %} <span class="badge badge-ghost badge-xs">off</span>{% endif %}</td>
-                            <td data-schedule-cell>
+                            <td data-cell="primary" class="font-bold">{{ config.name }}{% if not config.enabled %} <span class="badge badge-ghost badge-xs">off</span>{% endif %}</td>
+                            <td data-label="Schedule" data-cell="wide" data-schedule-cell>
                                 {% set schedule = digest_schedule(config.schedule) %}
                                 <span class="block text-base-content">{{ schedule.valid ? (schedule.description ?? 'Custom schedule') : 'Invalid schedule' }}</span>
                                 <span class="block font-mono text-xs text-secondary">{{ config.schedule }}</span>
                             </td>
-                            <td>{{ config.categories|join(', ') ?: 'All' }}</td>
-                            <td>{{ config.articleLimit }}</td>
-                            <td>
+                            <td data-label="Categories">{{ config.categories|join(', ') ?: 'All' }}</td>
+                            <td data-label="Limit">{{ config.articleLimit }}</td>
+                            <td data-label="Last run">
                                 {% if config.lastRunAt %}
                                     <time datetime="{{ config.lastRunAt|date('c') }}" class="timeago">{{ config.lastRunAt|date('Y-m-d H:i') }}</time>
                                 {% else %}
-                                    <span class="text-base-content/30">never</span>
+                                    <span class="text-secondary">never</span>
                                 {% endif %}
                             </td>
-                            <td class="flex gap-1">
-                                <a href="{{ path('app_digests_edit', {id: config.id}) }}" class="btn btn-ghost btn-xs">Edit</a>
+                            <td data-cell="actions" class="whitespace-nowrap">
+                                <a href="{{ path('app_digests_edit', {id: config.id}) }}" class="btn btn-ghost btn-xs h-11 lg:h-6 min-h-0 px-3">Edit</a>
                                 <button hx-post="{{ path('app_digests_trigger', {id: config.id}) }}"
                                         hx-headers='{"X-CSRF-Token": "{{ csrf_token('trigger_digest') }}"}'
                                         hx-target="this"
                                         hx-swap="outerHTML"
-                                        class="btn btn-ghost btn-xs text-info">Run Now</button>
+                                        class="btn btn-ghost btn-xs h-11 lg:h-6 min-h-0 px-3 text-info">Run Now</button>
                                 <button hx-post="{{ path('app_digests_delete', {id: config.id}) }}"
                                         hx-headers='{"X-CSRF-Token": "{{ csrf_token('delete_digest_config') }}"}'
                                         hx-confirm="Delete this digest configuration?"
                                         hx-target="closest tr"
                                         hx-swap="outerHTML swap:300ms"
-                                        class="btn btn-ghost btn-xs text-error">Delete</button>
+                                        class="btn btn-ghost btn-xs h-11 lg:h-6 min-h-0 px-3 text-error">Delete</button>
                             </td>
                         </tr>
                     {% endfor %}
@@ -81,15 +81,15 @@
     </div>
 
     {% if recentLogs is empty %}
-        <p class="text-base-content/50">No digests generated yet.</p>
+        <p class="text-secondary">No digests generated yet.</p>
     {% else %}
         <div class="flex flex-col gap-3">
             {% for log in recentLogs %}
                 <div class="collapse collapse-arrow bg-base-100 shadow-sm">
                     <input type="checkbox" />
-                    <div class="collapse-title flex items-center gap-3">
+                    <div class="collapse-title flex flex-wrap items-center gap-x-3 gap-y-1">
                         <span class="font-bold">{{ log.digestConfig.name }}</span>
-                        <time datetime="{{ log.generatedAt|date('c') }}" class="text-sm text-base-content/50 timeago">{{ log.generatedAt|date('Y-m-d H:i') }}</time>
+                        <time datetime="{{ log.generatedAt|date('c') }}" class="text-sm text-secondary timeago">{{ log.generatedAt|date('Y-m-d H:i') }}</time>
                         <span class="badge badge-sm">{{ log.articleCount }} articles</span>
                         {% if log.deliverySuccess %}
                             <span class="badge badge-success badge-sm">delivered</span>
@@ -102,9 +102,9 @@
                                         hx-headers='{"X-CSRF-Token": "{{ csrf_token('trigger_digest') }}"}'
                                         hx-target="this"
                                         hx-swap="outerHTML"
-                                        class="btn btn-ghost btn-xs text-warning">Retry</button>
+                                        class="btn btn-ghost btn-xs h-11 lg:h-6 min-h-0 px-3 text-warning">Retry</button>
                             {% endif %}
-                            <a href="{{ path('app_digests_log_view', {id: log.id}) }}" class="btn btn-ghost btn-xs">View</a>
+                            <a href="{{ path('app_digests_log_view', {id: log.id}) }}" class="btn btn-ghost btn-xs h-11 lg:h-6 min-h-0 px-3">View</a>
                         </div>
                     </div>
                     <div class="collapse-content">
