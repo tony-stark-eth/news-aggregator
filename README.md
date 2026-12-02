@@ -83,7 +83,7 @@ curl -o .env.local https://raw.githubusercontent.com/tony-stark-eth/news-aggrega
 
 # Edit .env.local:
 #   APP_SECRET and CADDY_MERCURE_JWT_SECRET   two random values, e.g. from "openssl rand -hex 32"
-#   APP_IMAGE=ghcr.io/tony-stark-eth/news-aggregator:latest   (uncomment the line)
+#   APP_IMAGE=ghcr.io/tony-stark-eth/news-aggregator:latest   (uncomment the line; amd64 and arm64)
 #   POSTGRES_PASSWORD and optionally OPENROUTER_API_KEY
 #   ADMIN_EMAIL: the account you sign in with
 
