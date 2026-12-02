@@ -1,33 +1,97 @@
 // Web Worker: boots php-wasm 8.5, unpacks the app bundle into MEMFS at /app and answers request messages.
 import { PHP, PHPRequestHandler, setPhpIniEntries } from '@php-wasm/universal';
 import { loadWebRuntime } from '@php-wasm/web';
-import { unzipSync } from 'fflate';
+import { Unzip, UnzipInflate } from 'fflate';
 
 type Req = { id: number; url: string; method?: string; headers?: Record<string, string>; body?: Uint8Array };
 
 const timings: Record<string, number> = {};
 const t = () => performance.now();
+let php: PHP | undefined;
+let appBytes = 0;
+
+/** Streams the app bundle into MEMFS at /app: each file is inflated and written while the zip downloads, so
+ * neither the whole zip nor all inflated files sit in the JS heap at once. */
+async function unpack(php: PHP, response: Response): Promise<void> {
+  // fflate calls back for many small files inside one push(); writing there nests too deep for the stack
+  const done: [string, Uint8Array][] = [];
+  const flush = () => {
+    for (const [path, data] of done.splice(0)) {
+      php.mkdir(path.slice(0, path.lastIndexOf('/')));
+      php.writeFile(path, data);
+      appBytes += data.length;
+    }
+  };
+  const unzip = new Unzip((file) => {
+    const path = `/app/${file.name}`;
+    if (file.name.endsWith('/')) return;
+    const chunks: Uint8Array[] = [];
+    file.ondata = (error, chunk, final) => {
+      if (error) throw error;
+      chunks.push(chunk);
+      if (!final) return;
+      let data = chunks[0] ?? new Uint8Array(0);
+      if (chunks.length > 1) {
+        data = new Uint8Array(chunks.reduce((size, c) => size + c.length, 0));
+        let offset = 0;
+        for (const c of chunks) { data.set(c, offset); offset += c.length; }
+      }
+      done.push([path, data]);
+    };
+    file.start();
+  });
+  unzip.register(UnzipInflate);
+  const reader = response.body!.getReader();
+  for (;;) {
+    const chunk = await reader.read();
+    if (chunk.done) break;
+    // Small slices keep the number of files finished within one push() low
+    for (let i = 0; i < chunk.value.length; i += 65536) {
+      unzip.push(chunk.value.subarray(i, i + 65536));
+      flush();
+    }
+  }
+  unzip.push(new Uint8Array(0), true);
+  flush();
+}
+
+/** Bytes held in MEMFS below a directory. */
+function treeBytes(php: PHP, dir: string): number {
+  if (!php.isDir(dir)) return 0;
+  let total = 0;
+  for (const name of php.listFiles(dir)) {
+    const path = `${dir}/${name}`;
+    total += php.isDir(path) ? treeBytes(php, path) : php.readFileAsBuffer(path).length;
+  }
+  return total;
+}
+
+function memory(): Record<string, number | null> {
+  const mb = (bytes: number) => Math.round(bytes / 1048576);
+  const heap = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize;
+  const module = php && Object.getOwnPropertySymbols(php)
+    .map((symbol) => (php as unknown as Record<symbol, { HEAPU8?: Uint8Array }>)[symbol])
+    .find((value) => value?.HEAPU8 instanceof Uint8Array);
+  return {
+    jsHeapMB: heap ? mb(heap) : null,
+    wasmMB: module?.HEAPU8 ? mb(module.HEAPU8.byteLength) : null,
+    appMB: mb(appBytes),
+    opcacheMB: php ? mb(treeBytes(php, '/internal/shared/opcache')) : null,
+  };
+}
 
 async function boot(): Promise<PHPRequestHandler> {
   const t0 = t();
   const [runtime, zip] = await Promise.all([
     loadWebRuntime('8.5', { extensions: ['intl'] }),
-    fetch('/build/app.zip').then((r) => r.arrayBuffer()),
+    fetch('/build/app.zip'),
   ]);
-  timings.runtimeAndZip = t() - t0;
-  const php = new PHP(runtime);
+  timings.runtime = t() - t0;
+  php = new PHP(runtime);
 
   const t1 = t();
-  const files = unzipSync(new Uint8Array(zip));
-  timings.unzip = t() - t1;
-  const t2 = t();
-  for (const [name, data] of Object.entries(files)) {
-    const path = `/app/${name}`;
-    if (name.endsWith('/')) { php.mkdir(path); continue; }
-    php.mkdir(path.slice(0, path.lastIndexOf('/')));
-    php.writeFile(path, data);
-  }
-  timings.writeVfs = t() - t2;
+  await unpack(php, zip);
+  timings.unpack = t() - t1;
 
   await setPhpIniEntries(php, { memory_limit: '512M', display_errors: '0', 'opcache.enable': '1' });
   timings.boot = t() - t0;
@@ -51,8 +115,7 @@ self.onmessage = async (event: MessageEvent<Req | { id: number; type: 'timings' 
     return;
   }
   if ('type' in msg) {
-    const memory = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize;
-    self.postMessage({ id: msg.id, timings, jsHeapMB: memory ? Math.round(memory / 1048576) : null });
+    self.postMessage({ id: msg.id, timings, ...memory() });
     return;
   }
   const a = t();

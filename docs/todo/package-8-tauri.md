@@ -129,3 +129,27 @@ SQLite; `scripts/node-poc.mjs` drives it in Node; `web/` runs it in a Web Worker
   builds the whole app).
 - Security note for later: the iframe has the same origin as the shell, so app pages could call
   `php_respond`; a separate origin for the shell would close that.
+
+## 8c step 5 result (2026-12-02): less memory, Android APK
+
+- Memory, all platforms: the worker streams `app.zip` into MEMFS (fflate `Unzip`, files written between pushes,
+  since fflate's callbacks nest too deep for the stack when files are written inside them), so neither the zip
+  nor all inflated files sit in the JS heap. `scripts/stage-tauri.sh` takes the php-wasm builds to ship: Linux
+  gets only Asyncify (WebKit has no JSPI), Android both. WebKitWebProcess under Xvfb: 1.15–1.26 GB → 0.60–0.66 GB.
+  Inside the worker: wasm heap 64–133 MB, app files 102 MB, opcache file cache 8–16 MB (`standalone.timings()`).
+  Boot is slower (unpack 2.5 s instead of 1.8 s in Chromium).
+- Android: `tauri/android.Dockerfile` (JDK 17, SDK platforms 36 + 37, NDK 29, Tauri CLI from npm) runs
+  `tauri android init` and `tauri android build --apk`, signs the APK with a throwaway key; 70 MB for x86_64.
+  `tauri/android-emulator.sh` boots a headless emulator (Android 16 image, KVM), installs, logs in and screenshots.
+  Login page after ~60 s in the emulator (incl. app start), login and dashboard work, mobile layout with tab bar.
+  PSS: WebView renderer 383–404 MB, app process 92–188 MB, so about 0.5 GB in all.
+- Android hands custom-scheme handlers no request body (wry builds every request with an empty body) and blocks
+  service workers on custom-scheme hosts. The shell therefore patches the app page after each load: XHR and
+  fetch put their body in a stash in the shell and send its id as `x-standalone-body`; a form post becomes a page
+  load with `__standalone_body=<id>`, which the relay turns back into the POST. The same path runs on Linux.
+- Tauri's IPC on Android goes through `postMessage` as JSON, so `php_respond` also takes the body as a JSON array.
+- The Tauri CLI refuses a `node_modules` folder in `frontendDist`: the runtime is staged under `php-wasm/` and the
+  handler maps `/node_modules/@php-wasm/web-8-5/` to it. It also always watches its config; root on this host
+  has no inotify instances left, so the build runs as a user of its own (the counter is per user ID).
+- Open: the page draws under Android's status bar (edge-to-edge; needs `viewport-fit=cover` and safe-area insets
+  in the app or a non-edge-to-edge window); a real device; aarch64 APK size; ICU data (30 MB) is still loaded.
