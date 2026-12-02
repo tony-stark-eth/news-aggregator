@@ -144,6 +144,7 @@ Copy `.env.example` to `.env.local` and adjust:
 | `FULL_TEXT_RATE_LIMIT_INTERVAL` | Rate limit sliding window (seconds) | `5` |
 | `RETENTION_ARTICLES` | Article retention period | `90` |
 | `RETENTION_LOGS` | Notification/digest log retention | `30` |
+| `SEARCH_REINDEX_DAILY` | Daily full search reindex (maintenance schedule) | `true` |
 
 ### Accounts
 
@@ -421,7 +422,7 @@ Two Symfony Scheduler schedules drive all recurring work. A schedule only runs w
 | Schedule | Transport | Tasks |
 |----------|-----------|-------|
 | `fetch` | `scheduler_fetch` | Every minute: queue a fetch for each enabled source whose interval (source, else category, else default) has passed |
-| `maintenance` | `scheduler_maintenance` | Daily `app:cleanup`, then daily `app:search-reindex`; every two minutes the embedding and sentiment backfills |
+| `maintenance` | `scheduler_maintenance` | Daily `app:cleanup`, then daily `app:search-reindex` (unless `SEARCH_REINDEX_DAILY=false`); every two minutes the sentiment backfill and, with `OPENROUTER_API_KEY`, the embedding backfill; every five minutes `app:process-digests` |
 
 The fetch schedule reads the sources and intervals at each run, so new sources and changed intervals count from the next minute; a source created or imported in the UI is fetched at once. The schedules keep their state in PostgreSQL (table `cache_items`), so intervals keep counting across the hourly worker restarts, container rebuilds and `cache:clear`. After downtime each task runs once, not once per missed interval. Keep exactly one consumer per schedule if you write your own compose file.
 

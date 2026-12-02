@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Shared\Scheduler;
 
+use App\Shared\AI\Service\AiAvailabilityInterface;
 use App\Shared\Scheduler\MaintenanceScheduleProvider;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -20,7 +21,7 @@ final class MaintenanceScheduleProviderTest extends TestCase
 {
     public function testScheduleRunsCleanupBeforeReindexTheBackfillsAndTheDigests(): void
     {
-        $schedule = new MaintenanceScheduleProvider(new ArrayAdapter())->getSchedule();
+        $schedule = $this->provider(new ArrayAdapter())->getSchedule();
 
         self::assertSame(
             [
@@ -36,7 +37,7 @@ final class MaintenanceScheduleProviderTest extends TestCase
 
     public function testCleanupAndReindexRunDailyTheBackfillsEveryTwoMinutesTheDigestsEveryFive(): void
     {
-        $schedule = new MaintenanceScheduleProvider(new ArrayAdapter())->getSchedule();
+        $schedule = $this->provider(new ArrayAdapter())->getSchedule();
 
         self::assertSame(
             ['every 1 day', 'every 1 day', 'every 2 minutes', 'every 2 minutes', 'every 5 minutes'],
@@ -51,7 +52,7 @@ final class MaintenanceScheduleProviderTest extends TestCase
     {
         $stateCache = new ArrayAdapter();
 
-        $schedule = new MaintenanceScheduleProvider($stateCache)->getSchedule();
+        $schedule = $this->provider($stateCache)->getSchedule();
 
         self::assertSame($stateCache, $schedule->getState());
         self::assertTrue($schedule->shouldProcessOnlyLastMissedRun());
@@ -69,7 +70,7 @@ final class MaintenanceScheduleProviderTest extends TestCase
 
         for ($hour = 0; $hour <= 25; ++$hour) {
             // A restarted worker starts with a new provider and a new generator
-            $generator = new MessageGenerator(new MaintenanceScheduleProvider($stateCache), 'maintenance', $clock);
+            $generator = new MessageGenerator($this->provider($stateCache), 'maintenance', $clock);
             foreach ($generator->getMessages() as $message) {
                 // The backfills run every two minutes and are left out here
                 if ($message instanceof RunCommandMessage && \in_array($message->input, ['app:cleanup', 'app:search-reindex'], true)) {
@@ -81,6 +82,36 @@ final class MaintenanceScheduleProviderTest extends TestCase
         }
 
         self::assertSame(['05 12:00 app:cleanup', '05 12:00 app:search-reindex'], $commands);
+    }
+
+    public function testStandaloneScheduleHasNoFullReindexAndNoEmbeddingBackfillWithoutAi(): void
+    {
+        $schedule = $this->provider(new ArrayAdapter(), aiAvailable: false, dailyReindex: false)->getSchedule();
+
+        self::assertSame(
+            ['app:cleanup', 'app:backfill-sentiment --limit=100 --max-queue-depth=100', 'app:process-digests'],
+            $this->extractCommandInputs($schedule->getRecurringMessages()),
+        );
+    }
+
+    public function testReindexStaysWithoutAiAndEmbeddingBackfillStaysWithoutReindex(): void
+    {
+        self::assertContains(
+            'app:search-reindex',
+            $this->extractCommandInputs($this->provider(new ArrayAdapter(), aiAvailable: false)->getSchedule()->getRecurringMessages()),
+        );
+        self::assertContains(
+            MaintenanceScheduleProvider::EMBED_BACKFILL,
+            $this->extractCommandInputs($this->provider(new ArrayAdapter(), dailyReindex: false)->getSchedule()->getRecurringMessages()),
+        );
+    }
+
+    private function provider(ArrayAdapter $stateCache, bool $aiAvailable = true, bool $dailyReindex = true): MaintenanceScheduleProvider
+    {
+        $aiAvailability = $this->createStub(AiAvailabilityInterface::class);
+        $aiAvailability->method('isAvailable')->willReturn($aiAvailable);
+
+        return new MaintenanceScheduleProvider($stateCache, $aiAvailability, $dailyReindex);
     }
 
     /**

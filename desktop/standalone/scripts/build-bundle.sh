@@ -38,6 +38,8 @@ MERCURE_JWT_SECRET=standalone-not-used-standalone-not-used
 OPENROUTER_API_KEY=
 NOTIFIER_CHATTER_DSN=null://null
 FULL_TEXT_FETCH_ENABLED=false
+# The index listener and app:cleanup keep the search index current; a daily full reindex is too heavy in WebAssembly
+SEARCH_REINDEX_DAILY=false
 EOF
 
 # 3. Bundle-only source patches (the real porting cost, see scripts/patches/*.sh).

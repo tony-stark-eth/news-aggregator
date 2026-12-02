@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Shared\Scheduler;
 
+use App\Shared\AI\Service\AiAvailabilityInterface;
 use Symfony\Component\Console\Messenger\RunCommandMessage;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Scheduler\Attribute\AsSchedule;
@@ -24,6 +25,9 @@ final readonly class MaintenanceScheduleProvider implements ScheduleProviderInte
     public function __construct(
         #[Autowire(service: 'scheduler_state.cache')]
         private CacheInterface $stateCache,
+        private AiAvailabilityInterface $aiAvailability,
+        #[Autowire('%env(bool:SEARCH_REINDEX_DAILY)%')]
+        private bool $dailyReindex = true,
     ) {
     }
 
@@ -40,16 +44,23 @@ final readonly class MaintenanceScheduleProvider implements ScheduleProviderInte
             RecurringMessage::every('1 day', new RunCommandMessage('app:cleanup')),
         );
 
-        $schedule->add(
-            RecurringMessage::every('1 day', new RunCommandMessage('app:search-reindex')),
-        );
+        // The Doctrine listener and app:cleanup keep the index current; the full reindex is a safety net that the
+        // standalone app (desktop/standalone, WebAssembly) cannot afford every day
+        if ($this->dailyReindex) {
+            $schedule->add(
+                RecurringMessage::every('1 day', new RunCommandMessage('app:search-reindex')),
+            );
+        }
 
         // Backfills as a trickle: a few jobs every two minutes, only while the background queue
         // has room, so live embeddings come first and the free embedding model is not rate
         // limited. On the free tier a full re-embed of ~17,000 articles takes about two days (#253).
-        $schedule->add(
-            RecurringMessage::every('2 minutes', new RunCommandMessage(self::EMBED_BACKFILL)),
-        );
+        // Without an API key every embedding fails, so the backfill would only wake the worker
+        if ($this->aiAvailability->isAvailable()) {
+            $schedule->add(
+                RecurringMessage::every('2 minutes', new RunCommandMessage(self::EMBED_BACKFILL)),
+            );
+        }
 
         $schedule->add(
             RecurringMessage::every('2 minutes', new RunCommandMessage(self::SENTIMENT_BACKFILL)),

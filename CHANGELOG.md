@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The standalone app runs the maintenance schedule (package 8c step 11): retention cleanup, digests and the sentiment backfill run in the app's consumer after all other messages. `SEARCH_REINDEX_DAILY=false` drops the daily full reindex (the index listener and `app:cleanup` keep the index current), and without `OPENROUTER_API_KEY` the schedule has no embedding backfill and digests use the rule-based summary without calling a model.
 - Without `OPENROUTER_API_KEY` and full text, new articles are marked enriched right away instead of queueing an enrichment job that could only fail through every AI model, and no embedding jobs are queued. An empty `MERCURE_URL` now drops Mercure updates (`OptionalHub`) instead of failing a request for each; the standalone app uses it (package 8c step 10).
 - The standalone Android app fetches feeds and keeps its data across starts (package 8c step 9): reqwest trusts the Mozilla root certificates on Android (the platform verifier needs JNI there), and the scheme handler logs to logcat (tag `standalone`); the emulator check fetches 12 feeds through the proxy and opens signed in after a force stop.
 - The standalone app fetches feeds without a server (package 8c step 8): PHP's HTTP requests run over `fetch()` in the web view, and those the web view refuses for CORS go through a proxy in the Tauri scheme handler (reqwest); the worker consumes the fetch schedule and the fetch queue itself, one message at a time between page requests.

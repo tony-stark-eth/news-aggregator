@@ -275,3 +275,17 @@ SQLite; `scripts/node-poc.mjs` drives it in Node; `web/` runs it in a Web Worker
 - Open: the maintenance schedule (retention cleanup, digests) is not consumed in the app; a daily full reindex
   would be heavy in WebAssembly, so it needs its own standalone schedule or a size check first.
 
+
+## 8c step 11 result (2026-12-02): maintenance in the app
+
+- The app's consumer takes `scheduler_maintenance` last, after the fetch schedule and the queues, so cleanup and
+  digests run only when nothing else waits.
+- `SEARCH_REINDEX_DAILY` (default `true`) drops the daily full reindex; the bundle sets it `false`. The index
+  listener indexes each persisted or updated article and `app:cleanup` removes expired ones from the index, so the
+  reindex was only a safety net, and a full one would block the WebAssembly worker for minutes.
+- Without an API key the schedule has no embedding backfill, and `DigestSummaryService` builds the rule-based digest
+  without trying the model chain (one failing request per model before). Servers without a key gain the same.
+- On a copy of the rebuilt bundle: `app:cleanup` ran on SQLite, `app:process-digests` queued both seeded digests and
+  the consumer generated them in under a second, rule-based; consuming `scheduler_maintenance` ran without an error.
+- Open: the daily tasks count from the first start (stateful schedule in `cache_items`), so a first cleanup happens a
+  day after installation; the app has no notifier transport, so a digest is only visible in the digest log.
