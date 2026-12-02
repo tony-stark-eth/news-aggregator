@@ -1,7 +1,20 @@
-{# Expects: article (Article entity), readArticleIds (optional array<int, true>), bookmarkedArticleIds (optional array<int, true>) #}
+{#
+    Article card (docs/ux/audit-2026-12.md, UX-08 to UX-11). Expects: article (Article entity), readArticleIds
+    (optional array<int, true>), bookmarkedArticleIds (optional array<int, true>).
+
+    Anatomy: source and time line, title, summary (3 lines), up to three keywords, then a footer with the tone and
+    score chips, the reader button and the bookmark. Unread cards have a dot and a bold title; read cards keep their
+    contrast (app.css). assets/ts/article-reader.ts opens the reader inline or, from 1280px, in the reader pane;
+    assets/ts/mercure-updates.ts and language-selector.ts find the parts by their data attributes.
+#}
 {% set is_read = readArticleIds is defined and article.id in readArticleIds|keys %}
 {% set is_bookmarked = bookmarkedArticleIds is defined and article.id in bookmarkedArticleIds|keys %}
-<div class="card bg-base-100 shadow-sm hover:shadow-md transition-shadow {{ is_read ? 'article-read' : 'article-unread' }}"
+{% set published = article.publishedAt ?? article.fetchedAt %}
+{% set has_full_text = article.contentFullHtml or article.contentFullText %}
+{% set tone = article_tone(article.sentimentScore) %}
+{% set reading_minutes = article.contentText|reading_time %}
+<article class="card bg-base-100 border border-base-300 {{ is_read ? 'article-read' : 'article-unread' }}"
+    data-article-card
     data-article-id="{{ article.id }}"
     data-enrichment-status="{{ article.enrichmentStatus ? article.enrichmentStatus.value : 'complete' }}"
     data-searchable="{{ article.title|lower }} {{ article.summary|default('')|lower }}"
@@ -10,71 +23,71 @@
     {% if article.translations is not null %}
         data-translations="{{ article.translations|json_encode|e('html_attr') }}"
     {% endif %}
+    aria-labelledby="article-title-{{ article.id }}"
 >
-    <div class="card-body p-4">
-        <div class="flex items-start gap-2">
-            <div class="flex-1 min-w-0">
-                <h3 class="card-title text-base">
-                    <a href="{{ article.url }}" target="_blank" rel="noopener" class="link link-hover article-link" data-article-id="{{ article.id }}" data-lang-title>
-                        {{ article.title }}
-                    </a>
-                </h3>
-                {% if article.summary %}
-                    <p class="text-sm text-base-content/70 mt-1" data-lang-summary>
-                        {{ article.summary }}
-                    </p>
-                {% endif %}
-                {% if article.keywords is not null and article.keywords is not empty %}
-                    <div class="flex flex-wrap gap-1 mt-1" data-lang-keywords>
-                        {% for keyword in article.keywords %}
-                            <span class="badge badge-outline badge-xs">{{ keyword }}</span>
-                        {% endfor %}
-                    </div>
-                {% endif %}
-            </div>
-            <div class="flex items-center gap-1">
-                {% include 'components/_bookmark_button.html.twig' with { article: article, isBookmarked: is_bookmarked } %}
-                {% if article.sentimentScore is not null and (article.sentimentScore >= 0.7 or article.sentimentScore <= -0.7) %}
-                    <div class="tooltip tooltip-left"
-                         data-tip="Sentiment: {{ article.sentimentScore > 0 ? '+' : '' }}{{ (article.sentimentScore * 100)|round }}%">
-                        <span class="text-sm">{{ article.sentimentScore >= 0.7 ? '☀️' : '⚡' }}</span>
-                    </div>
-                {% endif %}
-                {% if article.score %}
-                    {% set breakdown = score_breakdown(article) %}
-                    <div class="{{ breakdown ? 'tooltip tooltip-left' : '' }}"
-                         {% if breakdown %}data-tip="{{ (article.score * 100)|round }}% — Recency {{ breakdown.recency }}% | Category {{ breakdown.category }}% | Source {{ breakdown.source }}% | Enrichment {{ breakdown.enrichment }}%{{ article.sentimentScore is not null ? ' | Sentiment ' ~ (article.sentimentScore > 0 ? '+' : '') ~ (article.sentimentScore * 100)|round ~ '%' : '' }}"{% endif %}>
-                        <span class="inline-block w-2 h-2 rounded-full {{ article.score > 0.7 ? 'bg-primary' : (article.score > 0.4 ? 'bg-secondary' : 'bg-base-300') }}"></span>
-                    </div>
-                {% endif %}
-            </div>
-        </div>
-        {# Inline reader area — populated by htmx on "Read" click #}
-        <div class="article-content-area" id="article-content-{{ article.id }}"></div>
-        <div class="flex items-center gap-2 mt-2 text-xs">
-            <span class="badge badge-outline badge-sm max-w-[120px] truncate">{{ article.source.name }}</span>
+    <div class="card-body gap-0 p-4 lg:px-5">
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-secondary" data-card-meta>
+            <span class="unread-dot h-2 w-2 shrink-0 rounded-full bg-primary" aria-hidden="true"></span>
+            <span class="unread-label sr-only">Unread,</span>
+            <span class="max-w-[14rem] truncate font-medium text-base-content" data-card-source>{{ article.source.name }}</span>
             {% if article.category %}
-                <span class="badge badge-sm" style="background-color: {{ article.category.color }}; color: {{ article.category.color|contrast_text_color }};">{{ article.category.name }}</span>
+                <span class="inline-flex items-center gap-1" data-card-category>
+                    <span class="h-2 w-2 shrink-0 rounded-full" style="background-color: {{ article.category.color }};" aria-hidden="true" data-card-category-dot></span>
+                    <span data-card-category-name>{{ article.category.name }}</span>
+                </span>
             {% endif %}
-            <time datetime="{{ article.publishedAt ? article.publishedAt|date('c') : article.fetchedAt|date('c') }}" class="text-base-content/50 timeago">
-                {{ article.publishedAt ? article.publishedAt|date('Y-m-d H:i') : article.fetchedAt|date('Y-m-d H:i') }}
-            </time>
-            {% set reading_minutes = article.contentText|reading_time %}
-            {% if reading_minutes %}
-                <span class="text-base-content/50">{{ reading_minutes }} min read</span>
-            {% endif %}
-            {% if article.contentFullHtml or article.contentFullText %}
-                <button class="btn btn-xs btn-ghost text-info article-read-toggle"
-                        hx-get="{{ path('app_article_content', {id: article.id}) }}"
-                        hx-target="#article-content-{{ article.id }}"
-                        hx-swap="innerHTML"
-                        data-expanded="false"
-                        hx-on::before-request="if(this.dataset.expanded === 'true') { document.getElementById('article-content-{{ article.id }}').innerHTML = ''; this.dataset.expanded = 'false'; this.textContent = 'Read'; event.preventDefault(); return; } this.dataset.expanded = 'true'; this.textContent = 'Collapse';">
-                    Read
-                </button>
-            {% else %}
-                <a href="{{ article.url }}" target="_blank" rel="noopener" class="btn btn-xs btn-ghost text-info">Read on source →</a>
-            {% endif %}
+            <span class="inline-flex items-center gap-2 font-mono">
+                <time datetime="{{ published|date('c') }}" class="timeago">{{ published|date('Y-m-d H:i') }}</time>
+                {% if reading_minutes %}<span aria-hidden="true">·</span><span>{{ reading_minutes }} min</span>{% endif %}
+            </span>
         </div>
+
+        <h3 class="article-title mt-1.5 text-base leading-snug text-base-content" id="article-title-{{ article.id }}" data-card-title>
+            <a href="{{ article.url }}" target="_blank" rel="noopener" class="article-link hover:underline" data-article-id="{{ article.id }}" data-lang-title>{{ article.title }}</a>
+        </h3>
+
+        {% if article.summary %}
+            <p class="mt-1 text-sm leading-relaxed text-secondary line-clamp-3" data-lang-summary>{{ article.summary }}</p>
+        {% endif %}
+
+        {% if article.keywords is not null and article.keywords is not empty %}
+            <p class="mt-2 text-xs text-secondary" data-lang-keywords>
+                <span class="sr-only">Keywords: </span>{{ article.keywords|slice(0, 3)|join(' · ') }}
+            </p>
+        {% endif %}
+
+        <div class="article-card-footer mt-2 flex items-center gap-2" data-card-footer>
+            {% if tone %}
+                <span class="inline-flex items-center gap-1 h-6 px-2 rounded-full border text-xs font-medium whitespace-nowrap {{ tone.positive ? 'border-success text-success' : 'border-warning text-warning' }}"
+                      title="Tone of the article, from −1 (tense) to +1 (upbeat)" data-card-tone>
+                    {{ tone.label }} <span class="font-mono">{{ tone.value }}</span>
+                </span>
+            {% endif %}
+            {% if article.score is not null %}
+                {% set breakdown = score_breakdown(article) %}
+                <span class="inline-flex items-center gap-1 h-6 px-2 rounded-full border border-base-300 text-xs text-secondary whitespace-nowrap"
+                      {% if breakdown %}title="Recency {{ breakdown.recency }} · Category {{ breakdown.category }} · Source {{ breakdown.source }} · Enrichment {{ breakdown.enrichment }}"{% endif %}
+                      data-card-score>
+                    Score <span class="font-mono text-base-content" data-score-value>{{ (article.score * 100)|round }}</span>
+                </span>
+            {% endif %}
+
+            <div class="ml-auto flex items-center gap-1">
+                {% if has_full_text %}
+                    <button type="button"
+                            class="btn btn-ghost btn-sm h-11 lg:h-8 min-h-0 px-3 article-read-toggle"
+                            data-reader-open="{{ path('app_article_content', {id: article.id}) }}"
+                            aria-expanded="false"
+                            aria-controls="article-content-{{ article.id }}">Read</button>
+                {% else %}
+                    <a href="{{ article.url }}" target="_blank" rel="noopener"
+                       class="btn btn-ghost btn-sm h-11 lg:h-8 min-h-0 px-3 article-link" data-article-id="{{ article.id }}">Source <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" class="w-3.5 h-3.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8 4H5a1 1 0 00-1 1v10a1 1 0 001 1h10a1 1 0 001-1v-3M11 4h5v5M16 4l-7 7"/></svg><span class="sr-only">(opens in a new tab)</span></a>
+                {% endif %}
+                {% include 'components/_bookmark_button.html.twig' with { article: article, isBookmarked: is_bookmarked } %}
+            </div>
+        </div>
+
+        {# Inline reader below 1280px: article-reader.ts loads components/_article_content.html.twig here #}
+        <div class="article-content-area" id="article-content-{{ article.id }}"></div>
     </div>
-</div>
+</article>

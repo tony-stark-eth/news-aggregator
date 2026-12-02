@@ -26,7 +26,7 @@ function getPreference(): string {
 }
 
 function applyLanguage(lang: string): void {
-  const cards = document.querySelectorAll<HTMLElement>("[data-article-id]");
+  const cards = document.querySelectorAll<HTMLElement>("[data-article-card]");
 
   for (const card of cards) {
     const translationsRaw = card.dataset["translations"];
@@ -72,9 +72,11 @@ function applyLanguage(lang: string): void {
     // Swap keywords (only if translation has non-empty keywords)
     const keywordsEl = card.querySelector<HTMLElement>("[data-lang-keywords]");
     if (keywordsEl && translation?.keywords && translation.keywords.length > 0) {
-      keywordsEl.innerHTML = translation.keywords
-        .map((kw: string) => `<span class="badge badge-outline badge-xs">${kw}</span>`)
-        .join("");
+      // Same as the card: at most three, plain text (textContent, so a keyword cannot inject markup)
+      const label = document.createElement("span");
+      label.className = "sr-only";
+      label.textContent = "Keywords: ";
+      keywordsEl.replaceChildren(label, translation.keywords.slice(0, 3).join(" · "));
     }
   }
 

@@ -13,6 +13,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+#### Article card, mood control and reader pane (redesign stage 2)
+- New article card: source, category and time on top, then the title, a summary of up to three lines and at most three keywords as plain text. A footer shows the tone ("Upbeat +0.6", "Tense −0.7"; only when the tone is clear) and the score ("Score 72", the breakdown on hover), "Read" (or "Source" when there is no full text) and the bookmark, both 44px on touch screens.
+- Unread articles have a dot and a bold title; read articles keep their full contrast instead of fading out.
+- Reader: about 70 characters a line with paragraph spacing. From 1280px it opens in a reader pane next to the feed with Previous / Next; below, it opens in the card, whose footer with "Close" stays in view while you scroll. Keys: `j` / `k` next and previous article, `o` open, `Esc` close. Opening the reader marks the article as read.
+- The sentiment slider moved from the top bar into a "Mood" menu in the feed toolbar: a labelled range from Tense to Upbeat with the current value, what it does ("Moves upbeat articles up and hides tense ones") and "Reset to neutral". The button shows the current mood, so the separate sentiment notice is gone.
+- New articles show up as a small "3 new" pill at the top of the feed instead of a full-width banner.
+- Phones: the first article starts about 100px higher (mood next to the show segment, "Mark all read" as an icon, the page filter from 640px).
+
+### Fixed (redesign stage 2)
+- Sticky elements inside the page content work again (the main area used `overflow-x: hidden`, which made it a scroll container).
+- Clicking an article link marked only the link as read, not its card; keywords of a translation were inserted as unescaped HTML.
+
 #### Phones: tab bar and tables as cards (redesign stage 4)
 - Below 1024px a tab bar at the bottom replaces the menu button: Feed, Saved, Ask (Chat) and System (Sources) are one tap away, More opens the drawer with every page. Tabs are 48px or taller, the active one is highlighted, and the bar keeps clear of the iPhone home indicator.
 - The tables of sources, alert rules, digests, notifications, AI stats, pipelines and the OPML check turn into cards on phones: the name on top, every value with its label in two columns, the actions in a row at the bottom. Nothing has to be scrolled sideways any more. On wider screens they stay tables, and the actions column stays visible at the right edge while a wide table scrolls.

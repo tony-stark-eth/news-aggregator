@@ -27,7 +27,7 @@ function subscribeToArticles(hubUrl: string): void {
     url.searchParams.append('match', TOPIC_ARTICLES);
 
     // Subscribe to enrichment updates for all visible articles
-    const cards = document.querySelectorAll<HTMLElement>('[data-article-id][data-enrichment-status="pending"]');
+    const cards = document.querySelectorAll<HTMLElement>('[data-article-card][data-enrichment-status="pending"]');
     for (const card of cards) {
         const articleId = card.dataset.articleId;
         if (articleId) {
@@ -58,15 +58,19 @@ function handleArticleCreated(): void {
     const banner = document.getElementById('new-articles-banner');
     const countEl = document.getElementById('new-articles-count');
 
+    // "N new" pill above the feed (UX-27); a click reloads the feed
     if (banner && countEl) {
-        const label = newArticleCount === 1 ? 'new article' : 'new articles';
-        countEl.textContent = `${newArticleCount} ${label} available. Click to refresh.`;
+        countEl.textContent = `${newArticleCount} new`;
+        banner.setAttribute(
+            'aria-label',
+            `${newArticleCount} new ${newArticleCount === 1 ? 'article' : 'articles'}, show them`,
+        );
         banner.classList.remove('hidden');
     }
 }
 
 function handleEnrichmentComplete(data: ArticlePayload): void {
-    const card = document.querySelector<HTMLElement>(`[data-article-id="${data.articleId}"]`);
+    const card = document.querySelector<HTMLElement>(`[data-article-card][data-article-id="${data.articleId}"]`);
     if (!card) {
         return;
     }
@@ -83,10 +87,6 @@ function handleEnrichmentComplete(data: ArticlePayload): void {
 
     if (data.keywords && data.keywords.length > 0) {
         updateKeywords(card, data.keywords);
-    }
-
-    if (data.enrichmentMethod) {
-        updateEnrichmentBadge(card, data.enrichmentMethod);
     }
 
     if (data.category && data.categoryColor) {
@@ -112,90 +112,65 @@ function updateTitle(card: HTMLElement, data: ArticlePayload): void {
 }
 
 function updateSummary(card: HTMLElement, summary: string): void {
-    const summaryEl = card.querySelector<HTMLElement>('[data-lang-summary]');
-    if (summaryEl) {
-        summaryEl.textContent = summary;
-    } else {
-        // Create summary element if it didn't exist
-        const titleContainer = card.querySelector('.flex-1.min-w-0');
-        if (titleContainer) {
-            const p = document.createElement('p');
-            p.className = 'text-sm text-base-content/70 mt-1';
-            p.setAttribute('data-lang-summary', '');
-            p.textContent = summary;
-            const titleH3 = titleContainer.querySelector('h3');
-            if (titleH3) {
-                titleH3.after(p);
-            }
-        }
+    let summaryEl = card.querySelector<HTMLElement>('[data-lang-summary]');
+    if (!summaryEl) {
+        summaryEl = document.createElement('p');
+        summaryEl.className = 'mt-1 text-sm leading-relaxed text-secondary line-clamp-3';
+        summaryEl.setAttribute('data-lang-summary', '');
+        card.querySelector('[data-card-title]')?.after(summaryEl);
     }
+    summaryEl.textContent = summary;
 
     card.dataset.summaryDefault = summary;
 }
 
+/** At most three keywords as plain text, like components/_article_card.html.twig */
 function updateKeywords(card: HTMLElement, keywords: string[]): void {
     let container = card.querySelector<HTMLElement>('[data-lang-keywords]');
     if (!container) {
-        const titleContainer = card.querySelector('.flex-1.min-w-0');
-        if (titleContainer) {
-            container = document.createElement('div');
-            container.className = 'flex flex-wrap gap-1 mt-1';
-            container.setAttribute('data-lang-keywords', '');
-            titleContainer.appendChild(container);
-        }
+        container = document.createElement('p');
+        container.className = 'mt-2 text-xs text-secondary';
+        container.setAttribute('data-lang-keywords', '');
+        card.querySelector('[data-card-footer]')?.before(container);
     }
 
-    if (container) {
-        container.innerHTML = keywords
-            .map((kw) => `<span class="badge badge-outline badge-xs">${escapeHtml(kw)}</span>`)
-            .join('');
-    }
-}
-
-function updateEnrichmentBadge(card: HTMLElement, method: string): void {
-    const badges = card.querySelectorAll('.badge-ghost.badge-sm');
-    for (const badge of badges) {
-        if (badge.textContent?.includes('Rule') || badge.textContent?.includes('AI')) {
-            badge.textContent = method === 'ai' ? 'AI' : 'Rule';
-        }
-    }
+    const label = document.createElement('span');
+    label.className = 'sr-only';
+    label.textContent = 'Keywords: ';
+    container.replaceChildren(label, keywords.slice(0, 3).join(' · '));
 }
 
 function updateCategoryBadge(card: HTMLElement, name: string, color: string): void {
-    const metaRow = card.querySelector('.flex.flex-wrap.items-center');
-    if (!metaRow) {
-        return;
+    let category = card.querySelector<HTMLElement>('[data-card-category]');
+    if (!category) {
+        category = document.createElement('span');
+        category.className = 'inline-flex items-center gap-1';
+        category.setAttribute('data-card-category', '');
+        const dot = document.createElement('span');
+        dot.className = 'h-2 w-2 shrink-0 rounded-full';
+        dot.setAttribute('aria-hidden', 'true');
+        dot.setAttribute('data-card-category-dot', '');
+        const label = document.createElement('span');
+        label.setAttribute('data-card-category-name', '');
+        category.append(dot, label);
+        card.querySelector('[data-card-source]')?.after(category);
     }
 
-    // Find existing category badge or create one
-    let catBadge = metaRow.querySelector<HTMLElement>('.badge-sm[style*="background-color"]');
-    if (!catBadge) {
-        catBadge = document.createElement('span');
-        catBadge.className = 'badge badge-sm';
-        const sourceBadge = metaRow.querySelector('.badge-outline');
-        if (sourceBadge) {
-            sourceBadge.after(catBadge);
-        }
+    const dot = category.querySelector<HTMLElement>('[data-card-category-dot]');
+    if (dot) {
+        dot.style.backgroundColor = color;
     }
-
-    catBadge.style.backgroundColor = color;
-    catBadge.style.color = 'white';
-    catBadge.textContent = name;
+    const label = category.querySelector<HTMLElement>('[data-card-category-name]');
+    if (label) {
+        label.textContent = name;
+    }
 }
 
 function updateScore(card: HTMLElement, score: number): void {
-    const scoreBadge = card.querySelector('.badge-primary, .badge-secondary, .badge-ghost');
-    if (scoreBadge && scoreBadge.closest('.flex.items-start')) {
-        const pct = Math.round(score * 100);
-        scoreBadge.textContent = `${pct}%`;
-        scoreBadge.className = `badge badge-sm ${score > 0.7 ? 'badge-primary' : score > 0.4 ? 'badge-secondary' : 'badge-ghost'}`;
+    const value = card.querySelector<HTMLElement>('[data-card-score] [data-score-value]');
+    if (value) {
+        value.textContent = String(Math.round(score * 100));
     }
-}
-
-function escapeHtml(text: string): string {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
 }
 
 function initBannerClick(): void {

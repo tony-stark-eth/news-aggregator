@@ -50,6 +50,27 @@ final class DashboardE2ETest extends PantherTestCase
         self::assertStringContainsString('every unread article', $confirm);
     }
 
+    public function testMoodControlNamesTheValueWhileItMoves(): void
+    {
+        $client = self::logIn();
+
+        $client->waitFor('[data-mood-button]');
+        // Only the label: the stored value changes 300ms later, so stay below that
+        $label = $client->executeScript(<<<'JS'
+            const range = document.getElementById('sentiment-slider');
+            range.value = '-7';
+            range.dispatchEvent(new Event('input', { bubbles: true }));
+            const label = document.querySelector('[data-mood-value]').textContent
+                + '|' + document.querySelector('[data-mood-effect]').textContent
+                + '|' + range.getAttribute('aria-valuetext');
+            range.value = '0';
+            range.dispatchEvent(new Event('input', { bubbles: true }));
+            return label;
+            JS);
+
+        self::assertSame("Tense \u{2212}7|Moves tense articles up and hides upbeat ones.|Tense \u{2212}7", $label);
+    }
+
     public function testThemeToggle(): void
     {
         $client = self::logIn();

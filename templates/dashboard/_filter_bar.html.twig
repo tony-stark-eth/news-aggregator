@@ -1,7 +1,8 @@
 {#
     Show segment (All / Unread / Bookmarked) and "Mark all read". The dashboard renders it into #filter-bar,
     _article_list.html.twig swaps it out of band after every filter change, so the links keep the current
-    category and source. The bar uses "display: contents", so these items sit in the toolbar row.
+    category and source. The bar uses "display: contents", so these items sit in the toolbar row (order-1 and order-5, see
+    dashboard/index.html.twig).
 #}
 {% set base_params = {category: currentCategory, source: currentSource|default(null)} %}
 {% set bookmarked = bookmarkedOnly|default(false) %}
@@ -10,7 +11,7 @@
     {key: 'unread', label: 'Unread', params: base_params|merge({unreadOnly: 1}), active: unreadOnly and not bookmarked},
     {key: 'bookmarked', label: 'Bookmarked', params: base_params|merge({bookmarkedOnly: 1}), active: bookmarked},
 ] %}
-<div role="group" aria-label="Show" class="order-first inline-flex shrink-0 rounded-lg border border-base-300 bg-base-100 p-0.5">
+<div role="group" aria-label="Show" class="order-1 inline-flex shrink-0 rounded-lg border border-base-300 bg-base-100 p-0.5">
     {% for segment in segments %}
         <a href="{{ path('app_dashboard', segment.params) }}"
            hx-get="{{ path('app_dashboard', segment.params) }}"
@@ -31,7 +32,8 @@
         hx-confirm="Mark every unread article as read, in all categories and sources?"
         hx-headers='{"X-CSRF-Token": "{{ csrf_token('mark_all_read') }}"}'
         data-mark-all-read
-        class="order-last ml-auto inline-flex items-center gap-2 h-11 lg:h-8 px-3 rounded-lg border border-base-300 bg-base-100 text-sm text-base-content hover:bg-base-300">
+        aria-label="Mark all read"
+        class="order-5 sm:ml-auto inline-flex items-center justify-center gap-2 h-11 min-w-11 lg:h-8 px-3 rounded-lg border border-base-300 bg-base-100 text-sm text-base-content hover:bg-base-300">
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" class="w-4 h-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2 13l4 4L16 7M10 17l1 1 10-10"/></svg>
-    Mark all read
+    <span class="hidden sm:inline">Mark all read</span>
 </button>

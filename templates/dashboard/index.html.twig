@@ -11,23 +11,6 @@
         </p>
     </div>
 
-    {# Sentiment filter notice — shown when slider != 0, dismissible #}
-    {% if nav.sentimentSlider != 0 %}
-        <div class="flex items-center gap-2 bg-base-100 border border-base-300 rounded-lg px-3 py-1.5 mb-4 text-sm text-base-content" id="sentiment-notice" data-sentiment-value="{{ nav.sentimentSlider }}">
-            <span>{{ nav.sentimentSlider > 0 ? '☀️' : '⚡' }} Sentiment {{ nav.sentimentSlider > 0 ? '+' : '' }}{{ nav.sentimentSlider }} — {% if nav.sentimentSlider|abs >= 6 %}filtering + ranking{% else %}re-ranking{% endif %}</span>
-            <button class="ml-auto text-base-content/70 hover:text-base-content" aria-label="Dismiss" onclick="this.parentElement.classList.add('hidden'); localStorage.setItem('sentiment-notice-dismissed', '{{ nav.sentimentSlider }}')">✕</button>
-        </div>
-        <script>
-            (function() {
-                var dismissed = localStorage.getItem('sentiment-notice-dismissed');
-                var notice = document.getElementById('sentiment-notice');
-                if (notice && dismissed === notice.dataset.sentimentValue) {
-                    notice.classList.add('hidden');
-                }
-            })();
-        </script>
-    {% endif %}
-
     {# Category chips: one row, scrolls sideways on narrow screens; the fade marks that there is more #}
     {% set chip_class = 'group inline-flex items-center gap-1.5 h-11 lg:h-8 px-3 rounded-full border border-base-300 bg-base-100 text-sm text-base-content whitespace-nowrap hover:bg-base-300 [&.is-active]:bg-primary [&.is-active]:border-primary [&.is-active]:text-primary-content [&.is-active]:font-semibold' %}
     {% set chip_count_class = 'font-mono text-xs text-secondary group-[.is-active]:text-primary-content' %}
@@ -59,14 +42,17 @@
         <div class="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-base-200" aria-hidden="true"></div>
     </div>
 
-    {# Toolbar: show segment, source, page filter and "Mark all read" in one row #}
+    {#
+        Toolbar. Phones: show segment and mood in the first row, source and "Mark all read" in the second; the page
+        filter starts at sm. From sm everything sits in one row (order-1 to order-5).
+    #}
     <div class="flex flex-wrap items-center gap-2 mb-4">
         {# Source filter dropdown — filterable TypeScript component #}
         {% set source_options = [{ id: null, name: 'All Sources', url: path('app_dashboard', {category: currentCategory, unreadOnly: unreadOnly ? 1 : 0, bookmarkedOnly: bookmarkedOnly|default(false) ? 1 : 0}) }] %}
         {% for source in sources %}
             {% set source_options = source_options|merge([{ id: source.id, name: source.name, url: path('app_dashboard', {category: currentCategory, unreadOnly: unreadOnly ? 1 : 0, bookmarkedOnly: bookmarkedOnly|default(false) ? 1 : 0, source: source.id}) }]) %}
         {% endfor %}
-        <div class="relative w-full sm:w-56"
+        <div class="relative order-3 min-w-0 grow basis-40 sm:grow-0 sm:basis-56"
              data-source-filter
              data-sources="{{ source_options|json_encode|e('html_attr') }}"
              data-current-source="{{ currentSource|default('') }}">
@@ -108,35 +94,95 @@
                 bookmarkedOnly: bookmarkedOnly|default(false),
             } %}
         </div>
-        <input id="article-filter" type="search" placeholder="Filter this page" aria-label="Filter the articles on this page" class="input input-bordered input-sm h-11 lg:h-8 grow basis-48 min-w-0" />
+        <input id="article-filter" type="search" placeholder="Filter this page" aria-label="Filter the articles on this page" class="input input-bordered input-sm h-11 lg:h-8 order-4 hidden sm:block grow basis-48 min-w-0" />
+
+        {#
+            Mood (UX-26): ranks the feed by tone; from ±6 it also hides the opposite tone. The value is stored per
+            installation (SettingsService::getSentimentSlider) and also sets the tone of Ask. assets/ts/sentiment-slider.ts
+        #}
+        {% set mood = nav.sentimentSlider %}
+        {% set mood_label = mood == 0 ? 'Neutral' : (mood > 0 ? 'Upbeat +' ~ mood : 'Tense −' ~ mood|abs) %}
+        {% set mood_effect = mood == 0 ? 'Articles are ordered by score only.' : ('Moves ' ~ (mood > 0 ? 'upbeat' : 'tense') ~ ' articles up' ~ (mood|abs >= 6 ? ' and hides ' ~ (mood > 0 ? 'tense' : 'upbeat') ~ ' ones.' : '.')) %}
+        <details class="dropdown dropdown-end order-2 ml-auto sm:ml-0" data-mood>
+            <summary class="list-none [&::-webkit-details-marker]:hidden inline-flex items-center gap-1.5 h-11 lg:h-8 px-3 rounded-lg border text-sm whitespace-nowrap cursor-pointer hover:bg-base-300 {{ mood == 0 ? 'border-base-300 bg-base-100 text-base-content' : 'border-primary bg-base-100 text-primary font-semibold' }}"
+                     aria-label="Mood: {{ mood_label }}" data-mood-button>
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" class="w-4 h-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+                <span class="hidden sm:inline text-secondary font-normal">Mood</span>
+                <span>{{ mood_label }}</span>
+            </summary>
+            <div class="dropdown-content z-40 mt-2 w-[min(20rem,calc(100vw-2rem))] p-4 rounded-box bg-base-100 border border-base-300 shadow-lg">
+                <div class="flex items-baseline justify-between gap-2">
+                    <label for="sentiment-slider" class="text-sm font-medium">Mood</label>
+                    <output for="sentiment-slider" class="font-mono text-sm" data-mood-value>{{ mood_label }}</output>
+                </div>
+                <input type="range" min="-10" max="10" step="1" value="{{ mood }}" id="sentiment-slider"
+                       class="range range-primary range-sm my-3"
+                       aria-valuetext="{{ mood_label }}"
+                       aria-describedby="mood-effect mood-help"
+                       data-sentiment-url="{{ path('api_settings_sentiment') }}">
+                <div class="flex justify-between text-xs text-secondary" aria-hidden="true">
+                    <span>Tense</span><span>Neutral</span><span>Upbeat</span>
+                </div>
+                <p id="mood-effect" class="mt-3 text-sm text-base-content" data-mood-effect>{{ mood_effect }}</p>
+                <p id="mood-help" class="mt-1 text-xs text-secondary">From ±6 the opposite tone is hidden. Ask answers in this mood too.</p>
+                <button type="button" class="btn btn-ghost btn-sm h-11 lg:h-8 min-h-0 mt-2 -ml-3" data-mood-reset {% if mood == 0 %}disabled{% endif %}>Reset to neutral</button>
+            </div>
+        </details>
     </div>
 
-    {# New articles banner (shown via Mercure SSE) #}
-    <div id="new-articles-banner" class="alert alert-info mb-4 hidden cursor-pointer" role="button">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="stroke-current shrink-0 w-6 h-6"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-        <span id="new-articles-count"></span>
-    </div>
+    {#
+        From 1280px the feed and the reader pane sit side by side (UX-11); below, the reader opens inside the card.
+        assets/ts/article-reader.ts
+    #}
+    <div class="xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,46rem)] xl:gap-6 xl:items-start">
+        <div class="min-w-0">
+            {# "N new" pill (UX-27), shown by assets/ts/mercure-updates.ts; a click reloads the feed #}
+            <div class="sticky top-16 z-20 flex justify-center h-0" aria-live="polite">
+                <button type="button" id="new-articles-banner" class="hidden btn btn-primary btn-sm h-11 lg:h-8 min-h-0 gap-1 rounded-full shadow-lg">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-4 h-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5M5 12l7-7 7 7"/></svg>
+                    <span id="new-articles-count"></span>
+                </button>
+            </div>
 
-    {# Loading indicator #}
-    <div id="feed-loader" class="htmx-indicator flex justify-center py-4">
-        <span class="loading loading-spinner loading-lg text-primary"></span>
-    </div>
+            {# Loading indicator #}
+            <div id="feed-loader" class="htmx-indicator flex justify-center py-4">
+                <span class="loading loading-spinner loading-lg text-primary"></span>
+            </div>
 
-    {# Article feed: always rendered, so the filters have a target even when the first page is empty #}
-    <div id="article-feed" class="flex flex-col gap-3">
-        {% if articles is empty and currentCategory is null and currentSource is null and not unreadOnly and not bookmarkedOnly|default(false) %}
-            {% include 'components/_empty_state.html.twig' with {
-                message: 'No articles yet',
-                hint: 'Add a few sources; the first articles arrive with the next fetch.',
-                action_label: 'Manage sources',
-                action_url: path('app_sources')
-            } %}
-        {% else %}
-            {% include 'dashboard/_article_list.html.twig' with {
-                currentPage: page,
-                hasMore: articles|length >= 20,
-                skipFilterBar: true,
-            } %}
-        {% endif %}
+            {# Article feed: always rendered, so the filters have a target even when the first page is empty #}
+            <div id="article-feed" class="flex flex-col gap-3">
+                {% if articles is empty and currentCategory is null and currentSource is null and not unreadOnly and not bookmarkedOnly|default(false) %}
+                    {% include 'components/_empty_state.html.twig' with {
+                        message: 'No articles yet',
+                        hint: 'Add a few sources; the first articles arrive with the next fetch.',
+                        action_label: 'Manage sources',
+                        action_url: path('app_sources')
+                    } %}
+                {% else %}
+                    {% include 'dashboard/_article_list.html.twig' with {
+                        currentPage: page,
+                        hasMore: articles|length >= 20,
+                        skipFilterBar: true,
+                    } %}
+                {% endif %}
+            </div>
+        </div>
+
+        <aside id="reader-pane" aria-label="Reader" data-reader-pane
+               class="hidden xl:block sticky top-20 h-[calc(100dvh-6.5rem)] overflow-y-auto rounded-box border border-base-300 bg-base-100">
+            <div class="sticky top-0 z-10 flex items-center gap-1 h-12 px-3 border-b border-base-300 bg-base-100">
+                <span class="mr-auto text-xs font-medium text-secondary">Reader</span>
+                <button type="button" class="btn btn-ghost btn-sm h-8 min-h-0" data-reader-previous aria-keyshortcuts="k">Previous <kbd class="kbd kbd-xs">k</kbd></button>
+                <button type="button" class="btn btn-ghost btn-sm h-8 min-h-0" data-reader-next aria-keyshortcuts="j">Next <kbd class="kbd kbd-xs">j</kbd></button>
+                <button type="button" class="btn btn-ghost btn-sm btn-square h-8 w-8 min-h-0" data-reader-close aria-label="Close reader" aria-keyshortcuts="Escape">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-4 h-4" aria-hidden="true"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
+                </button>
+            </div>
+            <div id="reader-pane-empty" class="flex flex-col items-center justify-center gap-3 h-[calc(100%-3rem)] p-8 text-center">
+                <p class="text-sm text-base-content">Choose <span class="font-medium">Read</span> on an article to read it here.</p>
+                <p class="text-xs text-secondary"><kbd class="kbd kbd-xs">j</kbd> <kbd class="kbd kbd-xs">k</kbd> next and previous · <kbd class="kbd kbd-xs">o</kbd> open · <kbd class="kbd kbd-xs">Esc</kbd> close</p>
+            </div>
+            <div id="reader-pane-body" class="px-6 py-5 empty:hidden"></div>
+        </aside>
     </div>
 {% endblock %}

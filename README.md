@@ -33,7 +33,8 @@ Self-hosted, AI-enhanced RSS/Atom news aggregator built with Symfony 8 + Franken
 - **Full-text search** via SEAL + Loupe (zero infrastructure, SQLite-based) with auto-reindexing
 - **Inline article filter** — client-side search-as-you-type on the dashboard
 - **Sentiment scoring** — AI-extracted sentiment (-1.0 to +1.0) at zero extra cost, with rule-based keyword fallback
-- **Sentiment slider** — navbar range control (-10 to +10) re-ranks articles by mood; extreme values filter opposite sentiment; chat tone adapts
+- **Mood control** — labelled range (-10 to +10) in the feed toolbar re-ranks articles by tone; extreme values filter the opposite tone; chat tone adapts
+- **Reader** — article cards with tone and score chips; full text in a reader pane next to the feed from 1280px (inline below), keys `j` / `k` / `o` / `Esc`
 - **Article scoring & ranking** based on recency, source reliability, and category weights
 - **Score explanation tooltip** — hover to see scoring breakdown
 - **Article bookmarks** — save for later, persist per-user, filter dashboard
@@ -54,7 +55,7 @@ Self-hosted, AI-enhanced RSS/Atom news aggregator built with Symfony 8 + Franken
 - **Backend**: Symfony 8.2, PHP 8.5, Doctrine ORM
 - **Server**: FrankenPHP 1.14 + Caddy (automatic HTTPS, HTTP/3)
 - **Database**: PostgreSQL 17 + PgBouncer (connection pooling)
-- **Frontend**: Twig + Tailwind CSS/daisyUI (built locally, no CDN; light and dark theme following the system setting, IBM Plex fonts self-hosted, grouped sidebar with pipeline status chips in the top bar; on phones a bottom tab bar and tables shown as cards) + plain TypeScript (via Bun + AssetMapper)
+- **Frontend**: Twig + Tailwind CSS/daisyUI (built locally, no CDN; light and dark theme following the system setting, IBM Plex fonts self-hosted, grouped sidebar with pipeline status chips in the top bar; on phones a bottom tab bar and tables shown as cards; article reader pane from 1280px) + plain TypeScript (via Bun + AssetMapper)
 - **AI**: Symfony AI Bundle + OpenRouter (free models, ModelFailoverPlatform)
 - **Search**: SEAL + Loupe (SQLite-based, swap to Meilisearch later)
 - **Async**: Symfony Messenger (Doctrine transport)
@@ -343,13 +344,13 @@ Runtime configuration is available at **Settings** in the sidebar. Settings use 
 
 Configurable values include display languages, fetch interval, article retention period, and log retention period.
 
-## Sentiment Slider
+## Mood (sentiment)
 
 Every article receives a sentiment score from -1.0 (negative) to +1.0 (positive) during AI enrichment -- extracted in the same API call at zero extra cost. Articles without AI enrichment use a rule-based fallback with ~30 positive/negative keyword lists (title weighted 2x, capped at +/-0.8).
 
-The navbar slider controls how sentiment affects your reading experience:
+The "Mood" menu in the feed toolbar controls how sentiment affects your reading experience; article cards show a clear tone as a chip ("Upbeat +0.6", "Tense −0.7"):
 
-| Slider Value | Behavior |
+| Mood value | Behavior |
 |-------------|----------|
 | 0 (center) | No sentiment influence -- default ranking |
 | +/-1 to +/-5 | Boost articles matching your preferred sentiment |
