@@ -92,6 +92,9 @@
                 <span class="label-text">Full-text fetch</span>
             </label>
             <span class="label-text-alt text-xs opacity-70 ml-9">Fetch full article content from the source website</span>
+            {% if source.fullTextDisabledAt %}
+                <span class="label-text-alt text-xs text-warning ml-9" data-testid="full-text-auto-off">Switched off on {{ source.fullTextDisabledAt|date('Y-m-d H:i') }} after {{ source.fullTextFailureStreak }} failed fetches in a row, e.g. behind a paywall or bot protection. Tick the box to try again.</span>
+            {% endif %}
         </div>
 
         <div class="flex gap-2 mt-2">

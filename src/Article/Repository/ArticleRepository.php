@@ -285,7 +285,7 @@ final class ArticleRepository extends ServiceEntityRepository implements Article
         $this->getEntityManager()->flush();
     }
 
-    public function getPipelineStats(): array
+    public function getPipelineStats(\DateTimeImmutable $failedSince): array
     {
         $conn = $this->getEntityManager()->getConnection();
 
@@ -294,9 +294,13 @@ final class ArticleRepository extends ServiceEntityRepository implements Article
             SELECT
                 COUNT(*) FILTER (WHERE full_text_status = 'pending') AS pending_fulltext,
                 COUNT(*) FILTER (WHERE enrichment_status = 'pending') AS pending_enrichment,
-                COUNT(*) FILTER (WHERE full_text_status = 'failed') AS failed_fulltext
+                COUNT(*) FILTER (WHERE full_text_status = 'failed' AND fetched_at >= :failedSince) AS failed_fulltext
             FROM article
-        ")->fetchAssociative();
+        ", [
+            'failedSince' => $failedSince,
+        ], [
+            'failedSince' => Types::DATETIME_IMMUTABLE,
+        ])->fetchAssociative();
 
         if ($result === false) {
             return [

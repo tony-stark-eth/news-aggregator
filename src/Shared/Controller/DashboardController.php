@@ -100,7 +100,7 @@ final readonly class DashboardController
             ? $this->userArticleReadRepository->countUnreadByCategory($user)
             : null;
 
-        $pipelineStats = $this->articleRepository->getPipelineStats();
+        $pipelineStats = $this->articleRepository->getPipelineStats($now->modify('-24 hours'));
 
         return $this->controller->render('dashboard/index.html.twig', [
             'articles' => $articles,

@@ -14,6 +14,11 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Table(name: 'source')]
 class Source
 {
+    /**
+     * Full-text fetches in a row that failed. Full text switches off at FULL_TEXT_FAILURE_LIMIT.
+     */
+    public const int FULL_TEXT_FAILURE_LIMIT = 10;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -55,6 +60,17 @@ class Source
 
     #[ORM\Column]
     private bool $fullTextEnabled = true;
+
+    #[ORM\Column(type: Types::SMALLINT, options: [
+        'default' => 0,
+    ])]
+    private int $fullTextFailureStreak = 0;
+
+    /**
+     * When full text was switched off because every fetch failed, e.g. behind bot protection or a paywall.
+     */
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $fullTextDisabledAt = null;
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $lastErrorAt = null;
@@ -192,9 +208,52 @@ class Source
         return $this->fullTextEnabled;
     }
 
+    /**
+     * Switching full text on gives the source a new chance: the failure streak starts over.
+     */
     public function setFullTextEnabled(bool $fullTextEnabled): void
     {
+        if ($fullTextEnabled && ! $this->fullTextEnabled) {
+            $this->fullTextFailureStreak = 0;
+            $this->fullTextDisabledAt = null;
+        }
+
         $this->fullTextEnabled = $fullTextEnabled;
+    }
+
+    public function getFullTextFailureStreak(): int
+    {
+        return $this->fullTextFailureStreak;
+    }
+
+    public function getFullTextDisabledAt(): ?\DateTimeImmutable
+    {
+        return $this->fullTextDisabledAt;
+    }
+
+    public function recordFullTextSuccess(): void
+    {
+        $this->fullTextFailureStreak = 0;
+    }
+
+    /**
+     * @return bool whether this failure switched full text off
+     */
+    public function recordFullTextFailure(\DateTimeImmutable $now): bool
+    {
+        if (! $this->fullTextEnabled) {
+            return false;
+        }
+
+        $this->fullTextFailureStreak = min($this->fullTextFailureStreak + 1, self::FULL_TEXT_FAILURE_LIMIT);
+        if ($this->fullTextFailureStreak < self::FULL_TEXT_FAILURE_LIMIT) {
+            return false;
+        }
+
+        $this->fullTextEnabled = false;
+        $this->fullTextDisabledAt = $now;
+
+        return true;
     }
 
     public function getCreatedAt(): \DateTimeImmutable

@@ -75,9 +75,12 @@ interface ArticleRepositoryInterface
     public function flush(): void;
 
     /**
+     * failed_fulltext counts only articles fetched from the feed at or after $failedSince: an old
+     * failure needs no action, the article shows the feed text (#273).
+     *
      * @return array{pending_fulltext: int, pending_enrichment: int, failed_fulltext: int}
      */
-    public function getPipelineStats(): array;
+    public function getPipelineStats(\DateTimeImmutable $failedSince): array;
 
     public function isConnectionHealthy(): bool;
 

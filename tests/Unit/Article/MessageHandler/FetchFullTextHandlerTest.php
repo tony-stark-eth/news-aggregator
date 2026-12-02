@@ -21,6 +21,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\MessageBusInterface;
 
@@ -50,6 +51,7 @@ final class FetchFullTextHandlerTest extends TestCase
 
     public function testFetchesFullTextAndUpdatesArticle(): void
     {
+        $this->failTimes(3);
         $articleRepo = $this->createMock(ArticleRepositoryInterface::class);
         $articleRepo->method('findById')->willReturn($this->article);
         $articleRepo->expects(self::once())->method('flush');
@@ -104,6 +106,7 @@ final class FetchFullTextHandlerTest extends TestCase
         self::assertSame('Full article text content here', $this->article->getContentFullText());
         self::assertSame('<p>Full article text content here</p>', $this->article->getContentFullHtml());
         self::assertSame('Full article text content here', $this->article->getContentText());
+        self::assertSame(0, $this->source->getFullTextFailureStreak(), 'a fetched article ends the failure streak');
     }
 
     public function testSkipsWhenArticleNotFound(): void
@@ -243,6 +246,8 @@ final class FetchFullTextHandlerTest extends TestCase
 
         self::assertSame(FullTextStatus::Failed, $this->article->getFullTextStatus());
         self::assertNull($this->article->getContentFullText());
+        self::assertSame(1, $this->source->getFullTextFailureStreak());
+        self::assertTrue($this->source->isFullTextEnabled());
     }
 
     public function testSetsFailedStatusOnFetchException(): void
@@ -286,6 +291,35 @@ final class FetchFullTextHandlerTest extends TestCase
         ($handler)(new FetchFullTextMessage(42));
 
         self::assertSame(FullTextStatus::Failed, $this->article->getFullTextStatus());
+        self::assertSame(1, $this->source->getFullTextFailureStreak());
+    }
+
+    public function testTheLastFailureOfAStreakSwitchesFullTextOffForTheSource(): void
+    {
+        $this->failTimes(Source::FULL_TEXT_FAILURE_LIMIT - 1);
+
+        $articleRepo = $this->createStub(ArticleRepositoryInterface::class);
+        $articleRepo->method('findById')->willReturn($this->article);
+
+        $contentFetcher = $this->createStub(ArticleContentFetcherServiceInterface::class);
+        $contentFetcher->method('fetch')->willThrowException(new \RuntimeException('HTTP 401'));
+
+        $warnings = [];
+        $logger = $this->createStub(LoggerInterface::class);
+        $logger->method('warning')->willReturnCallback(static function (string $message, array $context) use (&$warnings): void {
+            $warnings[] = [$message, $context];
+        });
+
+        $this->createHandler(articleRepository: $articleRepo, contentFetcher: $contentFetcher, logger: $logger)(new FetchFullTextMessage(42));
+
+        self::assertFalse($this->source->isFullTextEnabled());
+        self::assertSame('2026-12-02 14:00:00', $this->source->getFullTextDisabledAt()?->format('Y-m-d H:i:s'));
+        self::assertCount(2, $warnings);
+        self::assertSame([
+            'source' => 'Test Source',
+            'count' => Source::FULL_TEXT_FAILURE_LIMIT,
+        ], $warnings[0][1]);
+        self::assertStringContainsString('Full text switched off', $warnings[0][0]);
     }
 
     public function testAlwaysDispatchesEnrichEvenOnFailure(): void
@@ -312,6 +346,13 @@ final class FetchFullTextHandlerTest extends TestCase
         ($handler)(new FetchFullTextMessage(42));
     }
 
+    private function failTimes(int $times): void
+    {
+        for ($i = 0; $i < $times; ++$i) {
+            $this->source->recordFullTextFailure(new \DateTimeImmutable('2026-12-02 13:00:00'));
+        }
+    }
+
     private function createHandler(
         ?ArticleRepositoryInterface $articleRepository = null,
         ?ArticleContentFetcherServiceInterface $contentFetcher = null,
@@ -335,6 +376,7 @@ final class FetchFullTextHandlerTest extends TestCase
             $domainRateLimiter ?? $this->createStub(DomainRateLimiterServiceInterface::class),
             $messageBus,
             $logger ?? $this->createStub(LoggerInterface::class),
+            new MockClock('2026-12-02 14:00:00'),
             $fullTextEnabled,
         );
     }
