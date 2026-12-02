@@ -134,6 +134,81 @@
         }
     }
 
+    /*
+     * Reader text (docs/ux/audit-2026-12.md, UX-11): about 70 characters a line and the spacing that
+     * Tailwind's reset takes away from the extracted article HTML.
+     */
+    .reader-body {
+        max-width: 70ch;
+        font-size: 1rem;
+        line-height: 1.7;
+        color: oklch(var(--bc));
+        overflow-wrap: anywhere;
+    }
+
+    /* Extracted HTML nests its blocks in wrappers, so space every block, not only direct children */
+    .reader-body :where(p, ul, ol, blockquote, figure, pre, table) {
+        margin-bottom: 1em;
+    }
+
+    .reader-body :is(h1, h2, h3, h4) {
+        margin-top: 1.5em;
+        font-weight: 600;
+        line-height: 1.3;
+    }
+
+    .reader-body :is(h1, h2) {
+        font-size: 1.25rem;
+    }
+
+    .reader-body :is(h3, h4) {
+        font-size: 1.0625rem;
+    }
+
+    .reader-body :is(ul, ol) {
+        padding-left: 1.5em;
+    }
+
+    .reader-body ul {
+        list-style: disc;
+    }
+
+    .reader-body ol {
+        list-style: decimal;
+    }
+
+    .reader-body li + li {
+        margin-top: 0.25em;
+    }
+
+    .reader-body a {
+        color: oklch(var(--p));
+        text-decoration: underline;
+    }
+
+    .reader-body blockquote {
+        padding-left: 1em;
+        border-left: 3px solid oklch(var(--b3));
+        color: oklch(var(--s));
+    }
+
+    .reader-body :is(img, video, figure, iframe) {
+        max-width: 100%;
+        height: auto;
+        border-radius: var(--rounded-box, 0.5rem);
+    }
+
+    .reader-body figcaption {
+        margin-top: 0.25em;
+        font-size: 0.875rem;
+        color: oklch(var(--s));
+    }
+
+    .reader-body pre {
+        overflow-x: auto;
+        font-size: 0.875rem;
+    }
+
     @media (min-width: 768px) {
         /* The sticky actions column needs an opaque background; the table gets the same */
         .table-stack {

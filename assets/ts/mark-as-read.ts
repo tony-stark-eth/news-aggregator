@@ -21,14 +21,23 @@ function isAlreadyRead(card: Element): boolean {
     return card.classList.contains('article-read');
 }
 
-// --- Click handler (existing behavior) ---
+// --- Opening the article (link) or its reader (article-reader.ts) ---
+
+document.addEventListener('article:opened', (event: Event) => {
+    const card = event.target as HTMLElement;
+    const articleId = card.dataset.articleId;
+    if (articleId && !isAlreadyRead(card)) {
+        markAsRead(articleId, card);
+    }
+});
+
 
 document.addEventListener('click', (event: Event) => {
     const target = event.target as HTMLElement;
     const link = target.closest<HTMLAnchorElement>('.article-link');
     if (link) {
         const articleId = link.dataset.articleId;
-        const card = link.closest<HTMLElement>('[data-article-id]');
+        const card = link.closest<HTMLElement>('[data-article-card]');
         if (articleId && card) {
             markAsRead(articleId, card);
         }
@@ -72,7 +81,7 @@ const scrollObserver = new IntersectionObserver(handleIntersection, {
 });
 
 function observeArticleCards(): void {
-    const cards = document.querySelectorAll<HTMLElement>('[data-article-id]');
+    const cards = document.querySelectorAll<HTMLElement>('[data-article-card]');
     for (const card of cards) {
         if (!isAlreadyRead(card)) {
             scrollObserver.observe(card);
@@ -89,7 +98,7 @@ if (feed) {
     const mutationObserver = new MutationObserver((mutations) => {
         for (const mutation of mutations) {
             for (const node of mutation.addedNodes) {
-                if (node instanceof HTMLElement && node.hasAttribute('data-article-id')) {
+                if (node instanceof HTMLElement && node.hasAttribute('data-article-card')) {
                     if (!isAlreadyRead(node)) {
                         scrollObserver.observe(node);
                     }

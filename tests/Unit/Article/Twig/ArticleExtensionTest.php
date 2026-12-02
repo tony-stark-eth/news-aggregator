@@ -10,6 +10,7 @@ use App\Article\Twig\ArticleExtension;
 use App\Shared\Entity\Category;
 use App\Source\Entity\Source;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
@@ -225,6 +226,61 @@ final class ArticleExtensionTest extends TestCase
 
         self::assertCount(1, $attributes);
         self::assertSame('score_breakdown', $attributes[0]->newInstance()->name);
+    }
+
+    public function testRegistersArticleToneFunction(): void
+    {
+        $attributes = new ReflectionMethod(ArticleExtension::class, 'tone')
+            ->getAttributes(AsTwigFunction::class);
+
+        self::assertCount(1, $attributes);
+        self::assertSame('article_tone', $attributes[0]->newInstance()->name);
+    }
+
+    // --- tone ---
+
+    /**
+     * @return iterable<string, array{?float, ?array{label: string, value: string, positive: bool}}>
+     */
+    public static function provideTones(): iterable
+    {
+        yield 'unknown' => [null, null];
+        yield 'neutral' => [0.0, null];
+        yield 'weak upbeat' => [0.29, null];
+        yield 'weak tense' => [-0.29, null];
+        yield 'upbeat at the threshold' => [
+            0.3, [
+                'label' => 'Upbeat',
+                'value' => '+0.3',
+                'positive' => true,
+            ]];
+        yield 'tense at the threshold' => [
+            -0.3, [
+                'label' => 'Tense',
+                'value' => "\u{2212}0.3",
+                'positive' => false,
+            ]];
+        yield 'upbeat rounds' => [
+            0.64, [
+                'label' => 'Upbeat',
+                'value' => '+0.6',
+                'positive' => true,
+            ]];
+        yield 'tense rounds' => [
+            -0.96, [
+                'label' => 'Tense',
+                'value' => "\u{2212}1.0",
+                'positive' => false,
+            ]];
+    }
+
+    /**
+     * @param array{label: string, value: string, positive: bool}|null $expected
+     */
+    #[DataProvider('provideTones')]
+    public function testToneLabelsStrongSentimentOnly(?float $sentiment, ?array $expected): void
+    {
+        self::assertSame($expected, $this->extension->tone($sentiment));
     }
 
     private function createArticle(): Article

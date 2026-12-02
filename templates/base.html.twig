@@ -39,14 +39,6 @@
     {% block javascripts %}
         {{ importmap('app') }}
     {% endblock %}
-    <style>
-        /* Sentiment slider gradient track */
-        #sentiment-slider, .sentiment-slider-mobile {
-            background: linear-gradient(to right, #ef4444, #6b7280, #eab308, #22c55e, #8b5cf6);
-            border-radius: 9999px;
-            height: 0.5rem;
-        }
-    </style>
 </head>
 <body class="min-h-screen bg-base-200 text-base-content">
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] btn btn-sm btn-primary">Skip to content</a>
@@ -120,16 +112,6 @@
                      hx-get="{{ path('app_pipelines_status') }}" hx-trigger="load, every 60s"
                      hx-select="#pipeline-status-chips" hx-swap="innerHTML"></div>
 
-                <div class="flex items-center gap-0.5 sm:gap-1" title="Sentiment filter">
-                    <span class="text-xs hidden sm:inline">&#x1F480;</span>
-                    <input type="range" min="-10" max="10" value="{{ nav.sentimentSlider }}"
-                           class="range range-xs w-12 sm:w-24" id="sentiment-slider"
-                           aria-label="Sentiment filter"
-                           data-sentiment-url="{{ path('api_settings_sentiment') }}"
-                           style="--range-shdw: none;">
-                    <span class="text-xs hidden sm:inline">&#x1F308;</span>
-                </div>
-
                 <div class="dropdown dropdown-end">
                     <div tabindex="0" role="button" class="btn btn-ghost btn-circle" aria-label="Account and display settings" data-testid="account-menu">
                         <span class="flex items-center justify-center h-8 w-8 rounded-full bg-base-300 text-sm font-semibold">{{ app.user ? app.user.userIdentifier|first|upper : '?' }}</span>
@@ -163,7 +145,8 @@
             </header>
 
             {# Below lg the bottom padding keeps the last row clear of the tab bar #}
-            <main id="main" class="flex-1 p-4 pb-[calc(5rem+env(safe-area-inset-bottom))] lg:p-6 min-w-0 overflow-x-hidden" tabindex="-1">
+            {# overflow-x-clip, not hidden: hidden makes main a scroll container and breaks every sticky element inside (reader pane, "N new" pill, card footer) #}
+            <main id="main" class="flex-1 p-4 pb-[calc(5rem+env(safe-area-inset-bottom))] lg:p-6 min-w-0 overflow-x-clip" tabindex="-1">
                 {% block body %}{% endblock %}
             </main>
 

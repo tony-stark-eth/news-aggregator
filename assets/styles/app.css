@@ -1,15 +1,45 @@
 /* Article read/unread visual distinction */
-.article-unread {
-    border-left: 4px solid oklch(var(--p));
+/*
+ * Read state of an article card (docs/ux/audit-2026-12.md, UX-10): unread is a dot and a bold title, read a
+ * regular title. Both keep full contrast.
+ */
+.article-unread .article-title {
+    font-weight: 600;
 }
 
-.article-read {
-    border-left: 4px solid transparent;
-    opacity: 0.7;
+.article-read .article-title {
+    font-weight: 400;
 }
 
-.article-read .card-title a {
-    opacity: 0.8;
+.article-read .unread-dot,
+.article-read .unread-label {
+    display: none;
+}
+
+/* The card the reader pane shows, or whose inline reader is open */
+[data-article-card].is-reading {
+    border-color: oklch(var(--p));
+    box-shadow: inset 3px 0 0 oklch(var(--p));
+}
+
+/* Inline: the footer with the "Close" button stays in view while the article scrolls past */
+[data-article-card].is-expanded .article-card-footer {
+    position: sticky;
+    top: 3.5rem;
+    z-index: 10;
+    margin-inline: -0.5rem;
+    padding: 0.25rem 0.5rem;
+    background-color: oklch(var(--b1));
+    border-bottom: 1px solid oklch(var(--b3));
+}
+
+/* Inline the card already shows source and title above the reader */
+.article-content-area [data-reader-header] {
+    display: none;
+}
+
+.article-content-area:not(:empty) {
+    margin-top: 1rem;
 }
 
 /*

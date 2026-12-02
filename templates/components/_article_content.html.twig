@@ -1,23 +1,32 @@
-{# Inline reader view — loaded via htmx into .article-content-area #}
-<div class="mt-3 border-t border-base-300 pt-3">
-    <div class="bg-base-200 rounded-lg p-4">
-        {# Sticky collapse button — always reachable while scrolling through long articles #}
-        <div class="flex justify-end sticky top-0 z-10 mb-2">
-            <button class="btn btn-xs btn-ghost text-info inline-reader-collapse" type="button">Collapse</button>
+{#
+    Reader view (docs/ux/audit-2026-12.md, UX-11), loaded by assets/ts/article-reader.ts: inline into the card's
+    .article-content-area below 1280px, into #reader-pane-body from 1280px. Text is limited to about 70 characters a
+    line (.reader-body in assets/styles/tailwind.src.css). The header (source, title) only shows in the pane; inline the card above already shows both.
+#}
+{% set published = article.publishedAt ?? article.fetchedAt %}
+<div class="reader" data-reader-article="{{ article.id }}">
+    <header class="reader-header mb-4" data-reader-header>
+        <p class="text-xs text-secondary">
+            <span class="font-medium text-base-content">{{ article.source.name }}</span>
+            · <time datetime="{{ published|date('c') }}" class="timeago font-mono">{{ published|date('Y-m-d H:i') }}</time>
+        </p>
+        <h2 class="mt-1 text-xl font-semibold leading-snug text-base-content focus:outline-none" tabindex="-1" data-reader-title>{{ article.title }}</h2>
+    </header>
+    {% if article.contentFullHtml %}
+        <div class="reader-body">
+            {{ article.contentFullHtml|raw }}
         </div>
-        {% if article.contentFullHtml %}
-            <div class="prose prose-base max-w-none">
-                {{ article.contentFullHtml|raw }}
-            </div>
-        {% elseif article.contentFullText %}
-            <div class="prose prose-base max-w-none whitespace-pre-wrap">
-                {{ article.contentFullText }}
-            </div>
-        {% else %}
-            <p class="text-sm text-base-content/50 italic">Full content not available. <a href="{{ article.url }}" target="_blank" rel="noopener" class="link">Read on source →</a></p>
-        {% endif %}
-        <div class="mt-3 flex gap-2">
-            <a href="{{ article.url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline">Open original →</a>
+    {% elseif article.contentFullText %}
+        <div class="reader-body">
+            {% for paragraph in article.contentFullText|split("\n") %}
+                {% if paragraph|trim is not same as('') %}<p>{{ paragraph|trim }}</p>{% endif %}
+            {% endfor %}
         </div>
+    {% else %}
+        <p class="text-sm text-secondary">Full content not available.</p>
+    {% endif %}
+    <div class="mt-6 flex flex-wrap gap-2">
+        <a href="{{ article.url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline h-11 lg:h-8 min-h-0">Open original <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" class="w-3.5 h-3.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8 4H5a1 1 0 00-1 1v10a1 1 0 001 1h10a1 1 0 001-1v-3M11 4h5v5M16 4l-7 7"/></svg><span class="sr-only">(opens in a new tab)</span></a>
+        <button type="button" class="btn btn-sm btn-ghost h-11 lg:h-8 min-h-0" data-reader-close>Close reader</button>
     </div>
 </div>
