@@ -1,0 +1,57 @@
+{# Dry run of an OPML import. Param: preview (App\Source\Dto\OpmlImportPreviewDto) #}
+{% set new_count = preview.newCount %}
+<div data-import-preview class="space-y-4">
+    <div class="rounded-lg border border-base-300 bg-base-200 px-4 py-3 text-sm">
+        {% if preview.feeds is empty %}
+            <p class="font-medium text-base-content">The file holds no feeds.</p>
+            <p class="mt-1 text-secondary">Only outlines with an <span class="font-mono">xmlUrl</span> attribute count as feeds.</p>
+        {% else %}
+            <p class="font-medium text-base-content" data-import-summary>
+                {{ new_count }} new feed{{ new_count != 1 ? 's' }}
+                · {{ preview.existingCount }} already added
+                {% if preview.repeatedCount > 0 %}· {{ preview.repeatedCount }} listed twice{% endif %}
+            </p>
+            <p class="mt-1 text-secondary">
+                {% if preview.newCategories is not empty %}
+                    New categories: {{ preview.newCategories|join(', ') }}.
+                {% else %}
+                    No new categories.
+                {% endif %}
+                Nothing is saved yet{{ new_count > 0 ? '; press "Import" to add the new feeds' }}.
+            </p>
+        {% endif %}
+    </div>
+
+    {% if preview.feeds is not empty %}
+        <div class="overflow-x-auto rounded-lg border border-base-300">
+            <table class="table table-sm table-fixed w-full">
+                <thead>
+                    <tr class="text-secondary">
+                        <th class="w-[32%]">Feed</th>
+                        <th class="w-[18%]">Category</th>
+                        <th class="w-[30%]">URL</th>
+                        <th class="w-[20%]">Result</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for feed in preview.feeds %}
+                        <tr data-import-feed="{{ feed.status }}">
+                            <td class="truncate" title="{{ feed.name }}">{{ feed.name }}</td>
+                            <td class="truncate">{{ feed.category }}</td>
+                            <td class="truncate font-mono text-xs text-secondary" title="{{ feed.feedUrl }}">{{ feed.feedUrl }}</td>
+                            <td class="whitespace-nowrap">
+                                {% if feed.isNew %}
+                                    <span class="inline-flex items-center gap-1.5 text-success"><span class="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true"></span>new</span>
+                                {% elseif feed.status == 'existing' %}
+                                    <span class="text-secondary">already added</span>
+                                {% else %}
+                                    <span class="text-secondary">listed twice</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% endif %}
+</div>

@@ -6,6 +6,8 @@ namespace App\Source\Service;
 
 use App\Shared\Entity\Category;
 use App\Shared\Repository\CategoryRepositoryInterface;
+use App\Source\Dto\OpmlFeedPreviewDto;
+use App\Source\Dto\OpmlImportPreviewDto;
 use App\Source\Dto\OpmlImportResultDto;
 use App\Source\Entity\Source;
 use App\Source\Repository\SourceRepositoryInterface;
@@ -16,6 +18,8 @@ final readonly class OpmlImportService implements OpmlImportServiceInterface
     private const string DEFAULT_CATEGORY_COLOR = '#6B7280';
 
     private const int DEFAULT_CATEGORY_WEIGHT = 5;
+
+    private const string DEFAULT_CATEGORY = 'Uncategorized';
 
     public function __construct(
         private SourceRepositoryInterface $sourceRepository,
@@ -37,15 +41,20 @@ final readonly class OpmlImportService implements OpmlImportServiceInterface
         /** @var array<string, Category> $categoryCache */
         $categoryCache = [];
 
+        /** @var array<string, true> $seen */
+        $seen = [];
+
         foreach ($outlines as $outline) {
             $feedUrl = $outline['xmlUrl'];
             $name = $outline['name'];
 
-            $existing = $this->sourceRepository->findByFeedUrl($feedUrl);
-            if ($existing instanceof Source) {
+            // A feed listed twice in the file is added once
+            if (isset($seen[$feedUrl]) || $this->sourceRepository->findByFeedUrl($feedUrl) instanceof Source) {
                 $skippedNames[] = $name;
                 continue;
             }
+
+            $seen[$feedUrl] = true;
 
             $category = $this->resolveCategory($outline['category'], $categoryCache);
             $source = new Source($name, $feedUrl, $category, $this->clock->now());
@@ -68,6 +77,44 @@ final readonly class OpmlImportService implements OpmlImportServiceInterface
             importedNames: $importedNames,
             skippedNames: $skippedNames,
         );
+    }
+
+    public function preview(string $opmlContent): OpmlImportPreviewDto
+    {
+        $outlines = $this->extractOutlines($this->parseXml($opmlContent));
+
+        $feeds = [];
+        $newCategories = [];
+        /** @var array<string, true> $seen */
+        $seen = [];
+        /** @var array<string, true> $knownSlugs */
+        $knownSlugs = [];
+
+        foreach ($outlines as $outline) {
+            $feedUrl = $outline['xmlUrl'];
+            $category = $outline['category'] ?? self::DEFAULT_CATEGORY;
+
+            $status = match (true) {
+                isset($seen[$feedUrl]) => OpmlFeedPreviewDto::STATUS_REPEATED,
+                $this->sourceRepository->findByFeedUrl($feedUrl) instanceof Source => OpmlFeedPreviewDto::STATUS_EXISTING,
+                default => OpmlFeedPreviewDto::STATUS_NEW,
+            };
+            $seen[$feedUrl] = true;
+            $feeds[] = new OpmlFeedPreviewDto($outline['name'], $feedUrl, $category, $status);
+
+            // Only feeds that are added create their category
+            $slug = $this->generateSlug($category);
+            if ($status !== OpmlFeedPreviewDto::STATUS_NEW || isset($knownSlugs[$slug])) {
+                continue;
+            }
+
+            $knownSlugs[$slug] = true;
+            if (! $this->categoryRepository->findBySlug($slug) instanceof Category) {
+                $newCategories[] = $category;
+            }
+        }
+
+        return new OpmlImportPreviewDto($feeds, $newCategories);
     }
 
     private function parseXml(string $content): \SimpleXMLElement
@@ -158,7 +205,7 @@ final readonly class OpmlImportService implements OpmlImportServiceInterface
      */
     private function resolveCategory(?string $categoryName, array &$cache): Category
     {
-        $name = $categoryName ?? 'Uncategorized';
+        $name = $categoryName ?? self::DEFAULT_CATEGORY;
 
         return $this->getOrCreateCategory($name, $cache);
     }

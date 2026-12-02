@@ -30,37 +30,51 @@ final readonly class ImportOpmlController
     {
         $token = $request->request->getString('_token');
         if (! $this->controller->isCsrfTokenValid('import_opml', $token)) {
-            return $this->controller->render('source/import.html.twig', [
-                'error' => 'Invalid CSRF token. Please try again.',
-            ]);
+            return $this->error($request, 'Invalid CSRF token. Please try again.');
         }
 
         $file = $request->files->get('opml_file');
 
         if (! $file instanceof UploadedFile || ! $file->isValid()) {
-            return $this->controller->render('source/import.html.twig', [
-                'error' => 'Please select a valid OPML file.',
-            ]);
+            return $this->error($request, 'Please select a valid OPML file.');
         }
 
         $content = file_get_contents($file->getPathname());
 
         if ($content === false || $content === '') {
-            return $this->controller->render('source/import.html.twig', [
-                'error' => 'The uploaded file is empty.',
-            ]);
+            return $this->error($request, 'The uploaded file is empty.');
         }
 
         try {
+            if ($request->request->getString('mode') === 'preview') {
+                return $this->controller->render('source/_import_preview.html.twig', [
+                    'preview' => $this->opmlImportService->preview($content),
+                ]);
+            }
+
             $result = $this->opmlImportService->import($content);
         } catch (\InvalidArgumentException $e) {
-            return $this->controller->render('source/import.html.twig', [
-                'error' => $e->getMessage(),
-            ]);
+            return $this->error($request, $e->getMessage());
         }
 
         return $this->controller->render('source/_import_result.html.twig', [
             'result' => $result,
+        ]);
+    }
+
+    /**
+     * htmx swaps the answer into the result area, so it gets the message alone, not the whole page.
+     */
+    private function error(Request $request, string $message): Response
+    {
+        if ($request->headers->has('HX-Request')) {
+            return $this->controller->render('source/_import_error.html.twig', [
+                'error' => $message,
+            ]);
+        }
+
+        return $this->controller->render('source/import.html.twig', [
+            'error' => $message,
         ]);
     }
 }

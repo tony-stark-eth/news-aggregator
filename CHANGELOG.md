@@ -13,6 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+#### Forms for sources, alerts and digests, OPML check (redesign stage 3c)
+- The source, alert rule and digest forms are split into sections with the heading and a short explanation on the left and the fields on the right (one column on phones). Every field has help text in readable contrast, inputs are 44px high on touch screens, and new and edit share one template per form.
+- Source form: "Check feed" (was "Validate"), explanations for the language, reliability, fetch interval and full-text settings.
+- Alert form: the type is a choice between "Every keyword match" and "Matches the AI rates as severe"; the AI and Both types behaved the same and both show as the second. New rules start with keyword matching, as before.
+- Digest form: presets (every day 08:00, weekdays 07:00, Mondays 09:00, every 6 hours), the schedule in plain language ("Weekdays at 07:00") with the next three runs while you type, categories as tick boxes. An invalid cron expression is rejected. The digest list shows the sentence above the cron expression.
+- OPML import says what is imported (feeds, folders as categories, duplicates) and has a dry run, "Check file", that lists every feed with its category and result and the categories it would create. A feed listed twice in the file is added once. Upload errors replace only the result area instead of nesting the whole page in it.
+
 #### Feed filters, search, settings and notification log (redesign stage 3b)
 - The dashboard shows one header line ("16150 unread · 174 today · 18 sources · 0 alerts today · last fetch 1m ago") instead of four stat cards, one row of category chips with unread counts, and one toolbar: a segmented control All / Unread / Bookmarked with a clear pressed state (`aria-current`), the source picker, the page filter and "Mark all read". On narrow screens the chips scroll sideways under a fade edge; touch targets are 44px high below 1024px.
 - "Mark all read" asks for confirmation and says that it covers every category and source.

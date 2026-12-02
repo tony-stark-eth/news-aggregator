@@ -1,0 +1,87 @@
+{#
+    Digest form for new and edit. Params: config (null when new), categories, action, submit_label.
+#}
+{% set label = 'block text-sm font-medium text-base-content' %}
+{% set control = 'h-11 lg:h-10 min-h-0 mt-2 w-full' %}
+{% set help = 'mt-1.5 text-sm text-secondary' %}
+{% set schedule_value = config ? config.schedule : '0 8 * * *' %}
+{% set presets = [
+    {label: 'Every day 08:00', cron: '0 8 * * *'},
+    {label: 'Weekdays 07:00', cron: '0 7 * * 1-5'},
+    {label: 'Mondays 09:00', cron: '0 9 * * 1'},
+    {label: 'Every 6 hours', cron: '0 */6 * * *'},
+] %}
+
+<form method="POST" action="{{ action }}" class="max-w-5xl space-y-8" data-digest-form>
+    {% embed 'components/_form_section.html.twig' with {id: 'digest', title: 'Digest', intro: 'An AI-written summary of the best recent articles, sent on a schedule.'} %}
+        {% block fields %}
+            <div>
+                <label for="name" class="{{ label }}">Name</label>
+                <input type="text" id="name" name="name" class="input input-bordered {{ control }} max-w-md" required
+                       value="{{ config ? config.name }}" placeholder="e.g. Morning tech briefing">
+            </div>
+            <div>
+                <label class="flex items-start gap-3 cursor-pointer">
+                    <input type="checkbox" name="enabled" value="1" class="checkbox mt-0.5" {% if config is null or config.enabled %}checked{% endif %} aria-describedby="help-enabled">
+                    <span>
+                        <span class="{{ label }}">Enabled</span>
+                        <span id="help-enabled" class="block {{ help }} mt-0.5">A disabled digest keeps its history; "Run now" still works.</span>
+                    </span>
+                </label>
+            </div>
+        {% endblock %}
+    {% endembed %}
+
+    {% embed 'components/_form_section.html.twig' with {id: 'schedule-section', title: 'Schedule', intro: 'When the digest is written. The schedule is checked every five minutes.'} %}
+        {% block fields %}
+            <div>
+                <span class="{{ label }}" id="presets-label">Presets</span>
+                <div class="mt-2 flex flex-wrap gap-2" role="group" aria-labelledby="presets-label">
+                    {% for preset in presets %}
+                        <button type="button" data-cron="{{ preset.cron }}" data-schedule-preset
+                                hx-on:click="const input = document.getElementById('schedule'); input.value = this.dataset.cron; input.dispatchEvent(new Event('input', {bubbles: true}))"
+                                class="inline-flex items-center h-11 lg:h-8 px-3 rounded-lg border border-base-300 bg-base-100 text-sm text-base-content hover:bg-base-300">{{ preset.label }}</button>
+                    {% endfor %}
+                </div>
+            </div>
+            <div>
+                <label for="schedule" class="{{ label }}">Cron expression</label>
+                <input type="text" id="schedule" name="schedule" class="input input-bordered {{ control }} max-w-xs font-mono" required maxlength="100"
+                       value="{{ schedule_value }}" autocomplete="off" spellcheck="false" aria-describedby="schedule-preview"
+                       hx-get="{{ path('app_digests_schedule_preview') }}"
+                       hx-trigger="input changed delay:300ms"
+                       hx-target="#schedule-preview"
+                       hx-swap="innerHTML">
+                <div id="schedule-preview" aria-live="polite">
+                    {% include 'digest/_schedule_preview.html.twig' with {schedule: digest_schedule(schedule_value)} %}
+                </div>
+            </div>
+        {% endblock %}
+    {% endembed %}
+
+    {% embed 'components/_form_section.html.twig' with {id: 'content', title: 'Content', intro: 'Which articles the digest draws from.'} %}
+        {% block fields %}
+            <fieldset aria-describedby="help-categories">
+                <legend class="{{ label }}">Categories</legend>
+                <div class="mt-2 flex flex-wrap gap-2">
+                    {% for category in categories %}
+                        <label class="inline-flex items-center gap-2 h-11 lg:h-9 px-3 rounded-lg border border-base-300 text-sm text-base-content cursor-pointer has-[:checked]:border-primary has-[:checked]:bg-base-200">
+                            <input type="checkbox" name="categories[]" value="{{ category.slug }}" class="checkbox checkbox-sm checkbox-primary"
+                                   {% if config and category.slug in config.categories %}checked{% endif %}>
+                            {{ category.name }}
+                        </label>
+                    {% endfor %}
+                </div>
+                <p id="help-categories" class="{{ help }}">None ticked means all categories.</p>
+            </fieldset>
+            <div>
+                <label for="article_limit" class="{{ label }}">Articles per digest <span class="font-normal text-secondary">(1 to 100)</span></label>
+                <input type="number" id="article_limit" name="article_limit" class="input input-bordered {{ control }} max-w-[8rem] font-mono"
+                       value="{{ config ? config.articleLimit : 10 }}" min="1" max="100" aria-describedby="help-limit">
+                <p id="help-limit" class="{{ help }}">The highest-scored articles since the last digest.</p>
+            </div>
+        {% endblock %}
+    {% endembed %}
+
+    {% include 'components/_form_actions.html.twig' with {submit_label: submit_label, cancel_url: path('app_digests')} %}
+</form>

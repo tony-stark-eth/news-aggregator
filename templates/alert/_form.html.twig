@@ -1,0 +1,85 @@
+{#
+    Alert rule form for new and edit. Params: rule (null when new), action, submit_label.
+    The types "ai" and "both" behave the same (keywords first, then the AI check), so the form offers
+    "keyword" and "both"; a rule of type "ai" shows as "both".
+#}
+{% set label = 'block text-sm font-medium text-base-content' %}
+{% set control = 'h-11 lg:h-10 min-h-0 mt-2 w-full' %}
+{% set help = 'mt-1.5 text-sm text-secondary' %}
+{% set ai_check = rule is not null and rule.type.value != 'keyword' %}
+
+<form method="POST" action="{{ action }}" class="max-w-5xl space-y-8" data-alert-form>
+    {% embed 'components/_form_section.html.twig' with {id: 'rule', title: 'Rule', intro: 'Which articles trigger the alert.'} %}
+        {% block fields %}
+            <div>
+                <label for="name" class="{{ label }}">Name</label>
+                <input type="text" id="name" name="name" class="input input-bordered {{ control }} max-w-md" required
+                       value="{{ rule ? rule.name }}" placeholder="e.g. Breaking tech news">
+            </div>
+            <div>
+                <label for="keywords" class="{{ label }}">Keywords</label>
+                <input type="text" id="keywords" name="keywords" class="input input-bordered {{ control }}"
+                       value="{{ rule ? rule.keywords|join(', ') }}" placeholder="e.g. AI, machine learning, GPT" aria-describedby="help-keywords">
+                <p id="help-keywords" class="{{ help }}">Separated by commas. An article matches when its title, summary or text contains one of them; case does not matter. A rule without keywords never matches.</p>
+            </div>
+        {% endblock %}
+    {% endembed %}
+
+    {% embed 'components/_form_section.html.twig' with {id: 'ai-check', title: 'AI check', intro: 'Optional second step: the AI rates each keyword match, so only the important ones reach you.'} %}
+        {% block fields %}
+            <fieldset>
+                <legend class="{{ label }}">Notify on</legend>
+                <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                    {% for option in [
+                        {value: 'keyword', title: 'Every keyword match', text: 'Fast and free. Can be noisy for common words.', checked: not ai_check},
+                        {value: 'both', title: 'Matches the AI rates as severe', text: 'One AI call per match. Uses the threshold and context below.', checked: ai_check},
+                    ] %}
+                        <label class="flex items-start gap-3 rounded-lg border border-base-300 p-3 cursor-pointer has-[:checked]:border-primary has-[:checked]:bg-base-200">
+                            <input type="radio" name="type" value="{{ option.value }}" class="radio radio-primary mt-0.5" {% if option.checked %}checked{% endif %} required>
+                            <span>
+                                <span class="block text-sm font-medium text-base-content">{{ option.title }}</span>
+                                <span class="block mt-0.5 text-sm text-secondary">{{ option.text }}</span>
+                            </span>
+                        </label>
+                    {% endfor %}
+                </div>
+            </fieldset>
+            <div>
+                <label for="severity_threshold" class="{{ label }}">Minimum severity <span class="font-normal text-secondary">(1 to 10)</span></label>
+                <input type="number" id="severity_threshold" name="severity_threshold" class="input input-bordered {{ control }} max-w-[8rem] font-mono"
+                       value="{{ rule ? rule.severityThreshold : 5 }}" min="1" max="10" aria-describedby="help-severity">
+                <p id="help-severity" class="{{ help }}">The AI rates every match from 1 (minor) to 10 (critical). Lower ratings are not sent.</p>
+            </div>
+            <div>
+                <label for="context_prompt" class="{{ label }}">What matters to you <span class="font-normal text-secondary">(optional)</span></label>
+                <textarea id="context_prompt" name="context_prompt" class="textarea textarea-bordered mt-2 w-full text-base" rows="3"
+                          placeholder="e.g. Only security incidents that affect self-hosted software" aria-describedby="help-context">{{ rule ? rule.contextPrompt }}</textarea>
+                <p id="help-context" class="{{ help }}">Sent to the AI with the article's title and summary.</p>
+            </div>
+        {% endblock %}
+    {% endembed %}
+
+    {% embed 'components/_form_section.html.twig' with {id: 'delivery', title: 'Delivery', intro: 'How the notification looks and how often the rule may send one.'} %}
+        {% block fields %}
+            <div class="grid gap-5 sm:grid-cols-2">
+                <div>
+                    <label for="urgency" class="{{ label }}">Urgency</label>
+                    <select id="urgency" name="urgency" class="select select-bordered {{ control }}" aria-describedby="help-urgency">
+                        {% for value, name in {low: 'Low', medium: 'Medium', high: 'High'} %}
+                            <option value="{{ value }}" {% if (rule ? rule.urgency.value : 'medium') == value %}selected{% endif %}>{{ name }}</option>
+                        {% endfor %}
+                    </select>
+                    <p id="help-urgency" class="{{ help }}">Shown in the subject, e.g. "[HIGH] title", and sets the notification's importance.</p>
+                </div>
+                <div>
+                    <label for="cooldown_minutes" class="{{ label }}">Quiet time <span class="font-normal text-secondary">(minutes)</span></label>
+                    <input type="number" id="cooldown_minutes" name="cooldown_minutes" class="input input-bordered {{ control }} max-w-[8rem] font-mono"
+                           value="{{ rule ? rule.cooldownMinutes : 60 }}" min="1" aria-describedby="help-cooldown">
+                    <p id="help-cooldown" class="{{ help }}">After a notification the rule waits this long before it sends the next one.</p>
+                </div>
+            </div>
+        {% endblock %}
+    {% endembed %}
+
+    {% include 'components/_form_actions.html.twig' with {submit_label: submit_label, cancel_url: path('app_alerts')} %}
+</form>

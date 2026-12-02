@@ -1,0 +1,17 @@
+{# The schedule read for people. Param: schedule (App\Digest\ValueObject\DigestSchedule) #}
+<div data-schedule-preview class="mt-3 rounded-lg border border-base-300 bg-base-200 px-4 py-3 text-sm">
+    {% if schedule.valid %}
+        <p class="font-medium text-base-content" data-schedule-description>{{ schedule.description ?? 'Custom schedule' }}</p>
+        {% if schedule.nextRuns is not empty %}
+            <p class="mt-1 text-secondary">
+                Next runs ({{ (schedule.nextRuns|first)|date('T') }}):
+                <span class="font-mono text-base-content">{% for run in schedule.nextRuns %}{{ run|date('D j M, H:i') }}{{ not loop.last ? ' · ' }}{% endfor %}</span>
+            </p>
+        {% endif %}
+    {% elseif schedule.expression == '' %}
+        <p class="text-secondary">Pick a preset or enter a cron expression.</p>
+    {% else %}
+        <p class="text-error font-medium" data-schedule-invalid>Not a valid cron expression.</p>
+        <p class="mt-1 text-secondary">Five fields: minute, hour, day of month, month, day of week. Example: <span class="font-mono text-base-content">0 8 * * 1-5</span> is weekdays at 08:00.</p>
+    {% endif %}
+</div>

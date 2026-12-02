@@ -222,15 +222,16 @@ Navigate to **Alerts** in the sidebar. Each rule has a **type**:
 
 ### Creating an alert rule
 
-Navigate to **Alerts** in the sidebar, then:
+Navigate to **Alerts** in the sidebar, then **New rule**. The form has three sections:
 
-1. Enter a **name** (e.g. "AI funding news")
-2. Choose **type**: `keyword`, `ai`, or `both`
-3. **Keywords** (for `keyword`/`both`): comma-separated terms, e.g. `OpenAI, Anthropic, funding round`
-4. **Categories**: optionally restrict to specific categories
-5. **Context prompt** (for `ai`/`both`): describe what to match, e.g.:
+1. **Rule**: a **name** (e.g. "AI funding news") and comma-separated **keywords**, e.g. `OpenAI, Anthropic, funding round`. An article matches when its title, summary or text contains one of them; a rule without keywords never matches.
+2. **AI check**: notify on **every keyword match**, or only on **matches the AI rates as severe**. The AI rates each match from 1 to 10 against the **minimum severity**; **what matters to you** gives it context, e.g.:
    > "Alert me when there is news about AI startup funding rounds over $10M. Ignore incremental product updates."
-6. **Urgency**: `normal` or `high` (high = immediate notification)
+3. **Delivery**: **urgency** (`low`, `medium`, `high`, shown in the subject) and the **quiet time** in minutes before the rule may send again.
+
+Categories can be set per rule in the YAML fixtures (`app:load-alert-rules`).
+
+![New alert rule](docs/screenshots/redesign-3c-after-alert-new.png)
 
 ## Digest Configuration
 
@@ -240,14 +241,14 @@ Digests are periodic AI-generated editorial summaries. Navigate to **Digests** t
 
 | Setting | Description |
 |---------|-------------|
-| **Cron expression** | When to generate, e.g. `0 8 * * *` (daily 8am) |
-| **Categories** | Which categories to include (leave empty for all) |
-| **Max articles** | How many articles to summarize (default: 10) |
+| **Schedule** | A preset (every day 08:00, weekdays 07:00, Mondays 09:00, every 6 hours) or a cron expression; the form reads it back in plain language ("Weekdays at 07:00") with the next three runs, and the list shows the same sentence |
+| **Categories** | Which categories to include (none ticked = all) |
+| **Articles per digest** | How many of the highest-scored articles since the last digest (default: 10) |
 | **Enabled** | Toggle digest on/off without deleting it |
 
 Full CRUD: create, edit, and delete digest configurations from the UI. Use the **Run Now** button to trigger a digest on demand without waiting for the schedule. View past digest content and included articles from the history section.
 
-The digest processor runs every 5 minutes and checks which schedules are due.
+The maintenance schedule runs `app:process-digests` every 5 minutes; it dispatches the digests whose schedule is due. Times are server time (UTC by default). An invalid cron expression is rejected when you save.
 
 ## AI Integration
 
@@ -299,9 +300,9 @@ Save articles for later reading with a single click. Bookmarks are persisted per
 
 ## OPML Import & Export
 
-Manage sources in bulk via standard OPML files. Import feeds from other readers (Miniflux, FreshRSS, Feedly exports) — duplicate URLs are detected and skipped. Export your current sources as OPML to back up or migrate to another reader.
+Manage sources in bulk via standard OPML files. Import feeds from other readers (Miniflux, FreshRSS, Feedly exports): every outline with an `xmlUrl` becomes a source, a top-level folder becomes a category (created when missing), feeds outside a folder go to "Uncategorized", and feeds already added or listed twice are skipped. **Check file** is a dry run: it lists every feed with its category and result (new, already added, listed twice) and the categories it would create, and saves nothing. **Import** then adds the new feeds and queues their first fetch. Export your current sources as OPML to back up or migrate to another reader.
 
-![OPML import](docs/screenshots/opml-import.png)
+![OPML import check](docs/screenshots/redesign-3c-after-source-import-check.png)
 
 Navigate to **Sources** and use the Import/Export buttons.
 
