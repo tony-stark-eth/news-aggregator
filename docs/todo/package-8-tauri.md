@@ -84,5 +84,22 @@ SQLite; `scripts/node-poc.mjs` drives it in Node; `web/` runs it in a Web Worker
   HTML from `php.request()`. Gaps: fonts referenced by the blob stylesheets, and the page's own JS (importmap,
   htmx) does not run. Next: a Service Worker or a fetch/XHR bridge.
 - Next steps: (2) PGlite via seanmorris php-wasm + pdo-pglite (Doctrine PostgreSQL platform, migrations,
-  pgvector; Loupe keeps SQLite); (3) request bridge so htmx works, then inside Tauri; (4) Android build and a
+  pgvector; Loupe keeps SQLite); (3) request bridge so htmx works (done, below), then inside Tauri; (4) Android build and a
   memory measurement on a real device early (~700 MB RSS in Node is the main risk).
+
+## 8c step 3 result (2026-12-02): request bridge
+
+- Shape: the shell page `/web/` boots PHP in its Web Worker, registers `web/sw.ts` at `/sw.js` (scope `/`) and
+  shows the app in a full-size iframe. The service worker answers every same-origin request of the iframe
+  (pages, htmx, importmap modules, stylesheets, fonts, POSTs) by asking the shell over a `MessageChannel`; the
+  shell relays to the worker. The shell never navigates, so PHP and its in-memory SQLite survive full page loads.
+  `/.well-known/mercure` gets 204 (no hub; EventSource stops). The app's own `register('/sw.js')` re-registers
+  the bridge (same URL, classic script), so `public/sw.js` never runs in standalone mode.
+- Checked in Chromium: login, dashboard with all IBM Plex fonts and icons, the htmx status chips, the
+  All/Unread/Bookmarked filters, bookmark toggle (htmx POST with CSRF), mark-as-read POSTs, full navigation to
+  `/sources`; no console errors. Boot to the login page 2.4 s (runtime, unzip, first request), assets 1–2 ms,
+  pages 90–150 ms. The reader was not checked: the bundled articles have no full text.
+- Open for Tauri: WebKitGTK and WKWebView may not run service workers on the `tauri://` scheme. Fallback with the
+  same shell: a Rust custom-scheme handler (`register_asynchronous_uri_scheme_protocol`) that emits each request
+  to the shell and answers with what the shell returns (the shell's relay stays the same). Android's WebView
+  (`http(s)://tauri.localhost`) supports service workers.

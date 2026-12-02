@@ -1,4 +1,4 @@
-// Bundles web/main.ts and web/worker.ts. The php-wasm loader modules stay unbundled and are loaded from
+// Bundles web/main.ts, web/worker.ts and the request bridge web/sw.ts. The php-wasm loader modules stay unbundled and are loaded from
 // /node_modules, because they find their .wasm via new URL(..., import.meta.url); Vite-style "?url"
 // imports (the intl .so) become plain URL strings.
 import type { BunPlugin } from 'bun';
@@ -47,4 +47,11 @@ for (const out of result.outputs) {
     .replaceAll('"./jspi/php_8_5.js"', '"/node_modules/@php-wasm/web-8-5/jspi/php_8_5.js"')
     .replaceAll('"./asyncify/php_8_5.js"', '"/node_modules/@php-wasm/web-8-5/asyncify/php_8_5.js"'));
 }
+// The bridge is a classic script: the app's own register('/sw.js') (assets/ts/pwa.ts) has no type: 'module'
+const sw = await Bun.build({ entrypoints: [join(ROOT, 'web/sw.ts')], outdir: join(ROOT, 'web/dist'), target: 'browser', format: 'iife' });
+if (!sw.success) {
+  for (const log of sw.logs) console.error(log);
+  process.exit(1);
+}
+result.outputs.push(...sw.outputs);
 for (const out of result.outputs) console.log(`${out.path.slice(ROOT.length + 1)} ${(out.size / 1024).toFixed(0)} KB`);
