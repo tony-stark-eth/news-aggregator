@@ -1,0 +1,74 @@
+name: Standalone
+
+# The standalone app (desktop/standalone) runs the whole application in php-wasm on SQLite, so a change to the app
+# can break it without touching desktop/: build the bundle and run it in php-wasm (Node).
+on:
+  pull_request:
+    paths:
+      - 'desktop/standalone/**'
+      - 'src/**'
+      - 'config/**'
+      - 'templates/**'
+      - 'assets/**'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'Dockerfile'
+      - '.env'
+      - '.github/workflows/standalone.yml'
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    name: Bundle + php-wasm smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: docker/setup-buildx-action@v4
+
+      # scripts/build-bundle.sh runs composer and the console in the dev image
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: frankenphp_dev
+          load: true
+          tags: app-php-dev
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build the front-end assets
+        run: |
+          docker run --rm -v "$PWD:/app" -w /app --entrypoint "" app-php-dev sh -c \
+            "bun build assets/ts/*.ts --outdir=assets/js/ --root=assets/ts && bun install && bunx tailwindcss -c tailwind.config.js -i assets/styles/tailwind.src.css -o assets/styles/tailwind.css --minify"
+
+      - uses: oven-sh/setup-bun@v2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # The build scripts move files to the trash instead of deleting them
+      - name: Install gio
+        run: command -v gio || (sudo apt-get update && sudo apt-get install -y libglib2.0-bin)
+
+      - name: Install the php-wasm packages
+        working-directory: desktop/standalone
+        run: bun install --frozen-lockfile
+
+      # SEED_FETCH=0: no feed fetches from the runner, the bundle starts with the seeded sources only
+      - name: Build the bundle
+        working-directory: desktop/standalone
+        run: SEED_FETCH=0 bash scripts/build-bundle.sh
+
+      - name: Log in, render the dashboard, crawl every page (php-wasm, Node)
+        working-directory: desktop/standalone
+        run: node scripts/node-poc.mjs --memfs --intl --crawl
+
+      - name: Trimmed ICU data gives the same search results
+        working-directory: desktop/standalone
+        run: bash scripts/trim-icu.sh && node scripts/icu-check.mjs
+
+      - name: Build the shell
+        working-directory: desktop/standalone
+        run: bun scripts/build-web.ts

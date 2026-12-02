@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- CI for the standalone app (package 8c step 13, `.github/workflows/standalone.yml`): pull requests that touch the app or `desktop/standalone/` build the bundle, log in and open every page in php-wasm under Node, compare the trimmed ICU data and build the shell.
 - The standalone app ships trimmed ICU data (package 8c step 12): `desktop/standalone/scripts/trim-icu.sh` keeps only what the search needs (break rules, transliterators, root/en/de/fr locale data), 30 → 6 MB; 70–100 MB less memory in the Tauri app and a smaller APK, with identical search results (`scripts/icu-check.mjs`).
 - The standalone app runs the maintenance schedule (package 8c step 11): retention cleanup, digests and the sentiment backfill run in the app's consumer after all other messages. `SEARCH_REINDEX_DAILY=false` drops the daily full reindex (the index listener and `app:cleanup` keep the index current), and without `OPENROUTER_API_KEY` the schedule has no embedding backfill and digests use the rule-based summary without calling a model.
 - Without `OPENROUTER_API_KEY` and full text, new articles are marked enriched right away instead of queueing an enrichment job that could only fail through every AI model, and no embedding jobs are queued. An empty `MERCURE_URL` now drops Mercure updates (`OptionalHub`) instead of failing a request for each; the standalone app uses it (package 8c step 10).

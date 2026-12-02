@@ -1,5 +1,6 @@
 // Boots the bundled Symfony app in php-wasm (Node), logs in and renders the dashboard.
-// Usage: node scripts/node-poc.mjs [--memfs] [--intl] [--out=dir]
+// Usage: node scripts/node-poc.mjs [--memfs] [--intl] [--crawl] [--out=dir]
+// Exits with 1 when a page answers with a server error, the login fails or a crawled page fails (CI smoke test).
 //   --memfs  unpack build/app.zip into the in-memory FS (what the browser does) instead of mounting the host dir
 //   --intl   load the intl extension
 import { PHP, PHPRequestHandler, setPhpIniEntries } from '@php-wasm/universal';
@@ -59,6 +60,7 @@ const handler = new PHPRequestHandler({
   getFileNotFoundAction: () => ({ type: 'internal-redirect', uri: '/index.php' }),
 });
 
+const problems = [];
 async function req(label, request) {
   const a = t();
   const res = await handler.request(request);
@@ -67,6 +69,7 @@ async function req(label, request) {
   console.log(`${label}: ${request.method ?? 'GET'} ${request.url} -> ${res.httpStatusCode} ${loc} ${res.bytes.length} B in ${took}`);
   writeFileSync(join(OUT, `${label}.html`), res.bytes);
   if (res.httpStatusCode >= 500) {
+    problems.push(`${request.url} ${res.httpStatusCode}`);
     console.log(res.text.match(/<title>([^<]*)/)?.[1]);
     console.log("stderr:", res.errors.split("\n").filter((l) => l.includes("CRITICAL") || l.includes("ERROR")).join("\n").slice(0, 1500));
     try { console.log('error_log:', php.readFileAsText('/tmp/php-error.log').slice(-3000)); } catch {}
@@ -81,12 +84,14 @@ const token = login.text.match(/name="_csrf_token"\s+value="([^"]+)"/)?.[1]
 console.log(`csrf token found: ${Boolean(token)}`);
 
 const body = new URLSearchParams({ _username: 'demo@localhost', _password: 'standalone-demo', _csrf_token: token ?? '' }).toString();
-await req('login-post', {
+const loginPost = await req('login-post', {
   url: '/login',
   method: 'POST',
   headers: { 'content-type': 'application/x-www-form-urlencoded' },
   body,
 });
+// A failed login redirects back to /login
+if (loginPost.httpStatusCode !== 302 || (loginPost.headers.location?.[0] ?? '').includes('/login')) problems.push('login failed');
 const dash = await req('dashboard-first', { url: '/' });
 await req('dashboard-warm', { url: '/' });
 await req('dashboard-warm2', { url: '/' });
@@ -109,9 +114,11 @@ if (args.has('--crawl')) {
     if (res.httpStatusCode >= 400) failed.push(`${url} ${res.httpStatusCode}`);
   }
   console.log(`crawl: ${pages.length - failed.length}/${pages.length} ok; failed: ${failed.join(', ') || 'none'}`);
+  problems.push(...failed);
 }
 
 console.log(`total: ${ms(t0)} (${mem()})`);
 const wasm = join(HERE, 'node_modules/@php-wasm/node-8-5/asyncify/8_5_13/php_8_5.wasm');
 try { console.log(`wasm size: ${(statSync(wasm).size / 1048576).toFixed(1)} MB`); } catch {}
-process.exit(0);
+console.log(problems.length === 0 ? 'smoke test passed' : `problems: ${problems.join(', ')}`);
+process.exit(problems.length === 0 ? 0 : 1);

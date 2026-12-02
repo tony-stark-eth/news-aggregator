@@ -305,3 +305,14 @@ SQLite; `scripts/node-poc.mjs` drives it in Node; `web/` runs it in a Web Worker
 - Tauri under Xvfb, full vs trimmed: UI process 251–259 → 204–211 MB (embedded assets), WebKitWebProcess 654 → 632
   MB at the login page, 799 → 749 MB after dashboard, sources and a search, 683 → 654 MB on the second start; boot
   unchanged (4.3–4.7 s). The search page answers as before (`standalone-tauri-search.png`).
+
+## 8c step 13 (2026-12-03): CI for the standalone app
+
+- `.github/workflows/standalone.yml` runs on pull requests that touch `src/`, `config/`, `templates/`, `assets/`,
+  Composer files, the `Dockerfile`, `.env` or `desktop/standalone/`: it builds the dev image (shared GHA cache), the
+  front-end assets and the bundle (`SEED_FETCH=0`, no feed fetches from the runner), then runs
+  `scripts/node-poc.mjs --memfs --intl --crawl` (login, dashboard, search and 17 more pages in php-wasm under Node),
+  `scripts/trim-icu.sh` + `scripts/icu-check.mjs` and `scripts/build-web.ts`.
+- `node-poc.mjs` now exits with 1 on a server error, a failed login or a failed crawled page.
+- Not in CI: the Tauri binaries of the standalone shell and the APK (Rust builds of 10+ minutes, an emulator needs
+  KVM); `tauri/run-xvfb.sh` and `tauri/android-emulator.sh` stay manual checks.
