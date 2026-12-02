@@ -78,32 +78,23 @@ function applyLanguage(lang: string): void {
     }
   }
 
-  // Update button label
-  const label = document.getElementById("lang-selector-label");
-  if (label) {
-    label.textContent = lang.toUpperCase();
-  }
-
-  // Update active state in dropdown
+  // Mark the chosen language in the account menu
   const options = document.querySelectorAll<HTMLElement>(".lang-option");
   for (const opt of options) {
-    if (opt.dataset["lang"] === lang) {
-      opt.classList.add("active");
-    } else {
-      opt.classList.remove("active");
-    }
+    const active = opt.dataset["lang"] === lang;
+    opt.classList.toggle("active", active);
+    opt.setAttribute("aria-pressed", active ? "true" : "false");
   }
 }
 
 function init(): void {
-  const btn = document.getElementById("lang-selector-btn");
-  if (!btn) return;
+  // The language buttons sit in the account menu of the top bar; the login page has none
+  const options = document.querySelectorAll<HTMLElement>(".lang-option");
+  if (options.length === 0) return;
 
   const current = getPreference();
   applyLanguage(current);
 
-  // Handle language option clicks
-  const options = document.querySelectorAll<HTMLElement>(".lang-option");
   for (const opt of options) {
     opt.addEventListener("click", (e) => {
       e.preventDefault();

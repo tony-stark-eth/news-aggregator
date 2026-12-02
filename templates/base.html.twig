@@ -13,14 +13,22 @@
     <script>
         {# Before the first paint: "light"/"dark" pin a theme, "system" (default) leaves it to
            prefers-color-scheme. The six stock themes of before the redesign map to light or dark.
-           Keep in sync with assets/ts/theme-toggle.ts. #}
+           Keep in sync with assets/ts/theme-toggle.ts. The collapsed sidebar (assets/ts/sidebar-collapse.ts)
+           is applied here as well, so it does not jump after loading. #}
         (function () {
             var legacy = {night: 'dark', dracula: 'dark', forest: 'dark', winter: 'light', lemonade: 'light', valentine: 'light'};
             var preference = 'system';
-            try { preference = localStorage.getItem('theme') || 'system'; } catch (e) {}
+            var collapsed = false;
+            try {
+                preference = localStorage.getItem('theme') || 'system';
+                collapsed = localStorage.getItem('sidebar-collapsed') === 'true';
+            } catch (e) {}
             preference = legacy[preference] || preference;
             if (preference === 'light' || preference === 'dark') {
                 document.documentElement.setAttribute('data-theme', 'control-' + preference);
+            }
+            if (collapsed) {
+                document.documentElement.classList.add('sidebar-collapsed');
             }
         })();
     </script>
@@ -32,18 +40,6 @@
         {{ importmap('app') }}
     {% endblock %}
     <style>
-        .sidebar-expanded { width: 16rem; }
-        .sidebar-collapsed { width: 4rem; }
-        .sidebar-collapsed .sidebar-label { display: none; }
-        .sidebar-collapsed .sidebar-title { display: none; }
-        .sidebar-collapsed .menu { padding-left: 0; padding-right: 0; }
-        .sidebar-collapsed .menu li a { justify-content: center; padding-left: 0.5rem; padding-right: 0.5rem; }
-        .sidebar-collapsed [data-sidebar-toggle-icon] { transform: rotate(180deg); }
-        /* Only enable transition after initial paint to prevent flash */
-        .sidebar-ready [data-sidebar] { transition: width 200ms ease-in-out; }
-        /* Tooltips only visible in collapsed state */
-        .sidebar-expanded .tooltip::before,
-        .sidebar-expanded .tooltip::after { display: none !important; }
         /* Sentiment slider gradient track */
         #sentiment-slider, .sentiment-slider-mobile {
             background: linear-gradient(to right, #ef4444, #6b7280, #eab308, #22c55e, #8b5cf6);
@@ -51,180 +47,170 @@
             height: 0.5rem;
         }
     </style>
-    <script>
-        try {
-            if (localStorage.getItem('sidebar-collapsed') === 'true') {
-                document.documentElement.classList.add('sidebar-start-collapsed');
-            }
-        } catch (e) {}
-    </script>
 </head>
-<body class="min-h-screen bg-base-200">
+<body class="min-h-screen bg-base-200 text-base-content">
+    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] btn btn-sm btn-primary">Skip to content</a>
     {% include 'components/_flash_messages.html.twig' %}
 
-    <div class="navbar bg-base-100 shadow-lg sticky top-0 z-50">
-        <div class="navbar-start">
-            <div class="dropdown">
-                <div tabindex="0" role="button" class="btn btn-ghost lg:hidden">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h8m-8 6h16" />
-                    </svg>
-                </div>
-                <ul tabindex="0" class="menu menu-sm dropdown-content mt-3 z-[1] p-2 shadow bg-base-100 rounded-box w-52">
-                    <li>
-                        <form action="{{ path('app_search') }}" method="GET" class="p-0">
-                            <input type="text" name="q" placeholder="Search all articles..." class="input input-bordered input-sm w-full" value="{{ nav.searchQuery }}">
-                        </form>
-                    </li>
-                    <li><a href="{{ path('app_dashboard') }}">Dashboard</a></li>
-                    <li><a href="{{ path('app_sources') }}">Sources</a></li>
-                    <li><a href="{{ path('app_alerts') }}">Alert Rules</a></li>
-                    <li><a href="{{ path('app_digests') }}">Digests</a></li>
-                    <li><a href="{{ path('app_notifications') }}">Notifications</a></li>
-                    <li><a href="{{ path('app_chat') }}">Chat</a></li>
-                    <li><a href="{{ path('app_ai_stats') }}">AI Stats</a></li>
-                    <li><a href="{{ path('app_settings') }}">Settings</a></li>
-                </ul>
-            </div>
-            <a href="{{ path('app_dashboard') }}" class="btn btn-ghost text-lg sm:text-xl"><span class="hidden sm:inline">News Aggregator</span><span class="sm:hidden">News</span></a>
-        </div>
-        <div class="navbar-center hidden md:flex">
-            <form action="{{ path('app_search') }}" method="GET" class="form-control">
-                <label class="input input-bordered w-72 flex items-center gap-2">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 opacity-50 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-                    <input type="text" name="q" placeholder="Search all articles..." class="grow bg-transparent outline-none" value="{{ nav.searchQuery }}">
+    {% block layout %}
+    {#
+        Sidebar: a daisyUI drawer. From lg (1024px) it is always open and can collapse to a rail
+        (icon above a short label); below lg it slides in from the menu button of the top bar.
+        Groups follow docs/ux/audit-2026-12.md (UX-20): Read, Automate, System.
+    #}
+    {% set icons = {
+        dashboard: '<path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-4 0a1 1 0 01-1-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 01-1 1" />',
+        bookmarks: '<path d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />',
+        search: '<path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />',
+        chat: '<path d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />',
+        alerts: '<path d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />',
+        digests: '<path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />',
+        notifications: '<path d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />',
+        sources: '<path d="M6 5c7.18 0 13 5.82 13 13M6 11a7 7 0 017 7m-6 0a1 1 0 110-2 1 1 0 010 2z" />',
+        pipeline: '<path d="M22 12h-4l-3 9L9 3l-3 9H2" />',
+        ai: '<path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />',
+        settings: '<path d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />',
+    } %}
+    {% set groups = [
+        {title: 'Read', items: [
+            {key: 'dashboard', label: 'Dashboard', href: path('app_dashboard')},
+            {key: 'bookmarks', label: 'Bookmarks', href: path('app_dashboard', {bookmarkedOnly: 1})},
+            {key: 'search', label: 'Search', href: path('app_search')},
+            {key: 'chat', label: 'Chat', href: path('app_chat')},
+        ]},
+        {title: 'Automate', items: [
+            {key: 'alerts', label: 'Alerts', href: path('app_alerts')},
+            {key: 'digests', label: 'Digests', href: path('app_digests')},
+            {key: 'notifications', label: 'Notifications', href: path('app_notifications')},
+        ]},
+        {title: 'System', items: [
+            {key: 'sources', label: 'Sources', href: path('app_sources')},
+            {key: 'pipeline', label: 'Pipeline', href: path('app_pipelines')},
+            {key: 'ai', label: 'AI stats', href: path('app_ai_stats')},
+            {key: 'settings', label: 'Settings', href: path('app_settings')},
+        ]},
+    ] %}
+    <div class="drawer lg:drawer-open">
+        <input id="nav-drawer" type="checkbox" class="drawer-toggle" aria-hidden="true">
+
+        <div class="drawer-content flex flex-col min-w-0">
+            <header id="topbar" class="sticky top-0 z-30 flex items-center gap-2 sm:gap-3 h-14 px-2 sm:px-4 lg:px-5 bg-base-200 border-b border-base-300">
+                <label for="nav-drawer" class="btn btn-ghost btn-square lg:hidden" aria-label="Open navigation" role="button" tabindex="0">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16" /></svg>
                 </label>
-            </form>
-        </div>
-        <div class="navbar-end gap-1 sm:gap-2">
-            <div class="flex items-center gap-0.5 sm:gap-1" title="Sentiment filter">
-                <span class="text-xs hidden sm:inline">&#x1F480;</span>
-                <input type="range" min="-10" max="10" value="{{ nav.sentimentSlider }}"
-                       class="range range-xs w-12 sm:w-24" id="sentiment-slider"
-                       data-sentiment-url="{{ path('api_settings_sentiment') }}"
-                       style="--range-shdw: none;">
-                <span class="text-xs hidden sm:inline">&#x1F308;</span>
-            </div>
-            <div class="dropdown dropdown-end">
-                <div tabindex="0" role="button" class="btn btn-ghost btn-sm gap-1" id="lang-selector-btn" title="Display language">
-                    <span id="lang-selector-label">EN</span>
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" /></svg>
+                <a href="{{ path('app_dashboard') }}" class="flex items-center gap-2 font-semibold lg:hidden">
+                    {# The mark looks like the menu button next to it; on phones the name stands alone #}
+                    <img src="/favicon.svg" alt="" class="hidden sm:block h-7 w-7" width="28" height="28">
+                    <span class="sm:hidden">News</span>
+                    <span class="hidden sm:inline">News Aggregator</span>
+                </a>
+
+                <form action="{{ path('app_search') }}" method="GET" role="search" class="hidden md:block">
+                    <label class="flex items-center gap-2 h-9 w-64 xl:w-96 px-3 rounded-btn bg-base-100 border border-base-300 text-secondary focus-within:border-primary">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">{{ icons.search|raw }}</svg>
+                        <span class="sr-only">Search all articles</span>
+                        <input type="search" name="q" placeholder="Search articles" class="grow min-w-0 bg-transparent outline-none text-sm text-base-content placeholder:text-secondary" value="{{ nav.searchQuery }}">
+                    </label>
+                </form>
+
+                <div id="pipeline-status" class="ml-auto"
+                     hx-get="{{ path('app_pipelines_status') }}" hx-trigger="load, every 60s"
+                     hx-select="#pipeline-status-chips" hx-swap="innerHTML"></div>
+
+                <div class="flex items-center gap-0.5 sm:gap-1" title="Sentiment filter">
+                    <span class="text-xs hidden sm:inline">&#x1F480;</span>
+                    <input type="range" min="-10" max="10" value="{{ nav.sentimentSlider }}"
+                           class="range range-xs w-12 sm:w-24" id="sentiment-slider"
+                           aria-label="Sentiment filter"
+                           data-sentiment-url="{{ path('api_settings_sentiment') }}"
+                           style="--range-shdw: none;">
+                    <span class="text-xs hidden sm:inline">&#x1F308;</span>
                 </div>
-                <ul tabindex="0" class="dropdown-content menu p-1 shadow bg-base-100 rounded-box w-24 z-10">
-                    <li><a data-lang="en" class="lang-option">EN</a></li>
-                    <li><a data-lang="de" class="lang-option">DE</a></li>
-                    <li><a data-lang="fr" class="lang-option">FR</a></li>
-                </ul>
-            </div>
-            <div class="dropdown dropdown-end">
-                <div tabindex="0" role="button" class="btn btn-ghost btn-sm gap-1" title="Color scheme" aria-label="Color scheme">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                        <circle cx="12" cy="12" r="9" stroke-width="2" />
-                        <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none" />
-                    </svg>
-                    <span id="theme-current-label" class="hidden sm:inline text-xs">System</span>
-                </div>
-                <ul tabindex="0" role="menu" class="dropdown-content menu p-2 shadow-lg bg-base-100 rounded-box w-40 z-10">
-                    <li><a role="menuitemradio" data-theme-choice="system" class="flex items-center gap-2">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg>
-                        System
-                    </a></li>
-                    <li><a role="menuitemradio" data-theme-choice="light" class="flex items-center gap-2">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
-                        Light
-                    </a></li>
-                    <li><a role="menuitemradio" data-theme-choice="dark" class="flex items-center gap-2">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg>
-                        Dark
-                    </a></li>
-                </ul>
-            </div>
-            <div class="dropdown dropdown-end">
-                <div tabindex="0" role="button" class="btn btn-ghost btn-circle avatar placeholder">
-                    <div class="bg-neutral text-neutral-content rounded-full w-10">
-                        <span class="text-sm">{{ app.user ? app.user.userIdentifier|first|upper : '?' }}</span>
+
+                <div class="dropdown dropdown-end">
+                    <div tabindex="0" role="button" class="btn btn-ghost btn-circle" aria-label="Account and display settings" data-testid="account-menu">
+                        <span class="flex items-center justify-center h-8 w-8 rounded-full bg-base-300 text-sm font-semibold">{{ app.user ? app.user.userIdentifier|first|upper : '?' }}</span>
+                    </div>
+                    <div tabindex="0" class="dropdown-content z-40 mt-2 w-64 p-3 rounded-box bg-base-100 border border-base-300 shadow-lg">
+                        {% if app.user %}
+                            <p class="text-xs text-secondary truncate mb-3">{{ app.user.userIdentifier }}</p>
+                        {% endif %}
+                        <p class="text-xs font-medium text-secondary mb-1">Language</p>
+                        <div class="join w-full mb-3" role="group" aria-label="Display language">
+                            {% for code in ['en', 'de', 'fr'] %}
+                                <button type="button" data-lang="{{ code }}" class="lang-option join-item btn btn-sm flex-1 [&.active]:bg-base-300 [&.active]:border-base-300">{{ code|upper }}</button>
+                            {% endfor %}
+                        </div>
+                        <p class="text-xs font-medium text-secondary mb-1">Theme</p>
+                        <div class="join w-full mb-3" role="radiogroup" aria-label="Color scheme">
+                            {% for choice in [{key: 'system', label: 'System'}, {key: 'light', label: 'Light'}, {key: 'dark', label: 'Dark'}] %}
+                                <button type="button" role="radio" aria-checked="false" data-theme-choice="{{ choice.key }}" class="join-item btn btn-sm flex-1 [&.active]:bg-base-300 [&.active]:border-base-300">{{ choice.label }}</button>
+                            {% endfor %}
+                        </div>
+                        <ul class="menu p-0 border-t border-base-300 pt-2">
+                            {% if app.user %}
+                                <li><a href="{{ path('app_settings') }}">Settings</a></li>
+                                <li><a href="{{ path('app_logout') }}">Log out</a></li>
+                            {% else %}
+                                <li><a href="{{ path('app_login') }}">Log in</a></li>
+                            {% endif %}
+                        </ul>
                     </div>
                 </div>
-                <ul tabindex="0" class="menu menu-sm dropdown-content mt-3 z-[1] p-2 shadow bg-base-100 rounded-box w-52">
-                    {% if app.user %}
-                        <li><a href="{{ path('app_settings') }}">Settings</a></li>
-                        <li><a href="{{ path('app_logout') }}">Logout</a></li>
-                    {% else %}
-                        <li><a href="{{ path('app_login') }}">Login</a></li>
-                    {% endif %}
-                </ul>
-            </div>
+            </header>
+
+            <main id="main" class="flex-1 p-4 lg:p-6 min-w-0 overflow-x-hidden" tabindex="-1">
+                {% block body %}{% endblock %}
+            </main>
+        </div>
+
+        <div class="drawer-side z-50">
+            <label for="nav-drawer" class="drawer-overlay" aria-label="Close navigation"></label>
+            <aside class="flex flex-col w-72 lg:w-60 min-h-full bg-base-200 border-r border-base-300" data-sidebar>
+                <a href="{{ path('app_dashboard') }}" class="nav-brand flex items-center gap-3 h-14 shrink-0 px-4 font-semibold border-b border-base-300">
+                    <img src="/favicon.svg" alt="" class="h-8 w-8 shrink-0" width="32" height="32">
+                    <span class="nav-brand-name">News Aggregator</span>
+                </a>
+
+                <form action="{{ path('app_search') }}" method="GET" role="search" class="px-3 pt-3 lg:hidden">
+                    <label class="flex items-center gap-2 h-11 px-3 rounded-btn bg-base-100 border border-base-300 text-secondary focus-within:border-primary">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">{{ icons.search|raw }}</svg>
+                        <span class="sr-only">Search all articles</span>
+                        <input type="search" name="q" placeholder="Search articles" class="grow min-w-0 bg-transparent outline-none text-base-content placeholder:text-secondary" value="{{ nav.searchQuery }}">
+                    </label>
+                </form>
+
+                <nav aria-label="Main" class="flex-1 overflow-y-auto px-2 py-2">
+                    {% for group in groups %}
+                        <div class="nav-group py-2">
+                            <p class="nav-group-title px-3 pb-1 text-xs font-medium uppercase tracking-wide text-secondary">{{ group.title }}</p>
+                            <ul>
+                                {% for item in group.items %}
+                                    {% set active = nav.activeItem == item.key %}
+                                    <li>
+                                        <a href="{{ item.href }}" data-nav-item="{{ item.key }}"
+                                           class="nav-link flex items-center gap-3 h-11 lg:h-10 px-3 rounded-btn text-sm {{ active ? 'bg-base-300 text-base-content font-medium' : 'text-secondary hover:bg-base-300 hover:text-base-content' }}"
+                                           {% if active %}aria-current="page"{% endif %}>
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ icons[item.key]|raw }}</svg>
+                                            <span class="nav-label">{{ item.label }}</span>
+                                        </a>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    {% endfor %}
+                </nav>
+
+                <div class="hidden lg:block shrink-0 p-2 border-t border-base-300">
+                    <button type="button" class="nav-link flex items-center gap-3 w-full h-10 px-3 rounded-btn text-sm text-secondary hover:bg-base-300 hover:text-base-content" data-sidebar-toggle aria-expanded="true">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0 transition-transform duration-200" data-sidebar-toggle-icon fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M11 19l-7-7 7-7M19 19l-7-7 7-7" /></svg>
+                        <span class="nav-label" data-sidebar-toggle-label>Collapse</span>
+                    </button>
+                </div>
+            </aside>
         </div>
     </div>
-
-    <div class="flex">
-        {% block sidebar %}
-        <aside class="hidden lg:block p-2 bg-base-100 min-h-[calc(100vh-4rem)] overflow-hidden" data-sidebar>
-            <div class="flex justify-end mb-2">
-                <button class="btn btn-ghost btn-sm btn-square" data-sidebar-toggle title="Toggle sidebar">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 transition-transform duration-200" data-sidebar-toggle-icon fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
-                    </svg>
-                </button>
-            </div>
-            <ul class="menu">
-                <li class="menu-title sidebar-title">Navigation</li>
-                <li>
-                    <a href="{{ path('app_dashboard') }}" class="{{ nav.activeRoute == 'app_dashboard' ? 'active' : '' }} tooltip tooltip-right" data-tip="Dashboard">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-4 0a1 1 0 01-1-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 01-1 1" /></svg>
-                        <span class="sidebar-label">Dashboard</span>
-                    </a>
-                </li>
-                <li>
-                    <a href="{{ path('app_sources') }}" class="{{ nav.activeRoute == 'app_sources' ? 'active' : '' }} tooltip tooltip-right" data-tip="Sources">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 5c7.18 0 13 5.82 13 13M6 11a7 7 0 017 7m-6 0a1 1 0 110-2 1 1 0 010 2z" /></svg>
-                        <span class="sidebar-label">Sources</span>
-                    </a>
-                </li>
-                <li>
-                    <a href="{{ path('app_alerts') }}" class="{{ nav.activeRoute == 'app_alerts' ? 'active' : '' }} tooltip tooltip-right" data-tip="Alert Rules">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>
-                        <span class="sidebar-label">Alert Rules</span>
-                    </a>
-                </li>
-                <li>
-                    <a href="{{ path('app_digests') }}" class="{{ nav.activeRoute == 'app_digests' ? 'active' : '' }} tooltip tooltip-right" data-tip="Digests">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
-                        <span class="sidebar-label">Digests</span>
-                    </a>
-                </li>
-                <li>
-                    <a href="{{ path('app_notifications') }}" class="{{ nav.activeRoute == 'app_notifications' ? 'active' : '' }} tooltip tooltip-right" data-tip="Notification Log">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" /></svg>
-                        <span class="sidebar-label">Notification Log</span>
-                    </a>
-                </li>
-                <li>
-                    <a href="{{ path('app_chat') }}" class="{{ nav.activeRoute == 'app_chat' ? 'active' : '' }} tooltip tooltip-right" data-tip="Chat">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>
-                        <span class="sidebar-label">Chat</span>
-                    </a>
-                </li>
-                <li>
-                    <a href="{{ path('app_ai_stats') }}" class="{{ nav.activeRoute == 'app_ai_stats' ? 'active' : '' }} tooltip tooltip-right" data-tip="AI Stats">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
-                        <span class="sidebar-label">AI Stats</span>
-                    </a>
-                </li>
-                <li>
-                    <a href="{{ path('app_settings') }}" class="{{ nav.activeRoute == 'app_settings' ? 'active' : '' }} tooltip tooltip-right" data-tip="Settings">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
-                        <span class="sidebar-label">Settings</span>
-                    </a>
-                </li>
-            </ul>
-        </aside>
-        {% endblock %}
-
-        <main class="flex-1 p-4 lg:p-6 min-w-0 overflow-x-hidden">
-            {% block body %}{% endblock %}
-        </main>
-    </div>
+    {% endblock %}
 
 </body>
 </html>

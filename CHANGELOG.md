@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+#### Navigation, top bar and sign-in page (redesign stage 3a)
+- The sidebar lists its pages in three groups, Read (Dashboard, Bookmarks, Search, Chat), Automate (Alerts, Digests, Notifications) and System (Sources, Pipeline, AI stats, Settings), with the icon beside the label. Bookmarks and the Pipeline status page have entries of their own; the current page is marked (`aria-current`), also on its sub-pages such as a source form.
+- Collapsed, the sidebar becomes a rail with the label under the icon instead of tooltips; the state is applied before the first paint. Below 1024px the same sidebar slides in from the menu button, with 44px rows and the search field on top.
+- The top bar shows the pipeline state as status chips (feed health, queued articles, full-text failures of the last 24 hours) linking to the Pipeline page; htmx loads them after the page and refreshes them every minute (`GET /settings/pipelines/status`). They replace the pipeline banner of the dashboard. On narrow screens only the most severe chip is shown.
+- Language and colour scheme moved into the account menu; the search field appears once.
+- The sign-in page has a layout of its own, without navigation, search or menus.
+- A "Skip to content" link leads to the main region.
+
 #### Control Room themes, fonts and app icon (redesign stage 1b)
 - Two themes of the chosen redesign (variant B, "Control Room") replace the six stock daisyUI themes: `control-dark` and `control-light` in `tailwind.config.js`, every text colour checked for 4.5:1 contrast on its backgrounds. The colour-scheme menu offers System (default, follows the operating system), Light and Dark; a stored stock theme maps to Light or Dark.
 - IBM Plex Sans and Mono are served from `assets/fonts` (latin subset, SIL Open Font License).

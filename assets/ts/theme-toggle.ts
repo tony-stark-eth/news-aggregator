@@ -13,8 +13,6 @@ const THEMES: Record<Scheme, string> = { light: 'control-light', dark: 'control-
 // base-200 of each theme: the browser UI colour (meta theme-color).
 const THEME_COLORS: Record<Scheme, string> = { light: '#F3F4F6', dark: '#0E1116' };
 
-const LABELS: Record<ThemePreference, string> = { system: 'System', light: 'Light', dark: 'Dark' };
-
 // Presets of the six stock daisyUI themes the app offered before the redesign.
 const LEGACY_THEMES: Record<string, Scheme> = {
     night: 'dark',
@@ -61,11 +59,6 @@ function applyPreference(preference: ThemePreference): void {
         el.classList.toggle('active', active);
         el.setAttribute('aria-checked', active ? 'true' : 'false');
     });
-
-    const label = document.getElementById('theme-current-label');
-    if (label !== null) {
-        label.textContent = LABELS[preference];
-    }
 }
 
 applyPreference(readPreference());

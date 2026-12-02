@@ -23,7 +23,10 @@ final class DashboardE2ETest extends PantherTestCase
     {
         $client = self::logIn();
 
-        $client->clickLink('Tech');
+        // Wait for the tab, then click it in the page: a WebDriver click can land on the sticky top bar
+        // when the tab is scrolled under it
+        $client->waitFor('a[hx-get*="category=tech"]');
+        $client->executeScript("document.querySelector('a[hx-get*=\"category=tech\"]').click()");
         // The filter is an htmx request that pushes the URL once its response has been swapped in.
         $client->wait()->until(static fn (): bool => str_contains($client->getCurrentURL(), 'category=tech'));
         self::assertStringContainsString('category=tech', $client->getCurrentURL());
