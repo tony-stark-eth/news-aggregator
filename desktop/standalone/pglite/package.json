@@ -1,0 +1,25 @@
+{
+  "name": "news-aggregator-standalone-pglite-spike",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.1",
+    "@electric-sql/pglite-pgvector": "0.1.1",
+    "php-cgi-wasm": "0.2.0",
+    "php-wasm": "0.2.0",
+    "php-wasm-dom": "0.2.0",
+    "php-wasm-iconv": "0.2.0",
+    "php-wasm-intl": "0.2.0",
+    "php-wasm-libxml": "0.2.0",
+    "php-wasm-libzip": "0.2.0",
+    "php-wasm-mbstring": "0.2.0",
+    "php-wasm-openssl": "0.2.0",
+    "php-wasm-simplexml": "0.2.0",
+    "php-wasm-sqlite": "0.2.0",
+    "php-wasm-xml": "0.2.0",
+    "php-wasm-xmlreader": "0.2.0",
+    "php-wasm-xmlwriter": "0.2.0",
+    "php-wasm-zlib": "0.2.0"
+  }
+}
