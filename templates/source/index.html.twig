@@ -38,6 +38,7 @@
                         <th>Last Fetched</th>
                         <th>Interval</th>
                         <th>Enabled</th>
+                        <th>Full text</th>
                         <th>Actions</th>
                     </tr>
                 </thead>
@@ -106,6 +107,15 @@
                                     <span class="badge badge-success badge-sm">yes</span>
                                 {% else %}
                                     <span class="badge badge-ghost badge-sm">no</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if source.fullTextEnabled %}
+                                    <span class="badge badge-success badge-sm">on</span>
+                                {% elseif source.fullTextDisabledAt %}
+                                    <span class="badge badge-warning badge-sm whitespace-nowrap" data-testid="full-text-auto-off" title="Switched off on {{ source.fullTextDisabledAt|date('Y-m-d H:i') }} after {{ source.fullTextFailureStreak }} failed fetches in a row">off (failing)</span>
+                                {% else %}
+                                    <span class="badge badge-ghost badge-sm">off</span>
                                 {% endif %}
                             </td>
                             <td class="flex gap-1">

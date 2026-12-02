@@ -321,8 +321,9 @@ The web container and all three workers publish to the hub at `MERCURE_URL` (pla
 Articles are fetched in full text during Phase 1.5 of the enrichment pipeline using Mozilla Readability. This runs between feed parsing and AI enrichment, so the AI receives the complete article text rather than a truncated RSS snippet.
 
 - **Per-source toggle** — enable or disable full-text fetch on each source
+- **Automatic switch-off** — after 10 failed fetches in a row (paywall, bot protection), full text switches off for the source; the sources page shows "off (failing)", and ticking the box in the edit form again tries anew
 - **Per-domain rate limiting** — configurable sliding window to respect publisher limits
-- **Graceful fallback** — if full-text fetch fails, the original feed content is used
+- **Graceful fallback** — if full-text fetch fails, the original feed content is used; the dashboard banner counts the failures of the last 24 hours
 
 ## Health Check
 

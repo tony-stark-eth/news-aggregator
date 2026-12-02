@@ -198,6 +198,30 @@ final class ReadabilityExtractorServiceTest extends TestCase
         }
     }
 
+    public function testTurnsCustomElementsIntoDivsBeforeSanitizing(): void
+    {
+        $sanitized = [];
+        $sanitizer = $this->createStub(HtmlSanitizerInterface::class);
+        $sanitizer->method('sanitize')->willReturnCallback(static function (string $input) use (&$sanitized): string {
+            $sanitized[] = $input;
+
+            return $input;
+        });
+
+        // Readability keeps custom elements nested in the article, as on handelsblatt.com
+        $words = str_repeat('Word, word. ', 30);
+        $html = '<html><body><div><p>' . $words . '</p><p>' . $words . '</p><hmg-rich-text ngh="1"><p>' . $words . '</p><a-b>x</a-b></hmg-rich-text><p>' . $words . '</p></div></body></html>';
+
+        $result = new ReadabilityExtractorService($sanitizer, $this->createStub(LoggerInterface::class))->extract($html, 'https://example.com/a');
+
+        self::assertTrue($result->success);
+        self::assertCount(1, $sanitized);
+        self::assertStringNotContainsString('hmg-rich-text', $sanitized[0]);
+        self::assertStringNotContainsString('a-b', $sanitized[0]);
+        self::assertStringContainsString('<div ngh="1"><p>', $sanitized[0]);
+        self::assertStringContainsString('<div>x</div></div>', $sanitized[0]);
+    }
+
     private function buildArticleHtml(string $bodyText): string
     {
         return <<<HTML

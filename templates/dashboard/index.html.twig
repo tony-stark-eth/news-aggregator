@@ -31,7 +31,7 @@
                     {{ pipelineStats.pending_fulltext > 0 ? ' · ' : '' }}{{ pipelineStats.pending_enrichment }} awaiting AI enrichment
                 {% endif %}
                 {% if pipelineStats.failed_fulltext > 0 %}
-                    {{ (pipelineStats.pending_fulltext > 0 or pipelineStats.pending_enrichment > 0) ? ' · ' : '' }}<span class="text-warning">{{ pipelineStats.failed_fulltext }} content fetch failed</span>
+                    {{ (pipelineStats.pending_fulltext > 0 or pipelineStats.pending_enrichment > 0) ? ' · ' : '' }}<a href="{{ path('app_sources') }}" class="link text-warning" title="Articles from the last 24 hours whose full text could not be fetched; they show the feed text">{{ pipelineStats.failed_fulltext }} content fetch failed (24 h)</a>
                 {% endif %}
             </span>
         </div>

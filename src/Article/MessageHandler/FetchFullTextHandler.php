@@ -12,6 +12,8 @@ use App\Article\Service\ArticleContentFetcherServiceInterface;
 use App\Article\Service\DomainRateLimiterServiceInterface;
 use App\Article\Service\ReadabilityExtractorServiceInterface;
 use App\Article\ValueObject\FullTextStatus;
+use App\Source\Entity\Source;
+use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
@@ -27,6 +29,7 @@ final readonly class FetchFullTextHandler
         private DomainRateLimiterServiceInterface $domainRateLimiter,
         private MessageBusInterface $messageBus,
         private LoggerInterface $logger,
+        private ClockInterface $clock,
         #[Autowire('%env(bool:FULL_TEXT_FETCH_ENABLED)%')]
         private bool $fullTextEnabled,
     ) {
@@ -78,6 +81,7 @@ final readonly class FetchFullTextHandler
                 $article->setContentFullHtml($result->htmlContent);
                 $article->setContentText($result->textContent);
                 $article->setFullTextStatus(FullTextStatus::Fetched);
+                $article->getSource()->recordFullTextSuccess();
 
                 $this->logger->info('Full-text fetched for article {id}', [
                     'id' => $article->getId(),
@@ -85,7 +89,7 @@ final readonly class FetchFullTextHandler
                     'correlation_id' => $correlationId,
                 ]);
             } else {
-                $article->setFullTextStatus(FullTextStatus::Failed);
+                $this->markFailed($article);
 
                 $this->logger->warning('Full-text extraction failed for article {id}', [
                     'id' => $article->getId(),
@@ -94,7 +98,7 @@ final readonly class FetchFullTextHandler
                 ]);
             }
         } catch (\Throwable $e) {
-            $article->setFullTextStatus(FullTextStatus::Failed);
+            $this->markFailed($article);
 
             $this->logger->warning('Full-text fetch error for article {id}: {error}', [
                 'id' => $article->getId(),
@@ -106,6 +110,19 @@ final readonly class FetchFullTextHandler
 
         $this->articleRepository->flush();
         $this->dispatchEnrich($article, $correlationId);
+    }
+
+    private function markFailed(Article $article): void
+    {
+        $article->setFullTextStatus(FullTextStatus::Failed);
+
+        $source = $article->getSource();
+        if ($source->recordFullTextFailure($this->clock->now())) {
+            $this->logger->warning('Full text switched off for source {source} after {count} failed fetches in a row', [
+                'source' => $source->getName(),
+                'count' => Source::FULL_TEXT_FAILURE_LIMIT,
+            ]);
+        }
     }
 
     private function dispatchEnrich(Article $article, string $correlationId): void

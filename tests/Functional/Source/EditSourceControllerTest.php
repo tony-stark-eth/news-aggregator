@@ -16,6 +16,7 @@ use App\User\Repository\UserRepositoryInterface;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\DomCrawler\Crawler;
 
 #[CoversNothing]
 final class EditSourceControllerTest extends WebTestCase
@@ -119,6 +120,49 @@ final class EditSourceControllerTest extends WebTestCase
         ]);
 
         self::assertResponseRedirects('/sources/' . $sourceId . '/edit');
+    }
+
+    public function testASourceWhoseFullTextSwitchedOffShowsItAndCanBeSwitchedOnAgain(): void
+    {
+        $client = self::createClient();
+        $client->loginUser($this->getOrCreateUser());
+
+        $category = $this->getOrCreateCategory();
+        $feedUrl = 'https://edit-test-fulltext-' . uniqid() . '.example.com/feed.xml';
+        $sourceId = $this->createSourceAndReturnId('Paywalled Source', $feedUrl, $category);
+        $source = $this->getSourceRepository()->findById($sourceId);
+        self::assertInstanceOf(Source::class, $source);
+        for ($i = 0; $i < Source::FULL_TEXT_FAILURE_LIMIT; ++$i) {
+            $source->recordFullTextFailure(new \DateTimeImmutable('2026-12-02 14:00:00'));
+        }
+
+        $this->getSourceRepository()->save($source, flush: true);
+
+        $crawler = $client->request('GET', '/sources');
+        self::assertResponseIsSuccessful();
+        $row = $crawler->filter('tr')->reduce(static fn (Crawler $tr): bool => str_contains($tr->text(), 'Paywalled Source'));
+        self::assertStringContainsString('off (failing)', $row->filter('[data-testid="full-text-auto-off"]')->text());
+
+        $crawler = $client->request('GET', '/sources/' . $sourceId . '/edit');
+        self::assertSelectorTextContains('[data-testid="full-text-auto-off"]', 'Switched off on 2026-12-02 14:00 after 10 failed fetches in a row');
+        self::assertSelectorNotExists('input[name="full_text_enabled"][checked]');
+
+        $client->request('POST', '/sources/' . $sourceId . '/edit', [
+            '_token' => $crawler->filter('input[name="_token"]')->attr('value') ?? '',
+            'name' => 'Paywalled Source',
+            'feed_url' => $feedUrl,
+            'category_id' => $category->getId(),
+            'enabled' => '1',
+            'full_text_enabled' => '1',
+        ]);
+        self::assertResponseRedirects('/sources');
+
+        self::getContainer()->get('doctrine')->getManager()->clear();
+        $updated = $this->getSourceRepository()->findById($sourceId);
+        self::assertInstanceOf(Source::class, $updated);
+        self::assertTrue($updated->isFullTextEnabled());
+        self::assertSame(0, $updated->getFullTextFailureStreak());
+        self::assertNull($updated->getFullTextDisabledAt());
     }
 
     public function testGetReturnsRedirectForNonExistentSource(): void

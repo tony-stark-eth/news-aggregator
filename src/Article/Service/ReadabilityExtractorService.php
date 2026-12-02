@@ -34,7 +34,7 @@ final readonly class ReadabilityExtractorService implements ReadabilityExtractor
                 return new ReadabilityResult(null, null, false);
             }
 
-            $sanitizedHtml = $this->htmlSanitizer->sanitize($htmlContent);
+            $sanitizedHtml = $this->htmlSanitizer->sanitize($this->unwrapCustomElements($htmlContent));
             $textContent = $this->htmlToText($sanitizedHtml);
 
             if ($this->countWords($textContent) < self::MIN_WORD_COUNT) {
@@ -55,6 +55,16 @@ final readonly class ReadabilityExtractorService implements ReadabilityExtractor
 
             return new ReadabilityResult(null, null, false);
         }
+    }
+
+    /**
+     * Turns custom elements (Angular components, web components) into divs. The sanitizer drops an
+     * element it does not know together with its children, and on some sites such an element wraps
+     * the whole article (#273).
+     */
+    private function unwrapCustomElements(string $html): string
+    {
+        return preg_replace('~<(/?)[a-z][a-z0-9]*-[a-z0-9._-]*(?=[\s/>])~i', '<$1div', $html) ?? $html;
     }
 
     private function htmlToText(string $html): string
