@@ -192,8 +192,9 @@ const warm = await phpFetch({ url: '/health' });
 const bootMs = performance.now() - t0;
 
 // The PGlite database and the session persist, so that shell starts on the feed (which sends a new user to /login)
-const start = new URLSearchParams(location.search).get('path') ?? (pglite ? '/' : '/login');
-if (pglite && inTauri) {
+// '/' lands on the dashboard with a kept session and moves on to /login without one
+const start = new URLSearchParams(location.search).get('path') ?? '/';
+if (inTauri) {
   // Spike: the worker's timings pass the Tauri relay, which logs request URLs (STANDALONE_LOG, tauri/xvfb-inner.sh)
   void call<object>({ type: 'timings' }).then((reply) => fetch(`/__standalone/timings?${encodeURIComponent(JSON.stringify({ bootMs: Math.round(bootMs), ...reply }).slice(0, 3000))}`));
 }

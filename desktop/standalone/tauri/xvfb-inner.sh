@@ -47,6 +47,7 @@ if [ -n "${PGLITE:-}" ]; then
   exit 0
 fi
 
+export STANDALONE_LOG=1
 start=$(date +%s)
 dbus-run-session -- news-aggregator-standalone >/tmp/app.log 2>&1 &
 APP=$!
@@ -69,5 +70,15 @@ xdotool key g o
 sleep 4
 shot standalone-tauri-sources.png
 rss "after dashboard and sources"
-tail -20 /tmp/app.log || true
+grep -vE '\[relay\]|dbus|AT-SPI|^$' /tmp/app.log | tail -10 || true
+grep -E '\[relay\] [0-9]+ ms GET /__standalone/timings' /tmp/app.log | cut -c1-600 || true
+# Second start: the database, the session and the cookies come back from IndexedDB (web/persist.ts), so the app
+# opens on the dashboard instead of the login page
+kill $APP || true; pkill -f news-aggregator-standalone || true; sleep 5
+dbus-run-session -- news-aggregator-standalone >/tmp/app2.log 2>&1 &
+APP=$!
+sleep "${BOOT_WAIT:-25}"
+shot standalone-tauri-restart.png
+rss "second start"
+grep -E '\[relay\] [0-9]+ ms GET (/|/login|/__standalone/timings.*)$' /tmp/app2.log | head -6 | cut -c1-600 || true
 kill $APP || true
