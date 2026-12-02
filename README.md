@@ -6,19 +6,19 @@
 
 Self-hosted, AI-enhanced RSS/Atom news aggregator built with Symfony 8 + FrankenPHP.
 
-![Dashboard](docs/screenshots/dashboard.png)
+![News Aggregator: self-hosted, AI-enhanced RSS and Atom reader](docs/social-preview.png)
 
-| ![Alerts](docs/screenshots/alerts.png) | ![Mobile](docs/screenshots/dashboard-mobile.png) |
+| ![Feed with the reader pane, light theme](docs/screenshots/readme-reader-light.png) | <img src="docs/screenshots/readme-mobile.png" alt="Feed on a phone with the bottom tab bar" width="220"> |
 |---|---|
-| Alert rules with portfolio monitoring | Mobile-responsive layout |
+| Feed with tone and score chips, reader pane from 1280px (light theme) | Phone: bottom tab bar, dark theme |
 
-| ![Sentiment positive](docs/screenshots/sentiment-slider-positive.png) | ![Sentiment negative](docs/screenshots/sentiment-slider-negative.png) |
+| ![Pipeline status](docs/screenshots/readme-pipeline.png) | ![Feed discovery](docs/screenshots/feed-discovery-found.png) |
 |---|---|
-| Sentiment slider at +10 (optimistic) | Sentiment slider at -10 (critical) |
+| Pipeline status per source | Feed discovery: paste a website, pick its feed |
 
-| ![Chat](docs/screenshots/chat-working-with-sources.png) | ![Pipeline status](docs/screenshots/pipeline-sentiment-section.png) |
+| ![Keyboard shortcuts](docs/screenshots/shortcuts-dialog-dark.png) | ![Offline copy](docs/screenshots/pwa-offline-cached-page.png) |
 |---|---|
-| RAG chat assistant with article sources | Pipeline status with sentiment scoring |
+| Keyboard shortcuts (`?`) | Installable app: read pages stay available offline |
 
 ## Features
 
