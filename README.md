@@ -316,6 +316,7 @@ New articles and enrichment completions are pushed to the browser in real time v
 
 - **New articles banner** — appears when new articles arrive while you are reading
 - **In-place enrichment** — article cards update live when AI enrichment completes (category, summary, keywords appear without page reload)
+- **Alert notifications** — when one of your alert rules matches, the page shows a system notification ("Desktop notifications" in the account menu asks for the permission). It works while a tab, the installed PWA or the desktop app is open; matches are published per user (`/alerts/{id}`)
 
 The browser connects via the native `EventSource` API. No WebSocket server or polling required. Hub, app and browser speak Mercure protocol 1.0.
 
@@ -331,7 +332,7 @@ Browsers only run service workers on HTTPS with a certificate they trust (or on 
 
 ### Desktop app (experimental)
 
-`desktop/` holds a thin [Tauri 2](https://tauri.app) shell: a window with the system web view that asks once for the server address and then shows the server's own pages (**Server → Change server…**, Ctrl/Cmd+Shift+S, to switch). The `.deb` is about 1.5 MB. It is a spike to compare with the PWA (epic #230), not a release; pull requests that touch `desktop/` build it for Linux, Windows and macOS (`.github/workflows/desktop.yml`, unsigned artifacts).
+`desktop/` holds a thin [Tauri 2](https://tauri.app) shell: a window with the system web view that asks once for the server address and then shows the server's own pages (**Server → Change server…**, Ctrl/Cmd+Shift+S, to switch). Alert notifications appear as native notifications, and links to other sites open in the system browser. The `.deb` is about 1.5 MB. It is a spike to compare with the PWA (epic #230), not a release; pull requests that touch `desktop/` build it for Linux, Windows and macOS (`.github/workflows/desktop.yml`, unsigned artifacts).
 
 ```bash
 make desktop-build        # Linux .deb and AppImage in desktop/build/, built in Docker (no Rust needed)

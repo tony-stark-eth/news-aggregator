@@ -38,6 +38,6 @@ COPY --from=build /out/ /
 FROM debian:bookworm-slim AS run
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libwebkit2gtk-4.1-0 libayatana-appindicator3-1 xvfb xauth xdotool imagemagick x11-utils \
-        ca-certificates fonts-dejavu dbus-x11 libgl1-mesa-dri \
+        ca-certificates fonts-dejavu dbus-x11 libgl1-mesa-dri dunst \
     && apt-get clean && find /var/lib/apt/lists -type f -delete
 COPY --from=build /out/news-aggregator-desktop /usr/local/bin/news-aggregator-desktop

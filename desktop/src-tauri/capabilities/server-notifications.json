@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "server-notifications",
+  "description": "The server URL is chosen at runtime, so this applies to any http(s) page in the main window. It may only show notifications (Web Notifications API bridge); no other command is exposed to the remote page.",
+  "windows": ["main"],
+  "remote": { "urls": ["https://*", "https://*:*", "http://*", "http://*:*"] },
+  "permissions": ["notification:default"]
+}

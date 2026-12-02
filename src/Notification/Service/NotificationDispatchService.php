@@ -7,6 +7,7 @@ namespace App\Notification\Service;
 use App\Article\Entity\Article;
 use App\Notification\Entity\AlertRule;
 use App\Notification\Entity\NotificationLog;
+use App\Notification\Mercure\AlertMercurePublisherInterface;
 use App\Notification\Repository\NotificationLogRepositoryInterface;
 use App\Notification\ValueObject\AlertUrgency;
 use App\Notification\ValueObject\DeliveryStatus;
@@ -21,6 +22,7 @@ final readonly class NotificationDispatchService implements NotificationDispatch
         private NotifierInterface $notifier,
         private NotificationLogRepositoryInterface $notificationLogRepository,
         private ClockInterface $clock,
+        private AlertMercurePublisherInterface $alertPublisher,
         private string $notifierDsn = '',
     ) {
     }
@@ -46,6 +48,7 @@ final readonly class NotificationDispatchService implements NotificationDispatch
         }
 
         $this->notificationLogRepository->save($log, flush: true);
+        $this->alertPublisher->publishAlertMatch($rule, $article);
     }
 
     public function hasTransport(): bool
