@@ -149,6 +149,12 @@ import-postgres: ## Import PostgreSQL backup
 	$(DOCKER_COMP) exec -T database psql -U app app < backup/postgres_backup.sql
 	@echo "Backup restored from backup/postgres_backup.sql"
 
+## —— Desktop 🖥️ ——————————————————————————————————
+.PHONY: desktop-build
+
+desktop-build: ## Build the Tauri desktop shell for Linux in Docker (deb + AppImage -> desktop/build/)
+	DOCKER_BUILDKIT=1 docker build --target bundles --output type=local,dest=desktop/build desktop
+
 ## —— Git Hooks 🪝 —————————————————————————————————
 .PHONY: hooks
 

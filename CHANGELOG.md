@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Experimental desktop shell (`desktop/`, Tauri 2, package 8a): asks once for the server address and shows the server's pages in the system web view; `make desktop-build` builds the Linux bundles in Docker, `.github/workflows/desktop.yml` builds Linux, Windows and macOS on pull requests that touch it.
 - `docs/social-preview.png` (1280×640): the image GitHub shows when the repository is linked (set it under Settings → General → Social preview).
 - The published image runs on arm64 as well as amd64 (Raspberry Pi, Apple silicon, ARM servers): `publish.yml` builds and smoke tests each platform on a native runner and joins both in one manifest. Pull requests that change the `Dockerfile` build and test both platforms without publishing.
 - Feed discovery: "Check feed" in the source form accepts the address of a website and lists the RSS and Atom feeds it links to; when it links to none, common addresses (`/feed`, `/rss`, `/feed.xml`, `/rss.xml`, `/atom.xml`, `/index.xml`) are tried in parallel. "Use this feed" takes one over, checks it and fills an empty website field.
