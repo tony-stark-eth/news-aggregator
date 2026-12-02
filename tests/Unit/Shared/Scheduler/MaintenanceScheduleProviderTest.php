@@ -18,7 +18,7 @@ use Symfony\Component\Scheduler\Trigger\PeriodicalTrigger;
 #[CoversClass(MaintenanceScheduleProvider::class)]
 final class MaintenanceScheduleProviderTest extends TestCase
 {
-    public function testScheduleRunsCleanupBeforeReindexAndTheBackfills(): void
+    public function testScheduleRunsCleanupBeforeReindexTheBackfillsAndTheDigests(): void
     {
         $schedule = new MaintenanceScheduleProvider(new ArrayAdapter())->getSchedule();
 
@@ -28,17 +28,18 @@ final class MaintenanceScheduleProviderTest extends TestCase
                 'app:search-reindex',
                 'app:embed-articles --limit=10 --max-queue-depth=10',
                 'app:backfill-sentiment --limit=100 --max-queue-depth=100',
+                'app:process-digests',
             ],
             $this->extractCommandInputs($schedule->getRecurringMessages()),
         );
     }
 
-    public function testCleanupAndReindexRunDailyTheBackfillsEveryTwoMinutes(): void
+    public function testCleanupAndReindexRunDailyTheBackfillsEveryTwoMinutesTheDigestsEveryFive(): void
     {
         $schedule = new MaintenanceScheduleProvider(new ArrayAdapter())->getSchedule();
 
         self::assertSame(
-            ['every 1 day', 'every 1 day', 'every 2 minutes', 'every 2 minutes'],
+            ['every 1 day', 'every 1 day', 'every 2 minutes', 'every 2 minutes', 'every 5 minutes'],
             array_values(array_map(
                 static fn (RecurringMessage $recurring): string => (string) $recurring->getTrigger(),
                 $schedule->getRecurringMessages(),

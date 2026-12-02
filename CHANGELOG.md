@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Scheduled digests run again (#286). `app:process-digests` was in no schedule, and its cron check needed `dragonmantank/cron-expression`, which was not installed; every digest that had run once counted as not due. The maintenance schedule now runs the command every five minutes.
+
 ### Changed
 
 #### Feed filters, search, settings and notification log (redesign stage 3b)
