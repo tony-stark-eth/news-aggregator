@@ -62,6 +62,14 @@ final readonly class EditDigestConfigController
         DigestConfig $config,
         int $id,
     ): RedirectResponse {
+        if (! $this->controller->isCsrfTokenValid('edit_digest', $request->request->getString('_token'))) {
+            $this->controller->addFlash('error', 'Invalid CSRF token.');
+
+            return new RedirectResponse($this->urlGenerator->generate('app_digests_edit', [
+                'id' => $id,
+            ]));
+        }
+
         $name = trim((string) $request->request->get('name'));
         $schedule = trim((string) $request->request->get('schedule'));
 

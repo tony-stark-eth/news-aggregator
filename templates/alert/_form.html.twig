@@ -9,6 +9,7 @@
 {% set ai_check = rule is not null and rule.type.value != 'keyword' %}
 
 <form method="POST" action="{{ action }}" class="max-w-5xl space-y-8" data-alert-form>
+    <input type="hidden" name="_token" value="{{ csrf_token(rule ? 'edit_alert_rule' : 'create_alert_rule') }}">
     {% embed 'components/_form_section.html.twig' with {id: 'rule', title: 'Rule', intro: 'Which articles trigger the alert.'} %}
         {% block fields %}
             <div>

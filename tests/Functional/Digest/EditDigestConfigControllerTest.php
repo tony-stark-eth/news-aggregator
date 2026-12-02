@@ -11,6 +11,7 @@ use App\User\Entity\User;
 use App\User\Repository\UserRepository;
 use App\User\Repository\UserRepositoryInterface;
 use PHPUnit\Framework\Attributes\CoversNothing;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 #[CoversNothing]
@@ -42,6 +43,7 @@ final class EditDigestConfigControllerTest extends WebTestCase
         $configId = $this->createConfigAndReturnId($user, 'Old Name', '0 8 * * *');
 
         $client->request('POST', '/digests/' . $configId . '/edit', [
+            '_token' => $this->getCsrfToken($client, $configId),
             'name' => 'Updated Name',
             'schedule' => '0 9 * * 1-5',
             'article_limit' => 20,
@@ -81,11 +83,45 @@ final class EditDigestConfigControllerTest extends WebTestCase
         $configId = $this->createConfigAndReturnId($user, 'Some Digest', '0 8 * * *');
 
         $client->request('POST', '/digests/' . $configId . '/edit', [
+            '_token' => $this->getCsrfToken($client, $configId),
             'name' => '',
             'schedule' => '0 8 * * *',
         ]);
 
         self::assertResponseRedirects('/digests/' . $configId . '/edit');
+    }
+
+    public function testPostWithoutCsrfTokenIsRejected(): void
+    {
+        $client = self::createClient();
+
+        $user = $this->getOrCreateUser();
+        $client->loginUser($user);
+
+        $configId = $this->createConfigAndReturnId($user, 'Untouched Digest', '0 8 * * *');
+
+        $client->request('POST', '/digests/' . $configId . '/edit', [
+            '_token' => 'invalid-token',
+            'name' => 'Changed Name',
+            'schedule' => '0 9 * * *',
+        ]);
+
+        self::assertResponseRedirects('/digests/' . $configId . '/edit');
+
+        self::getContainer()->get('doctrine')->getManager()->clear();
+        $config = $this->getDigestConfigRepository()->findById($configId);
+        self::assertNotNull($config);
+        self::assertSame('Untouched Digest', $config->getName());
+
+        $client->followRedirect();
+        self::assertSelectorTextContains('body', 'Invalid CSRF token.');
+    }
+
+    private function getCsrfToken(KernelBrowser $client, int $configId): string
+    {
+        $crawler = $client->request('GET', '/digests/' . $configId . '/edit');
+
+        return $crawler->filter('input[name="_token"]')->attr('value') ?? '';
     }
 
     private function getOrCreateUser(): User
