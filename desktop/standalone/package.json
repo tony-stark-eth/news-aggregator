@@ -1,0 +1,18 @@
+{
+  "name": "news-aggregator-standalone-spike",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "bundle": "bash scripts/build-bundle.sh",
+    "node-poc": "node scripts/node-poc.mjs",
+    "web:build": "bun scripts/build-web.ts",
+    "web:serve": "bun scripts/serve.ts"
+  },
+  "dependencies": {
+    "@php-wasm/node": "3.1.67",
+    "@php-wasm/web": "3.1.67",
+    "@php-wasm/universal": "3.1.67",
+    "fflate": "^0.8.2"
+  }
+}

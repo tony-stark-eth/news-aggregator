@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Standalone spike (package 8c, `desktop/standalone/`): the whole app runs as PHP 8.5 in WebAssembly (WordPress Playground's php-wasm) on SQLite, in Node and in a browser Web Worker, with no change to the application code; login, dashboard and search work. Measurements and the open points are in `docs/todo/package-8-tauri.md`.
 - Alert notifications (package 8b): an alert match is published over Mercure to its owner's topic (`/alerts/{userId}`, `AlertMercurePublisher`), and `assets/ts/alert-notifications.ts` shows it through the Web Notifications API; the account menu has a "Desktop notifications" entry. The desktop shell bridges these to native notifications (`tauri-plugin-notification`, a remote capability limited to `notification:default`) and opens links to other sites in the system browser.
 - Experimental desktop shell (`desktop/`, Tauri 2, package 8a): asks once for the server address and shows the server's pages in the system web view; `make desktop-build` builds the Linux bundles in Docker, `.github/workflows/desktop.yml` builds Linux, Windows and macOS on pull requests that touch it.
 - `docs/social-preview.png` (1280×640): the image GitHub shows when the repository is linked (set it under Settings → General → Social preview).

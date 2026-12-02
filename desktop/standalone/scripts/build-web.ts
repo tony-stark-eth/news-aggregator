@@ -1,0 +1,50 @@
+// Bundles web/main.ts and web/worker.ts. The php-wasm loader modules stay unbundled and are loaded from
+// /node_modules, because they find their .wasm via new URL(..., import.meta.url); Vite-style "?url"
+// imports (the intl .so) become plain URL strings.
+import type { BunPlugin } from 'bun';
+import { join, dirname } from 'node:path';
+
+const ROOT = dirname(import.meta.dir);
+
+const phpWasmAssets: BunPlugin = {
+  name: 'php-wasm-assets',
+  setup(build) {
+    build.onResolve({ filter: /\.(so|wasm)\?url$/ }, (args) => ({
+      path: join(args.resolveDir, args.path.replace(/\?url$/, '')),
+      namespace: 'asset-url',
+    }));
+    build.onLoad({ filter: /.*/, namespace: 'asset-url' }, (args) => ({
+      contents: `export default ${JSON.stringify('/' + args.path.slice(ROOT.length + 1))};`,
+      loader: 'js',
+    }));
+    build.onResolve({ filter: /\/php_8_5\.js$/ }, (args) => ({
+      path: '/' + join(args.resolveDir, args.path).slice(ROOT.length + 1),
+      external: true,
+    }));
+  },
+};
+
+const result = await Bun.build({
+  entrypoints: [join(ROOT, 'web/main.ts'), join(ROOT, 'web/worker.ts')],
+  outdir: join(ROOT, 'web/dist'),
+  target: 'browser',
+  format: 'esm',
+  splitting: true,
+  plugins: [phpWasmAssets],
+  // Node-only branches of @php-wasm/universal; never reached in a browser
+  external: ['worker_threads', 'fs', 'path', 'url', 'crypto', 'os', 'child_process', 'module', 'net', 'stream'],
+});
+if (!result.success) {
+  for (const log of result.logs) console.error(log);
+  process.exit(1);
+}
+// Bun keeps the original specifier for externals; point the 8.5 loader imports at node_modules.
+for (const out of result.outputs) {
+  if (!out.path.endsWith('.js')) continue;
+  const code = await Bun.file(out.path).text();
+  if (!code.includes('php_8_5.js')) continue;
+  await Bun.write(out.path, code
+    .replaceAll('"./jspi/php_8_5.js"', '"/node_modules/@php-wasm/web-8-5/jspi/php_8_5.js"')
+    .replaceAll('"./asyncify/php_8_5.js"', '"/node_modules/@php-wasm/web-8-5/asyncify/php_8_5.js"'));
+}
+for (const out of result.outputs) console.log(`${out.path.slice(ROOT.length + 1)} ${(out.size / 1024).toFixed(0)} KB`);
