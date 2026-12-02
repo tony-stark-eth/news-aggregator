@@ -11,6 +11,7 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "News Aggregator",
         "width": 1280,
         "height": 800,

@@ -43,6 +43,8 @@ use App\Enrichment\Service\SummarizationServiceInterface;
 use App\Enrichment\Service\TranslationServiceInterface;
 use App\Notification\Command\LoadAlertRulesCommand;
 use App\Notification\Controller\NotificationLogController;
+use App\Notification\Mercure\AlertMercurePublisher;
+use App\Notification\Mercure\AlertMercurePublisherInterface;
 use App\Notification\Service\AiAlertEvaluationService;
 use App\Notification\Service\NotificationDispatchService;
 use App\Shared\AI\Command\AiSmokeTestCommand;
@@ -256,6 +258,9 @@ return static function (ContainerConfigurator $container): void {
 
     // Mercure publisher: real implementation when Hub is available
     $services->alias(MercurePublisherServiceInterface::class, MercurePublisherService::class);
+
+    // Alert matches reach open pages as native notifications
+    $services->alias(AlertMercurePublisherInterface::class, AlertMercurePublisher::class);
 
     // Chat stream publisher: publishes chat tokens to Mercure
     $services->alias(ChatStreamPublisherInterface::class, ChatStreamPublisher::class);

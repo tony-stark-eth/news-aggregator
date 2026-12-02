@@ -21,3 +21,4 @@ import './js/sentiment-slider.js';
 import './js/pwa.js';
 import './js/keyboard-shortcuts.js';
 import './js/feed-discovery.js';
+import './js/alert-notifications.js';

@@ -138,6 +138,10 @@
                         <ul class="menu p-0 border-t border-base-300 pt-2">
                             {# Shown by assets/ts/pwa.ts while the browser offers the installation #}
                             <li data-install-app hidden><button type="button">Install app</button></li>
+                            {# Shown by assets/ts/alert-notifications.ts when the browser has the Notifications API #}
+                            {% if app.user %}
+                                <li data-alert-notifications="/alerts/{{ app.user.id }}" hidden><button type="button" class="h-11 lg:h-8">Desktop notifications <span class="badge badge-sm ml-auto" data-alert-notifications-state>off</span></button></li>
+                            {% endif %}
                             {# Opens components/_shortcuts_dialog.html.twig (assets/ts/keyboard-shortcuts.ts); no keyboard on phones #}
                             <li class="max-lg:!hidden"><button type="button" data-shortcuts-open>Keyboard shortcuts <kbd class="kbd kbd-xs ml-auto">?</kbd></button></li>
                             {% if app.user %}

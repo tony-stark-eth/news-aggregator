@@ -7,6 +7,7 @@ namespace App\Tests\Unit\Notification\Service;
 use App\Article\Entity\Article;
 use App\Notification\Entity\AlertRule;
 use App\Notification\Entity\NotificationLog;
+use App\Notification\Mercure\AlertMercurePublisherInterface;
 use App\Notification\Repository\NotificationLogRepositoryInterface;
 use App\Notification\Service\NotificationDispatchService;
 use App\Notification\ValueObject\AlertRuleType;
@@ -41,6 +42,11 @@ final class NotificationDispatchServiceTest extends TestCase
 
     private MockClock $clock;
 
+    /**
+     * @var AlertMercurePublisherInterface&MockObject
+     */
+    private MockObject $alertPublisher;
+
     private AlertRule $rule;
 
     private Article $article;
@@ -49,6 +55,7 @@ final class NotificationDispatchServiceTest extends TestCase
     {
         $this->notifier = $this->createMock(NotifierInterface::class);
         $this->logRepository = $this->createMock(NotificationLogRepositoryInterface::class);
+        $this->alertPublisher = $this->createMock(AlertMercurePublisherInterface::class);
         $this->clock = new MockClock(new \DateTimeImmutable('2026-04-05 12:00:00'));
 
         $user = new User('admin@example.com', 'hashed');
@@ -64,6 +71,7 @@ final class NotificationDispatchServiceTest extends TestCase
             $this->notifier,
             $this->logRepository,
             $this->clock,
+            $this->alertPublisher,
             'pushover://USER@TOKEN',
         );
 
@@ -85,12 +93,24 @@ final class NotificationDispatchServiceTest extends TestCase
         self::assertTrue($savedLog->isSuccess());
     }
 
+    public function testDispatchPublishesAlertMatchEvenWithoutTransport(): void
+    {
+        $service = new NotificationDispatchService($this->notifier, $this->logRepository, $this->clock, $this->alertPublisher);
+
+        $this->alertPublisher->expects(self::once())
+            ->method('publishAlertMatch')
+            ->with($this->rule, $this->article);
+
+        $service->dispatch($this->rule, $this->article, ['bitcoin']);
+    }
+
     public function testDispatchWithoutTransportLogsSkipped(): void
     {
         $service = new NotificationDispatchService(
             $this->notifier,
             $this->logRepository,
             $this->clock,
+            $this->alertPublisher,
             'null://null',
         );
 
@@ -118,6 +138,7 @@ final class NotificationDispatchServiceTest extends TestCase
             $this->notifier,
             $this->logRepository,
             $this->clock,
+            $this->alertPublisher,
             '',
         );
 
@@ -144,6 +165,7 @@ final class NotificationDispatchServiceTest extends TestCase
             $this->notifier,
             $this->logRepository,
             $this->clock,
+            $this->alertPublisher,
             'pushover://USER@TOKEN',
         );
 
@@ -173,6 +195,7 @@ final class NotificationDispatchServiceTest extends TestCase
             $this->notifier,
             $this->logRepository,
             $this->clock,
+            $this->alertPublisher,
             'pushover://USER@TOKEN',
         );
 
@@ -202,6 +225,7 @@ final class NotificationDispatchServiceTest extends TestCase
             $this->notifier,
             $this->logRepository,
             $this->clock,
+            $this->alertPublisher,
             'null://null',
         );
 
@@ -214,6 +238,7 @@ final class NotificationDispatchServiceTest extends TestCase
             $this->notifier,
             $this->logRepository,
             $this->clock,
+            $this->alertPublisher,
             'pushover://USER@TOKEN',
         );
 
@@ -226,6 +251,7 @@ final class NotificationDispatchServiceTest extends TestCase
             $this->notifier,
             $this->logRepository,
             $this->clock,
+            $this->alertPublisher,
             '',
         );
 
@@ -238,6 +264,7 @@ final class NotificationDispatchServiceTest extends TestCase
             $this->notifier,
             $this->logRepository,
             $this->clock,
+            $this->alertPublisher,
             '',
         );
 
@@ -265,6 +292,7 @@ final class NotificationDispatchServiceTest extends TestCase
             $this->notifier,
             $this->logRepository,
             $this->clock,
+            $this->alertPublisher,
             '',
         );
 
@@ -294,6 +322,7 @@ final class NotificationDispatchServiceTest extends TestCase
             $this->notifier,
             $this->logRepository,
             $this->clock,
+            $this->alertPublisher,
             '',
         );
 
@@ -314,6 +343,7 @@ final class NotificationDispatchServiceTest extends TestCase
             $this->notifier,
             $this->logRepository,
             $this->clock,
+            $this->alertPublisher,
             'pushover://USER@TOKEN',
         );
 
@@ -335,6 +365,7 @@ final class NotificationDispatchServiceTest extends TestCase
             $this->notifier,
             $this->logRepository,
             $this->clock,
+            $this->alertPublisher,
             'pushover://USER@TOKEN',
         );
 
@@ -352,6 +383,7 @@ final class NotificationDispatchServiceTest extends TestCase
             $this->notifier,
             $this->logRepository,
             $this->clock,
+            $this->alertPublisher,
             'pushover://USER@TOKEN',
         );
 
@@ -370,6 +402,7 @@ final class NotificationDispatchServiceTest extends TestCase
             $this->notifier,
             $this->logRepository,
             $this->clock,
+            $this->alertPublisher,
             'pushover://USER@TOKEN',
         );
 
@@ -395,6 +428,7 @@ final class NotificationDispatchServiceTest extends TestCase
             $this->notifier,
             $this->logRepository,
             $this->clock,
+            $this->alertPublisher,
             'pushover://USER@TOKEN',
         );
 
@@ -414,6 +448,7 @@ final class NotificationDispatchServiceTest extends TestCase
             $this->notifier,
             $this->logRepository,
             $this->clock,
+            $this->alertPublisher,
             'pushover://USER@TOKEN',
         );
 
