@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "shell",
+  "description": "The shell page (served on the app scheme) listens for bridged requests and answers them.",
+  "windows": ["main"],
+  "remote": { "urls": ["app://localhost/*", "http://app.localhost/*", "https://app.localhost/*"] },
+  "permissions": ["core:event:default", "allow-php-respond"]
+}

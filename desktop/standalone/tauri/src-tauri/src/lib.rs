@@ -1,0 +1,162 @@
+//! Standalone app: the web view shows the shell page (`desktop/standalone/web`), which runs the Symfony app as
+//! PHP in WebAssembly. Everything is served on the `app` scheme. Files of the shell (`/web/`, the php-wasm
+//! runtime under `/node_modules/`, the app bundle under `/build/`) come from the embedded assets; every other
+//! request (pages, htmx, assets of the app, form posts) is relayed to the shell, which asks PHP and answers
+//! through `php_respond`. This replaces the service worker of the browser spike, which web views do not run
+//! on custom schemes.
+
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
+
+use base64::engine::general_purpose::STANDARD as BASE64;
+use base64::Engine;
+use serde::{Deserialize, Serialize};
+use tauri::http::{Request, Response, StatusCode};
+use tauri::ipc::InvokeBody;
+use tauri::{AppHandle, Emitter, Manager, UriSchemeResponder, Url, WebviewUrl, WebviewWindowBuilder};
+
+const SCHEME: &str = "app";
+const SHELL_PATH: &str = "/web/";
+const STATIC_PREFIXES: [&str; 3] = ["/web/", "/node_modules/", "/build/"];
+
+/// Requests waiting for the shell's answer.
+#[derive(Default)]
+struct Pending {
+    next: AtomicU64,
+    responders: Mutex<HashMap<u64, UriSchemeResponder>>,
+}
+
+#[derive(Serialize, Clone)]
+struct PhpRequest {
+    id: u64,
+    url: String,
+    method: String,
+    headers: HashMap<String, String>,
+    /// Base64, absent for requests without a body
+    body: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct PhpMeta {
+    id: u64,
+    status: u16,
+    headers: HashMap<String, Vec<String>>,
+}
+
+/// Origin of the app scheme as the platform's web view sees it.
+fn app_origin() -> &'static str {
+    if cfg!(any(windows, target_os = "android")) {
+        "http://app.localhost"
+    } else {
+        "app://localhost"
+    }
+}
+
+fn plain(status: StatusCode, text: &str) -> Response<Vec<u8>> {
+    Response::builder()
+        .status(status)
+        .header("Content-Type", "text/plain; charset=utf-8")
+        .body(text.as_bytes().to_vec())
+        .unwrap()
+}
+
+fn serve_static(app: &AppHandle, path: &str) -> Response<Vec<u8>> {
+    let file = if path.ends_with('/') { format!("{path}index.html") } else { path.to_string() };
+    match app.asset_resolver().get(file.clone()) {
+        Some(asset) => {
+            let mime = if file.ends_with(".wasm") { "application/wasm".to_string() } else { asset.mime_type };
+            Response::builder()
+                .header("Content-Type", mime)
+                .header("Access-Control-Allow-Origin", "*")
+                .body(asset.bytes)
+                .unwrap()
+        }
+        None => plain(StatusCode::NOT_FOUND, "Not found"),
+    }
+}
+
+fn handle(app: &AppHandle, request: Request<Vec<u8>>, responder: UriSchemeResponder) {
+    let path = request.uri().path().to_string();
+    if STATIC_PREFIXES.iter().any(|prefix| path.starts_with(prefix)) {
+        responder.respond(serve_static(app, &path));
+        return;
+    }
+    // The app's own service worker (public/sw.js) must not sit between the web view and this handler
+    if path == "/sw.js" {
+        responder.respond(plain(StatusCode::NOT_FOUND, "Not found"));
+        return;
+    }
+    // No Mercure hub without a server; 204 tells EventSource not to reconnect
+    if path == "/.well-known/mercure" {
+        responder.respond(Response::builder().status(StatusCode::NO_CONTENT).body(Vec::new()).unwrap());
+        return;
+    }
+
+    let pending = app.state::<Pending>();
+    let id = pending.next.fetch_add(1, Ordering::Relaxed);
+    let url = match request.uri().query() {
+        Some(query) => format!("{path}?{query}"),
+        None => path,
+    };
+    let headers = request
+        .headers()
+        .iter()
+        .filter_map(|(name, value)| Some((name.to_string(), value.to_str().ok()?.to_string())))
+        .collect();
+    let body = (!request.body().is_empty()).then(|| BASE64.encode(request.body()));
+    let message = PhpRequest { id, url, method: request.method().to_string(), headers, body };
+
+    pending.responders.lock().unwrap().insert(id, responder);
+    if app.emit_to("main", "php-request", message).is_err() {
+        if let Some(responder) = pending.responders.lock().unwrap().remove(&id) {
+            responder.respond(plain(StatusCode::BAD_GATEWAY, "The shell is not running"));
+        }
+    }
+}
+
+/// Answer of the shell to one bridged request: metadata as base64 JSON in `x-php-meta`, the body raw.
+#[tauri::command]
+fn php_respond(request: tauri::ipc::Request<'_>, pending: tauri::State<'_, Pending>) -> Result<(), String> {
+    let meta = request
+        .headers()
+        .get("x-php-meta")
+        .and_then(|value| value.to_str().ok())
+        .ok_or("missing x-php-meta")?;
+    let meta: PhpMeta = serde_json::from_slice(&BASE64.decode(meta).map_err(|e| e.to_string())?)
+        .map_err(|e| e.to_string())?;
+    let body = match request.body() {
+        InvokeBody::Raw(bytes) => bytes.clone(),
+        InvokeBody::Json(_) => Vec::new(),
+    };
+    let responder = pending.responders.lock().unwrap().remove(&meta.id).ok_or("unknown request id")?;
+    let mut response = Response::builder().status(meta.status);
+    for (name, values) in &meta.headers {
+        for value in values {
+            response = response.header(name.as_str(), value.as_str());
+        }
+    }
+    responder.respond(response.body(body).map_err(|e| e.to_string())?);
+    Ok(())
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        .manage(Pending::default())
+        .register_asynchronous_uri_scheme_protocol(SCHEME, |ctx, request, responder| {
+            handle(ctx.app_handle(), request, responder);
+        })
+        .invoke_handler(tauri::generate_handler![php_respond])
+        .setup(|app| {
+            let config = app.config().app.windows[0].clone();
+            let start: Url = format!("{}{SHELL_PATH}", app_origin()).parse()?;
+            WebviewWindowBuilder::new(app, "main", WebviewUrl::CustomProtocol(start))
+                .title(config.title)
+                .inner_size(config.width, config.height)
+                .min_inner_size(config.min_width.unwrap_or(400.0), config.min_height.unwrap_or(600.0))
+                .build()?;
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running News Aggregator Standalone");
+}

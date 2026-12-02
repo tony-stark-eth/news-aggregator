@@ -1,0 +1,8 @@
+{
+  "name": "news-aggregator-standalone-tauri",
+  "private": true,
+  "version": "0.0.0",
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

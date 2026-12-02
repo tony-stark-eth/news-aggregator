@@ -8,6 +8,7 @@
         "@php-wasm/node": "3.1.67",
         "@php-wasm/universal": "3.1.67",
         "@php-wasm/web": "3.1.67",
+        "@tauri-apps/api": "^2",
         "fflate": "^0.8.2",
       },
     },
@@ -118,6 +119,8 @@
     "@php-wasm/web-8-5": ["@php-wasm/web-8-5@3.1.67", "", { "dependencies": { "@php-wasm/universal": "3.1.67", "wasm-feature-detect": "1.8.0" } }, "sha512-9vAu0iPT2UGFqUCi5tQ3HzGg02rz95+xlef5GGYTE3tVcaNDiHmIaVbb0sOBd76zJUlCaTzMyPZoGwrRaeASEQ=="],
 
     "@php-wasm/web-service-worker": ["@php-wasm/web-service-worker@3.1.67", "", { "dependencies": { "@php-wasm/scopes": "3.1.67", "@php-wasm/universal": "3.1.67" } }, "sha512-eUNsIjeVdlY8ZFObwegA+V4dFW7Xa+UgN5V7VSIH/ogPbsQ6eMJQTtZrtPv3Gh5Ipwv48X21EL1E0OldthUr6g=="],
+
+    "@tauri-apps/api": ["@tauri-apps/api@2.13.0", "", {}, "sha512-O0uLpOZcFxbHMtkSv8sE6WNTuoUu4pOHtKQn0R6GPAFNJaOgaFa+LrR3emw1jRWA9ebVC8PZUS3Q2p881yFNrA=="],
 
     "@types/aws-lambda": ["@types/aws-lambda@8.10.164", "", {}, "sha512-XOnrazWcOd6yWPnR7DxqCBPPYciDjHq+NN8LPwwqBCJNXLyPJgKo47fZpJ113+oyAn9Zti0Cf6H4k6yPcE3WFg=="],
 
