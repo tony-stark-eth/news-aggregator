@@ -88,9 +88,11 @@ run '
 '
 
 # 5. Drop what the runtime does not need, then pack.
-# Loupe reads only the "large" ngram set (blob/large.* in bytes mode); the other sets are ~200 MB.
+# Loupe reads only the "large" ngram set in bytes mode (blob/large.*; bytes mode builds no subset files); the other
+# sets are ~200 MB, and large.php is the same set for array mode (29 MB, a quarter of the APK).
 NGRAMS="$APP/vendor/nitotm/efficient-language-detector/resources/ngrams"
-for f in "$APP"/var/log "$APP"/vendor/wamania/php-stemmer/test "$NGRAMS"/extralarge* "$NGRAMS"/medium* "$NGRAMS"/small* \
+for f in "$APP"/var/log "$APP"/vendor/wamania/php-stemmer/test "$NGRAMS"/large.php \
+  "$NGRAMS"/extralarge* "$NGRAMS"/medium* "$NGRAMS"/small* \
   "$NGRAMS"/blob/extralarge* "$NGRAMS"/blob/medium* "$NGRAMS"/blob/small*; do
   if [ -e "$f" ]; then gio trash "$f"; fi
 done

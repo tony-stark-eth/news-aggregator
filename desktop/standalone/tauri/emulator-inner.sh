@@ -14,6 +14,7 @@ emulator -avd standalone -no-window -no-audio -no-boot-anim -no-snapshot -gpu sw
 adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 2; done
 echo "WebView: $(adb shell dumpsys webviewupdate | grep -m1 'Current WebView package' | tr -d '\r')"
+echo "ABIs: $(adb shell getprop ro.product.cpu.abilist | tr -d '\r'), APK: $(unzip -l /apk/news-aggregator-standalone.apk 'lib/*' | awk '/lib\// {print $4}' | tr '\n' ' ')"
 adb install -r /apk/news-aggregator-standalone.apk >/dev/null
 adb logcat -G 8M
 
