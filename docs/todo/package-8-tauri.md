@@ -260,3 +260,18 @@ SQLite; `scripts/node-poc.mjs` drives it in Node; `web/` runs it in a Web Worker
   bundled database) that nothing consumes; without an API key the AI chain would try every model per article,
   so the next step routes or skips them in the standalone app instead of consuming them as they are. Mercure
   publishes still fail per article. Real device and the aarch64 APK are untested.
+
+## 8c step 10 result (2026-12-02): no dead queues, no Mercure warnings
+
+- Without an API key (`AiAvailabilityInterface`, `ApiKeyAiAvailability`) and without full text, `FetchSourceHandler`
+  marks a new article complete right away instead of queueing `EnrichArticleMessage`: phase 2 would only repeat
+  the rule-based enrichment after the AI chain failed for every model. `ArticleEmbeddingListener` and
+  `app:embed-articles` queue no embedding jobs without a key. This holds for servers without a key as well.
+- `OptionalHub` decorates the Mercure hub: an empty `MERCURE_URL` drops updates. The bundle sets it empty, so new
+  articles, chat tokens and alerts no longer fail one request each.
+- The rebuilt bundle has no `enrich` or `background` messages (573 each before) and all 562 articles complete;
+  three fetches on a copy of it added 147 articles, all complete, without a Mercure warning.
+- The app's consumer also takes `async_enrich` and `async_background`, so jobs queued by other paths do not pile up.
+- Open: the maintenance schedule (retention cleanup, digests) is not consumed in the app; a daily full reindex
+  would be heavy in WebAssembly, so it needs its own standalone schedule or a size check first.
+

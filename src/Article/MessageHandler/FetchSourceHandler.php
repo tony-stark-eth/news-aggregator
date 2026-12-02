@@ -18,6 +18,7 @@ use App\Article\ValueObject\FullTextStatus;
 use App\Article\ValueObject\PersistItemResult;
 use App\Article\ValueObject\Url;
 use App\Enrichment\Service\RuleBasedEnrichmentServiceInterface;
+use App\Shared\AI\Service\AiAvailabilityInterface;
 use App\Source\Entity\Source;
 use App\Source\Exception\FeedFetchException;
 use App\Source\Message\FetchSourceMessage;
@@ -47,6 +48,7 @@ final readonly class FetchSourceHandler
         private MessageBusInterface $messageBus,
         private ClockInterface $clock,
         private LoggerInterface $logger,
+        private AiAvailabilityInterface $aiAvailability,
         #[Autowire('%env(bool:FULL_TEXT_FETCH_ENABLED)%')]
         private bool $fullTextEnabled = true,
     ) {
@@ -138,10 +140,7 @@ final readonly class FetchSourceHandler
             $article->setFingerprint($fingerprint);
 
             $this->enrichment->enrich($article, $item, $source);
-            $article->setEnrichmentStatus(EnrichmentStatus::Pending);
-            if ($this->fullTextEnabled) {
-                $article->setFullTextStatus(FullTextStatus::Pending);
-            }
+            $this->applyPipelineStatus($article);
             $this->articleRepository->save($article, flush: true);
 
             $this->dispatchEnrichMessage($article);
@@ -164,10 +163,31 @@ final readonly class FetchSourceHandler
         }
     }
 
+    /**
+     * Without full text and without AI, phase 2 would only repeat the rule-based enrichment done here.
+     */
+    private function needsPhaseTwo(): bool
+    {
+        return $this->fullTextEnabled || $this->aiAvailability->isAvailable();
+    }
+
+    private function applyPipelineStatus(Article $article): void
+    {
+        // The status only moves forward: null → pending → complete
+        $article->setEnrichmentStatus(EnrichmentStatus::Pending);
+        if (! $this->needsPhaseTwo()) {
+            $article->setEnrichmentStatus(EnrichmentStatus::Complete);
+        }
+
+        if ($this->fullTextEnabled) {
+            $article->setFullTextStatus(FullTextStatus::Pending);
+        }
+    }
+
     private function dispatchEnrichMessage(Article $article): void
     {
         $articleId = $article->getId();
-        if ($articleId === null) {
+        if ($articleId === null || ! $this->needsPhaseTwo()) {
             return;
         }
 

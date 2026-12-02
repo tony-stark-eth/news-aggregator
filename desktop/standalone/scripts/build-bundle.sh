@@ -30,7 +30,9 @@ APP_SECRET=$APP_SECRET_VALUE
 DEFAULT_URI=http://localhost
 DATABASE_URL="sqlite:///%kernel.project_dir%/var/data.db"
 MESSENGER_TRANSPORT_DSN=sync://
-MERCURE_URL=http://127.0.0.1:9/.well-known/mercure
+# No hub: an empty URL drops updates (App\\Shared\\Mercure\\OptionalHub); the scheme handler answers the page's
+# EventSource with 204
+MERCURE_URL=
 MERCURE_PUBLIC_URL=/.well-known/mercure
 MERCURE_JWT_SECRET=standalone-not-used-standalone-not-used
 OPENROUTER_API_KEY=

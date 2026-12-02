@@ -140,7 +140,7 @@ src/
 - **Fallback chain**: `ModelFailoverPlatform` (PlatformInterface decorator) chains free → minimax → glm → gpt-oss → qwen → nemotron → optional paid model
 - **Queue-aware routing**: When enrichment queue is deep, `ModelFailoverPlatform` skips free models to accelerate processing (configurable thresholds via `QUEUE_ACCELERATE_THRESHOLD` / `QUEUE_SKIP_FREE_THRESHOLD`)
 - **Paid fallback**: `OPENROUTER_PAID_FALLBACK_MODEL` env var appends a low-cost paid model (e.g. `google/gemini-2.5-flash-lite`) to the end of the failover chain. Empty by default — pure free tier unless configured.
-- **Rule-based fallback**: Always active — AI is an enhancement layer, not a dependency
+- **Rule-based fallback**: Always active — AI is an enhancement layer, not a dependency. Without an API key (`AiAvailabilityInterface`) and without full text, `FetchSourceHandler` marks articles complete instead of queueing `EnrichArticleMessage`, and no embedding jobs are queued
 - **Quality gates**: `AiQualityGateService` — structured output validation, confidence >= 0.7, summary length heuristic
 - **Circuit breaker**: `ModelDiscoveryService` — 3 consecutive failures → 24h fallback to DB-persisted model list
 - **Keyword extraction**: AI extracts 3-5 entities per article (people, orgs, places), displayed as tags
@@ -167,7 +167,7 @@ src/
 | `NOTIFIER_CHATTER_DSN` | Notifier transport DSN | (optional — matches logged as `skipped` without it) |
 | `FETCH_DEFAULT_INTERVAL_MINUTES` | Default fetch interval (overridable via Settings UI) | `60` |
 | `DISPLAY_LANGUAGES` | Comma-separated display languages (overridable via Settings UI) | `en` |
-| `MERCURE_URL` | Internal Mercure hub URL (for publishing) | `http://php/.well-known/mercure` |
+| `MERCURE_URL` | Internal Mercure hub URL (for publishing); empty drops updates (`OptionalHub`, standalone app) | `http://php/.well-known/mercure` |
 | `MERCURE_PUBLIC_URL` | Hub URL for browser SSE; a path is resolved against the page origin | `/.well-known/mercure` |
 | `MERCURE_JWT_SECRET` | JWT secret for Mercure publishing | `!ChangeThisMercureHubJWTSecretKey!` |
 | `FULL_TEXT_FETCH_ENABLED` | Enable full-text article fetching | `true` |

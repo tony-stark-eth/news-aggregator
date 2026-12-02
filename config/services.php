@@ -54,6 +54,7 @@ use App\Shared\AI\Service\ModelDiscoveryService;
 use App\Shared\Controller\AiStatsController;
 use App\Shared\Controller\SettingsController;
 use App\Shared\Controller\TestNotificationController;
+use App\Shared\Mercure\OptionalHub;
 use App\Shared\Search\Service\ArticleSearchServiceInterface;
 use App\Shared\Search\Service\SealArticleSearchService;
 use App\Shared\Service\QueueDepthServiceInterface;
@@ -258,6 +259,12 @@ return static function (ContainerConfigurator $container): void {
 
     // Mercure publisher: real implementation when Hub is available
     $services->alias(MercurePublisherServiceInterface::class, MercurePublisherService::class);
+
+    // An empty MERCURE_URL (standalone app) drops updates instead of failing a request for each
+    $services->set(OptionalHub::class)
+        ->decorate('mercure.hub.default')
+        ->arg('$inner', service('.inner'))
+        ->arg('$hubUrl', '%env(string:default::MERCURE_URL)%');
 
     // Alert matches reach open pages as native notifications
     $services->alias(AlertMercurePublisherInterface::class, AlertMercurePublisher::class);

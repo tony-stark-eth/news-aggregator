@@ -6,6 +6,7 @@ namespace App\Chat\EventListener;
 
 use App\Article\Entity\Article;
 use App\Chat\Message\GenerateEmbeddingMessage;
+use App\Shared\AI\Service\AiAvailabilityInterface;
 use Doctrine\Bundle\DoctrineBundle\Attribute\AsEntityListener;
 use Doctrine\ORM\Events;
 use Psr\Log\LoggerInterface;
@@ -18,6 +19,7 @@ final readonly class ArticleEmbeddingListener
     public function __construct(
         private MessageBusInterface $messageBus,
         private LoggerInterface $logger,
+        private AiAvailabilityInterface $aiAvailability,
     ) {
     }
 
@@ -38,8 +40,8 @@ final readonly class ArticleEmbeddingListener
             return;
         }
 
-        // Skip if already has embedding
-        if ($article->getEmbedding() !== null) {
+        // Skip if already has embedding, or when no embedding can be generated (no API key)
+        if ($article->getEmbedding() !== null || ! $this->aiAvailability->isAvailable()) {
             return;
         }
 

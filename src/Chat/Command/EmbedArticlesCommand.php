@@ -8,6 +8,7 @@ use App\Article\Repository\ArticleRepositoryInterface;
 use App\Chat\Message\GenerateEmbeddingMessage;
 use App\Chat\Service\EmbeddingBreakerInterface;
 use App\Chat\Service\EmbeddingServiceInterface;
+use App\Shared\AI\Service\AiAvailabilityInterface;
 use App\Shared\Service\QueueDepthServiceInterface;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -43,6 +44,7 @@ final class EmbedArticlesCommand extends Command
         private readonly EmbeddingBreakerInterface $breaker,
         private readonly QueueDepthServiceInterface $queueDepth,
         private readonly ClockInterface $clock,
+        private readonly AiAvailabilityInterface $aiAvailability,
     ) {
         parent::__construct();
     }
@@ -59,6 +61,12 @@ final class EmbedArticlesCommand extends Command
         $io = new SymfonyStyle($input, $output);
         $model = $this->embeddingService->getModel();
         $dryRun = $input->getOption('dry-run') === true;
+
+        if (! $this->aiAvailability->isAvailable()) {
+            $io->note('OPENROUTER_API_KEY is empty; no embedding jobs dispatched.');
+
+            return Command::SUCCESS;
+        }
 
         if (! $dryRun && $this->breaker->isPaused($model)) {
             $io->note(sprintf('%s is paused after repeated failures; no jobs dispatched.', $model));

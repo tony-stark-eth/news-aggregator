@@ -149,8 +149,10 @@ function exclusive<T>(run: () => Promise<T>): Promise<T> {
 
 /** Messenger without a worker process: the queued source fetches (`async`) and the fetch schedule
  * (`scheduler_fetch`, one DispatchDueSourcesMessage a minute) are consumed in PHP, one message per run, so page
- * requests that arrive meanwhile go between two runs. The script is written per boot and answers only with the
- * boot's key. */
+ * requests that arrive meanwhile go between two runs. Without an API key and full text, no enrichment or embedding
+ * jobs are queued (FetchSourceHandler, ArticleEmbeddingListener); their queues are consumed anyway, so nothing
+ * piles up. The maintenance schedule is not consumed yet. The script is written per boot and answers only with
+ * the boot's key. */
 const CONSUME_URL = '/__standalone_consume.php';
 const CONSUME_KEY = crypto.randomUUID();
 const CONSUME_SCRIPT = String.raw`<?php
@@ -176,7 +178,7 @@ $app = new Symfony\Bundle\FrameworkBundle\Console\Application($kernel);
 $app->setAutoExit(false);
 $out = new Symfony\Component\Console\Output\BufferedOutput();
 $code = $app->run(new Symfony\Component\Console\Input\ArrayInput([
-    'command' => 'messenger:consume', 'receivers' => ['scheduler_fetch', 'async'], '--limit' => 1, '--time-limit' => 60, '--sleep' => 0,
+    'command' => 'messenger:consume', 'receivers' => ['scheduler_fetch', 'async', 'async_enrich', 'async_background'], '--limit' => 1, '--time-limit' => 60, '--sleep' => 0,
 ]), $out);
 header('Content-Type: text/plain');
 header('X-Exit-Code: ' . $code);
