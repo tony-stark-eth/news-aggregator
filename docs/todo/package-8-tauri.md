@@ -158,3 +158,26 @@ SQLite; `scripts/node-poc.mjs` drives it in Node; `web/` runs it in a Web Worker
   sit clear of the status bar and the gesture bar (`standalone-android-*.png`).
 - Open: a real device; aarch64 APK size; ICU data (30 MB) is still loaded; the inset colour follows the system
   theme, not a theme chosen in the app.
+
+## 8c step 2 result (2026-12-02): the app runs on PGlite (Node)
+
+- `desktop/standalone/pglite/` (README there): seanmorris `php-wasm`/`php-cgi-wasm` 0.2.0 (PHP 8.5.2) have
+  `pdo_pglite` compiled in as PDO driver `pgsql`; extensions are `php-wasm-*` 0.2.0 packages (libxml first, else
+  dom/xml fail). `@electric-sql/pglite` 0.6.1 + `pglite-pgvector` 0.1.1 (vector 0.8.7).
+- Works in Node with no change in `src/`, `config/` or `templates/`: PDO incl. `CREATE EXTENSION vector` and
+  `<=>`, Doctrine DBAL on `PostgreSQLPlatform` (custom `PgliteDriver`, since the stock driver needs `Pdo\Pgsql`),
+  all 25 migrations, seed + admin, login, dashboard (20 cards), 17 more pages; the app's vector search over
+  30 x vector(2048) takes 7 ms.
+- Workarounds: php-wasm is wasm32 and pdo_pglite returns int8 as strings (`COUNT(*)` broke an `int` return
+  type), so the JS wrapper parses int8 that fits 32 bits; pdo_pglite opens PGlite without options, so a wrapper
+  shares one instance and loads pgvector; console commands need `COLUMNS`/`LINES` (no `posix_spawnp`);
+  php-cgi-wasm starts a fresh runtime with empty MEMFS after a PHP fatal error (files copied back in ~0.2 s,
+  file sessions lost).
+- Numbers (Node): boot on an existing database to `/login` 1.9–2.5 s, dashboard after login at ~4 s; RSS
+  760 MB–1.05 GB (PGlite alone ~360 MB; Playground + SQLite 640–710 MB); warm pages 150–270 ms (SQLite
+  50–100 ms); downloads: CGI wasm 15.5 MB, extensions + ICU 53 MB, PGlite 15 MB.
+- Assessment: PGlite brings the production database (pgvector for the chat, no SQLite dialect) and persists to
+  IndexedDB/OPFS, at ~+350 MB and 2–3x slower pages. The shell stays on Playground + SQLite until PGlite is
+  measured in the web worker and on Android; memory there decides.
+- Next: PGlite in the browser worker (IndexedDB/OPFS, same worker as PHP) with a memory measurement; Rust CORS
+  proxy for feed fetches; persistence of the database across app starts (PGlite on OPFS, or the SQLite file).
