@@ -9,8 +9,10 @@ use App\Chat\Command\EmbedArticlesCommand;
 use App\Chat\Message\GenerateEmbeddingMessage;
 use App\Chat\Service\EmbeddingBreakerInterface;
 use App\Chat\Service\EmbeddingServiceInterface;
+use App\Shared\AI\Service\ApiKeyAiAvailability;
 use App\Shared\Service\QueueDepthServiceInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
@@ -19,6 +21,7 @@ use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\MessageBusInterface;
 
 #[CoversClass(EmbedArticlesCommand::class)]
+#[UsesClass(ApiKeyAiAvailability::class)]
 final class EmbedArticlesCommandTest extends TestCase
 {
     private const string NOW = '2026-12-02 12:00:00';
@@ -33,6 +36,8 @@ final class EmbedArticlesCommandTest extends TestCase
     private bool $paused = false;
 
     private int $queueDepth = 0;
+
+    private string $apiKey = 'sk-test';
 
     protected function setUp(): void
     {
@@ -52,6 +57,18 @@ final class EmbedArticlesCommandTest extends TestCase
 
         self::assertSame(['mark', 'job 1', 'job 2', 'job 3'], $this->events);
         self::assertStringContainsString('Dispatched 3 embedding jobs for embed-model.', $tester->getDisplay());
+    }
+
+    public function testDispatchesNothingWithoutAnApiKey(): void
+    {
+        $this->apiKey = '';
+        $this->articleRepository->expects(self::never())->method('findIdsNeedingEmbedding');
+        $this->articleRepository->expects(self::never())->method('markEmbeddingRequested');
+
+        $tester = $this->execute([]);
+
+        self::assertSame([], $this->events);
+        self::assertStringContainsString('OPENROUTER_API_KEY is empty', $tester->getDisplay());
     }
 
     public function testLeavesOutArticlesQueuedWithinTheRetryTime(): void
@@ -185,6 +202,7 @@ final class EmbedArticlesCommandTest extends TestCase
             $breaker,
             $queueDepth,
             new MockClock(self::NOW),
+            new ApiKeyAiAvailability($this->apiKey),
         ));
         $tester->execute($input);
 

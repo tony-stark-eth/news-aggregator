@@ -19,6 +19,7 @@ use App\Article\ValueObject\FullTextStatus;
 use App\Article\ValueObject\PersistItemResult;
 use App\Article\ValueObject\Url;
 use App\Enrichment\Service\RuleBasedEnrichmentServiceInterface;
+use App\Shared\AI\Service\ApiKeyAiAvailability;
 use App\Shared\Entity\Category;
 use App\Source\Entity\Source;
 use App\Source\Exception\FeedFetchException;
@@ -50,6 +51,7 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 #[UsesClass(ArticleCreated::class)]
 #[UsesClass(FeedFetchException::class)]
 #[UsesClass(EnrichArticleMessage::class)]
+#[UsesClass(ApiKeyAiAvailability::class)]
 #[UsesClass(FetchFullTextMessage::class)]
 #[UsesClass(EnrichmentStatus::class)]
 #[UsesClass(FullTextStatus::class)]
@@ -361,6 +363,81 @@ final class FetchSourceHandlerTest extends TestCase
         self::assertSame(1, $dispatched[0]->articleId);
     }
 
+    public function testCompletesEnrichmentWithoutQueueWhenNeitherFullTextNorAiIsAvailable(): void
+    {
+        $fetcher = $this->createStub(FeedFetcherServiceInterface::class);
+        $fetcher->method('fetch')->willReturn('<rss>...</rss>');
+
+        $parser = $this->createStub(FeedParserServiceInterface::class);
+        $parser->method('parse')->willReturn(new FeedItemCollection([
+            new FeedItem('First', 'https://example.com/1', null, null, null),
+        ]));
+
+        $saved = [];
+        $articleRepository = $this->createStub(ArticleRepositoryInterface::class);
+        $articleRepository->method('isConnectionHealthy')->willReturn(true);
+        $articleRepository->method('save')
+            ->willReturnCallback(static function (Article $article) use (&$saved): void {
+                new \ReflectionProperty(Article::class, 'id')->setValue($article, 1);
+                $saved[] = $article;
+            });
+
+        $messageBus = $this->createMock(MessageBusInterface::class);
+        $messageBus->expects(self::never())->method('dispatch');
+
+        $handler = $this->createHandler(
+            articleRepository: $articleRepository,
+            fetcher: $fetcher,
+            parser: $parser,
+            messageBus: $messageBus,
+            fullTextEnabled: false,
+            apiKey: '',
+        );
+
+        ($handler)(new FetchSourceMessage(1));
+
+        self::assertCount(1, $saved);
+        self::assertSame(EnrichmentStatus::Complete, $saved[0]->getEnrichmentStatus());
+    }
+
+    public function testQueuesFullTextWithoutAiWhenFullTextIsEnabled(): void
+    {
+        $fetcher = $this->createStub(FeedFetcherServiceInterface::class);
+        $fetcher->method('fetch')->willReturn('<rss>...</rss>');
+
+        $parser = $this->createStub(FeedParserServiceInterface::class);
+        $parser->method('parse')->willReturn(new FeedItemCollection([
+            new FeedItem('First', 'https://example.com/1', null, null, null),
+        ]));
+
+        $saved = [];
+        $articleRepository = $this->createStub(ArticleRepositoryInterface::class);
+        $articleRepository->method('isConnectionHealthy')->willReturn(true);
+        $articleRepository->method('save')
+            ->willReturnCallback(static function (Article $article) use (&$saved): void {
+                new \ReflectionProperty(Article::class, 'id')->setValue($article, 1);
+                $saved[] = $article;
+            });
+
+        $messageBus = $this->createMock(MessageBusInterface::class);
+        $messageBus->expects(self::once())->method('dispatch')
+            ->with(self::isInstanceOf(FetchFullTextMessage::class))
+            ->willReturnCallback(static fn (object $message): Envelope => new Envelope($message));
+
+        $handler = $this->createHandler(
+            articleRepository: $articleRepository,
+            fetcher: $fetcher,
+            parser: $parser,
+            messageBus: $messageBus,
+            fullTextEnabled: true,
+            apiKey: '',
+        );
+
+        ($handler)(new FetchSourceMessage(1));
+
+        self::assertSame(EnrichmentStatus::Pending, $saved[0]->getEnrichmentStatus());
+    }
+
     public function testSetsFullTextStatusPendingWhenFullTextEnabled(): void
     {
         $articleRepository = $this->createMock(ArticleRepositoryInterface::class);
@@ -522,6 +599,7 @@ final class FetchSourceHandlerTest extends TestCase
         ?MessageBusInterface $messageBus = null,
         ?LoggerInterface $logger = null,
         bool $fullTextEnabled = true,
+        string $apiKey = 'sk-test',
     ): FetchSourceHandler {
         if (! $sourceRepository instanceof SourceRepositoryInterface) {
             $sourceRepository = $this->createStub(SourceRepositoryInterface::class);
@@ -556,6 +634,7 @@ final class FetchSourceHandlerTest extends TestCase
             $messageBus,
             $this->clock,
             $logger ?? new NullLogger(),
+            new ApiKeyAiAvailability($apiKey),
             $fullTextEnabled,
         );
     }
