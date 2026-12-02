@@ -289,3 +289,19 @@ SQLite; `scripts/node-poc.mjs` drives it in Node; `web/` runs it in a Web Worker
   the consumer generated them in under a second, rule-based; consuming `scheduler_maintenance` ran without an error.
 - Open: the daily tasks count from the first start (stateful schedule in `cache_items`), so a first cleanup happens a
   day after installation; the app has no notifier transport, so a digest is only visible in the digest log.
+
+## 8c step 12 result (2026-12-03): trimmed ICU data
+
+- php-wasm loads its ICU data (30 MB, `icudt74l.dat`) into memory at every start. The app asks ICU only for word
+  breaks and the Latin-ASCII transliterator (Loupe) and for normalization; nothing formats dates, numbers or
+  currencies, collates or converts charsets through ICU.
+- `scripts/trim-icu.sh` removes collation, currency, unit, zone, language and region names, number spell-out rules,
+  charset converters and the locales other than root, en, de and fr with `icupkg` (Debian bookworm in Docker):
+  3,834 of 4,083 items, 30 → 6.2 MB. Break rules with their dictionaries and the transliterators stay; dropping the
+  brkitr locale files changed Japanese word breaks, so they stay too.
+- `scripts/icu-check.mjs` runs the tokenizer (en, de, fr, ja), the transliterator, the normalizer and a Loupe index
+  with eight queries in php-wasm with both data sets: identical results.
+- `scripts/build-web.ts` swaps the trimmed file in when it exists; `scripts/stage-tauri.sh` builds it when missing.
+- Tauri under Xvfb, full vs trimmed: UI process 251–259 → 204–211 MB (embedded assets), WebKitWebProcess 654 → 632
+  MB at the login page, 799 → 749 MB after dashboard, sources and a search, 683 → 654 MB on the second start; boot
+  unchanged (4.3–4.7 s). The search page answers as before (`standalone-tauri-search.png`).

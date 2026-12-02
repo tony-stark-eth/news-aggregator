@@ -6,6 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 BUILDS=("${@:-asyncify}")
 [ -f build/app.zip ] || { echo "build/app.zip missing: run 'bun run bundle' first" >&2; exit 1; }
+[ -f build/icu/icudt74l.dat ] || bash scripts/trim-icu.sh
 bun scripts/build-web.ts >/dev/null
 DIST=tauri/dist
 if [ -d "$DIST" ]; then gio trash "$DIST"; fi
