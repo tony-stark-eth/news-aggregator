@@ -6,6 +6,7 @@ namespace App\Digest\Service;
 
 use App\Article\ValueObject\ArticleCollection;
 use App\Digest\ValueObject\GroupedArticles;
+use App\Shared\AI\Service\AiAvailabilityInterface;
 use App\Shared\Service\SettingsServiceInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\AI\Platform\Message\Message;
@@ -30,11 +31,17 @@ PROMPT;
         private PlatformInterface $platform,
         private SettingsServiceInterface $settingsService,
         private LoggerInterface $logger,
+        private AiAvailabilityInterface $aiAvailability,
     ) {
     }
 
     public function generate(GroupedArticles $groupedArticles): string
     {
+        // Without an API key every model of the failover chain fails, one request each
+        if (! $this->aiAvailability->isAvailable()) {
+            return $this->ruleBasedFallback($groupedArticles->byCategory);
+        }
+
         $articleText = $this->formatArticles($groupedArticles->byCategory);
 
         try {
