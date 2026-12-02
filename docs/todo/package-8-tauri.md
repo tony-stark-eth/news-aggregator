@@ -222,3 +222,23 @@ SQLite; `scripts/node-poc.mjs` drives it in Node; `web/` runs it in a Web Worker
 - Risks: the whole changed file is written each time (the 2 MB database after every write; fine now, slow with a
   large database: page-level saves or OPFS where it exists would fix that); a write in the last moment before the
   app is closed can be lost.
+
+## 8c step 8 result (2026-12-02): feeds are fetched without a server
+
+- PHP's sockets become `fetch()` calls (php-wasm `tcpOverFetch`): TLS ends in the worker with a certificate of a CA
+  generated per boot, which PHP trusts (`openssl.cafile`, `curl.cainfo`). A fetch the web view refuses for CORS
+  goes to `/__proxy/<url>`: the Tauri scheme handler sends it with reqwest (`src-tauri/src/lib.rs`, no redirects
+  followed, body decoded, `X-Playground-Cors-Proxy` marker); `scripts/serve.ts` does the same for the browser shell.
+  Feeds that allow CORS go out directly.
+- Messenger without a worker process: the worker consumes `scheduler_fetch` and `async` in PHP
+  (`__standalone_consume.php`, written per boot, answers only with the boot's key), one message per run, every
+  30 s and after each POST. The fetch schedule queues the due sources, so the app fetches on its own.
+- php-wasm gives a second request a 500 while its one PHP instance is busy; the worker now queues all PHP
+  requests (`exclusive()`), so pages wait for a running fetch instead of failing (white pages before).
+- Tauri (`tauri/run-xvfb.sh`): 30 s after boot the schedule ran, Hacker News, PHPReads, Nature and Ars Technica
+  went through the proxy (~4 s each) and the dashboard showed articles from 15 minutes ago
+  (`standalone-tauri-fetch.png`). WebKit process 1.1 GB right after the fetches (0.66 GB before).
+- Chromium: Fetch of Tagesschau queued, consumed in 7.3 s, two new articles.
+- Open: enrichment (`async_enrich`), full text and the maintenance schedule are not consumed yet; Mercure
+  publishes fail on every new article (no hub, logged as warnings); a page waits up to one feed fetch (~4 s);
+  reqwest adds ~590 lines to `Cargo.lock` (default features); proxy on Android untested.
