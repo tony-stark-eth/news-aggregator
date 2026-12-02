@@ -63,3 +63,26 @@ Mobile (Tauri 2 Android/iOS), offline sync API, code signing, auto-update, app s
 - Steps: (1) Playground php-wasm + prebuilt Symfony bundle (vendor, warmed cache) in the virtual FS, pdo_sqlite,
   sync Messenger, render one page via `php.request()` without a Service Worker; (2) PGlite via seanmorris
   php-wasm + pdo-pglite as a separate check; (3) Rust CORS proxy; (4) Android build.
+
+## 8c step 1 result (2026-12-02): Symfony runs in php-wasm
+
+`desktop/standalone/` (spike, not wired into the Tauri app yet). `scripts/build-bundle.sh` builds a prod bundle on
+SQLite; `scripts/node-poc.mjs` drives it in Node; `web/` runs it in a Web Worker in the browser.
+
+- Works with no change in `src/`, `config/` or `templates/`: kernel boot, login with CSRF, dashboard, search,
+  17/17 parameterless pages; Doctrine, the Messenger doctrine transport, DBAL cache pools, seeding and feed
+  fetching on SQLite.
+- Numbers (Node): runtime load 0.1 s, unzip 0.8–1 s, first request ~0.4 s, warm 50–100 ms, RSS 640–710 MB.
+  Bundle 133 MB unpacked / 37 MB zip; wasm 20 MB web (7.9 MB gzip), intl +5.5 MB plus 30 MB ICU data.
+  Browser: first page 1.4–1.8 s, navigation ~0.6 s.
+- Needed in the bundle only: `chat_messages` created by hand (Postgres-only migration; vector search still
+  needs pgvector); build PHP without APCu and sodium (Loupe stored an APCu cache in its index; the password
+  hasher would pick sodium); `--ignore-platform-req=ext-sodium` for lcobucci/jwt, so Mercure publishing is off
+  (null publisher); intl loaded (search needs `IntlRuleBasedBreakIterator`); unused ngram sets and tests
+  dropped (274 → 133 MB).
+- In-page requests: `web/main.ts` intercepts link clicks, form submits and history navigation and swaps in the
+  HTML from `php.request()`. Gaps: fonts referenced by the blob stylesheets, and the page's own JS (importmap,
+  htmx) does not run. Next: a Service Worker or a fetch/XHR bridge.
+- Next steps: (2) PGlite via seanmorris php-wasm + pdo-pglite (Doctrine PostgreSQL platform, migrations,
+  pgvector; Loupe keeps SQLite); (3) request bridge so htmx works, then inside Tauri; (4) Android build and a
+  memory measurement on a real device early (~700 MB RSS in Node is the main risk).

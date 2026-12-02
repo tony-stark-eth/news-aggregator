@@ -86,3 +86,4 @@ infection.log
 /desktop/src-tauri/gen/
 # The desktop shell pins its dependencies (the root bun.lock rule above does not apply)
 !/desktop/bun.lock
+!/desktop/standalone/bun.lock

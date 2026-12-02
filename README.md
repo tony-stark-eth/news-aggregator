@@ -332,7 +332,11 @@ Browsers only run service workers on HTTPS with a certificate they trust (or on 
 
 ### Desktop app (experimental)
 
-`desktop/` holds a thin [Tauri 2](https://tauri.app) shell: a window with the system web view that asks once for the server address and then shows the server's own pages (**Server → Change server…**, Ctrl/Cmd+Shift+S, to switch). Alert notifications appear as native notifications, and links to other sites open in the system browser. The `.deb` is about 1.5 MB. It is a spike to compare with the PWA (epic #230), not a release; pull requests that touch `desktop/` build it for Linux, Windows and macOS (`.github/workflows/desktop.yml`, unsigned artifacts).
+`desktop/` holds a thin [Tauri 2](https://tauri.app) shell: a window with the system web view that asks once for the server address and then shows the server's own pages (**Server → Change server…**, Ctrl/Cmd+Shift+S, to switch). Alert notifications appear as native notifications, and links to other sites open in the system browser.
+
+A second spike in `desktop/standalone/` runs the whole app without a server: PHP 8.5 compiled to WebAssembly with SQLite, rendered in the web view. Login, dashboard and search work; htmx, the fonts and an Android build are next (`docs/todo/package-8-tauri.md`).
+
+<img src="docs/screenshots/standalone-dashboard.png" width="420" alt="Dashboard rendered by PHP in WebAssembly, without a server"> The `.deb` is about 1.5 MB. It is a spike to compare with the PWA (epic #230), not a release; pull requests that touch `desktop/` build it for Linux, Windows and macOS (`.github/workflows/desktop.yml`, unsigned artifacts).
 
 ```bash
 make desktop-build        # Linux .deb and AppImage in desktop/build/, built in Docker (no Rust needed)
