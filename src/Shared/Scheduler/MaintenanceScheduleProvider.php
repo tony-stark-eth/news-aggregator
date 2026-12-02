@@ -19,6 +19,8 @@ final readonly class MaintenanceScheduleProvider implements ScheduleProviderInte
 
     public const string SENTIMENT_BACKFILL = 'app:backfill-sentiment --limit=100 --max-queue-depth=100';
 
+    public const string PROCESS_DIGESTS = 'app:process-digests';
+
     public function __construct(
         #[Autowire(service: 'scheduler_state.cache')]
         private CacheInterface $stateCache,
@@ -51,6 +53,11 @@ final readonly class MaintenanceScheduleProvider implements ScheduleProviderInte
 
         $schedule->add(
             RecurringMessage::every('2 minutes', new RunCommandMessage(self::SENTIMENT_BACKFILL)),
+        );
+
+        // Each digest config has its own cron schedule; the command dispatches the due ones (#286)
+        $schedule->add(
+            RecurringMessage::every('5 minutes', new RunCommandMessage(self::PROCESS_DIGESTS)),
         );
 
         return $schedule;
