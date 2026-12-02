@@ -20,7 +20,7 @@ trait LogsInTrait
             'external_base_uri' => 'https://localhost',
         ]);
         $client->request('GET', '/login');
-        $client->submitForm('Sign In', [
+        $client->submitForm('Sign in', [
             '_username' => 'demo@localhost',
             '_password' => 'demo',
         ]);

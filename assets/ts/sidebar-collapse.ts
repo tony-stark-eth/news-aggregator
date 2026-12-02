@@ -1,46 +1,43 @@
+/**
+ * Collapses the sidebar to a rail (from lg, see assets/styles/app.css). The state is a class on <html>,
+ * which the inline script of base.html.twig sets before the first paint from the same storage key.
+ */
 const STORAGE_KEY = 'sidebar-collapsed';
-
-function isCollapsed(): boolean {
-    try {
-        return localStorage.getItem(STORAGE_KEY) === 'true';
-    } catch {
-        return false;
-    }
-}
+const COLLAPSED_CLASS = 'sidebar-collapsed';
 
 function setCollapsed(collapsed: boolean): void {
     try {
         localStorage.setItem(STORAGE_KEY, String(collapsed));
     } catch {
-        // localStorage unavailable — silently ignore
+        // Private mode without storage: the state lasts for this page only.
     }
 }
 
-function applySidebarState(sidebar: HTMLElement, collapsed: boolean): void {
-    sidebar.classList.toggle('sidebar-collapsed', collapsed);
-    sidebar.classList.toggle('sidebar-expanded', !collapsed);
+function applyState(toggle: HTMLElement, collapsed: boolean): void {
+    document.documentElement.classList.toggle(COLLAPSED_CLASS, collapsed);
+    toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    const label = toggle.querySelector<HTMLElement>('[data-sidebar-toggle-label]');
+    if (label !== null) {
+        label.textContent = collapsed ? 'Expand' : 'Collapse';
+    }
 }
 
 function init(): void {
-    const sidebar = document.querySelector<HTMLElement>('[data-sidebar]');
-    const toggleBtn = document.querySelector<HTMLElement>('[data-sidebar-toggle]');
-
-    if (!sidebar || !toggleBtn) {
+    const toggle = document.querySelector<HTMLElement>('[data-sidebar-toggle]');
+    if (toggle === null) {
         return;
     }
 
-    // Apply initial state (matches the pre-paint inline script)
-    applySidebarState(sidebar, isCollapsed());
+    applyState(toggle, document.documentElement.classList.contains(COLLAPSED_CLASS));
 
-    // Enable transitions after initial state is set (prevents flash on load)
     requestAnimationFrame(() => {
         document.documentElement.classList.add('sidebar-ready');
     });
 
-    toggleBtn.addEventListener('click', () => {
-        const collapsed = !isCollapsed();
+    toggle.addEventListener('click', () => {
+        const collapsed = !document.documentElement.classList.contains(COLLAPSED_CLASS);
         setCollapsed(collapsed);
-        applySidebarState(sidebar, collapsed);
+        applyState(toggle, collapsed);
     });
 }
 

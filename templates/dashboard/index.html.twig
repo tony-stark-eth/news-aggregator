@@ -20,23 +20,6 @@
         </div>
     </div>
 
-    {# Pipeline status — shows pending/failed counts so user knows why articles are "Rule" #}
-    {% if pipelineStats is defined and pipelineStats and (pipelineStats.pending_fulltext > 0 or pipelineStats.pending_enrichment > 0 or pipelineStats.failed_fulltext > 0) %}
-        <div class="flex items-center gap-2 bg-base-100 border border-base-300 rounded-lg px-3 py-2 mb-4 text-sm text-base-content" data-testid="pipeline-status">
-            <span>Pipeline:
-                {% if pipelineStats.pending_fulltext > 0 %}
-                    {{ pipelineStats.pending_fulltext }} fetching content
-                {% endif %}
-                {% if pipelineStats.pending_enrichment > 0 %}
-                    {{ pipelineStats.pending_fulltext > 0 ? ' · ' : '' }}{{ pipelineStats.pending_enrichment }} awaiting AI enrichment
-                {% endif %}
-                {% if pipelineStats.failed_fulltext > 0 %}
-                    {{ (pipelineStats.pending_fulltext > 0 or pipelineStats.pending_enrichment > 0) ? ' · ' : '' }}<a href="{{ path('app_sources') }}" class="link link-hover font-medium text-base-content" title="Articles from the last 24 hours whose full text could not be fetched; they show the feed text">{{ pipelineStats.failed_fulltext }} content fetch failed (24 h)</a>
-                {% endif %}
-            </span>
-        </div>
-    {% endif %}
-
     {# Sentiment filter notice — shown when slider != 0, dismissible #}
     {% if nav.sentimentSlider != 0 %}
         <div class="flex items-center gap-2 bg-base-100 border border-base-300 rounded-lg px-3 py-1.5 mb-4 text-sm text-base-content" id="sentiment-notice" data-sentiment-value="{{ nav.sentimentSlider }}">

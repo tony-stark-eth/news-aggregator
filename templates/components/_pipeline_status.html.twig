@@ -1,0 +1,32 @@
+{#
+    Status chips of the top bar (PipelineStatusChipsController, loaded by htmx into #pipeline-status).
+    The lead chip (highest severity, PipelineStatusSummary::leadChip) is always shown, the others from xl.
+#}
+{% set dots = {ok: 'bg-success', busy: 'bg-info', warn: 'bg-warning', fail: 'bg-error'} %}
+{% set lead = status.leadChip %}
+{% if status.failingSources > 0 %}
+    {% set sourcesText = 'feeds · ' ~ status.failingSources ~ ' failing' %}
+{% elseif status.degradedSources > 0 %}
+    {% set sourcesText = 'feeds · ' ~ status.degradedSources ~ ' degraded' %}
+{% elseif status.checkedSources > 0 %}
+    {% set sourcesText = 'feeds ok · ' ~ status.healthySources ~ '/' ~ status.checkedSources %}
+{% else %}
+    {% set sourcesText = 'no feeds' %}
+{% endif %}
+{% set chips = [
+    {key: 'sources', level: status.sourcesLevel.value, text: sourcesText},
+    {key: 'queue', level: status.queueLevel.value, text: status.queuedArticles > 0 ? 'queue ' ~ status.queuedArticles : 'queue empty'},
+] %}
+{% if status.failedFullText > 0 %}
+    {% set chips = chips|merge([{key: 'fulltext', level: status.fullTextLevel.value, text: 'full text · ' ~ status.failedFullText ~ ' failed / 24 h'}]) %}
+{% endif %}
+<div id="pipeline-status-chips" class="flex items-center gap-2 font-mono text-xs">
+    {% for chip in chips %}
+        <a href="{{ path('app_pipelines') }}" data-status-chip="{{ chip.key }}" data-level="{{ chip.level }}"
+           title="Pipeline: {{ chip.text }}"
+           class="{{ chip.key == lead ? 'flex' : 'hidden xl:flex' }} items-center gap-2 h-8 px-2.5 rounded-btn border whitespace-nowrap text-base-content hover:border-secondary {{ chip.level in ['warn', 'fail'] ? 'bg-base-300 border-secondary' : 'bg-base-100 border-base-300' }}">
+            <span class="h-2 w-2 shrink-0 rounded-full {{ dots[chip.level] }}" aria-hidden="true"></span>
+            <span class="max-sm:sr-only">{{ chip.text }}</span>
+        </a>
+    {% endfor %}
+</div>

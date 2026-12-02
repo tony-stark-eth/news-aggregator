@@ -1,29 +1,34 @@
 {% extends 'base.html.twig' %}
-{% block sidebar %}{% endblock %}
-{% block title %}Login{% endblock %}
-{% block body %}
-<div class="flex items-center justify-center min-h-[60vh]">
-    <div class="card w-96 bg-base-100 shadow-xl">
-        <div class="card-body">
-            <h2 class="card-title">Login</h2>
+{% block title %}Sign in · News Aggregator{% endblock %}
+{# A page of its own, without the app chrome: an anonymous visitor has nothing to navigate (UX-18). #}
+{% block layout %}
+<main id="main" class="min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-sm">
+        <div class="flex items-center gap-3 mb-6">
+            <img src="/favicon.svg" alt="" class="h-10 w-10" width="40" height="40">
+            <div>
+                <h1 class="text-xl font-semibold leading-tight">News Aggregator</h1>
+                <p class="text-sm text-secondary">Your feeds, sorted and summarised.</p>
+            </div>
+        </div>
+        <div class="bg-base-100 border border-base-300 rounded-box p-6">
+            <h2 class="text-base font-semibold mb-4">Sign in</h2>
             {% if error %}
-                <div class="alert alert-error">{{ error.messageKey|trans(error.messageData, 'security') }}</div>
+                <div class="alert alert-error mb-4" role="alert">{{ error.messageKey|trans(error.messageData, 'security') }}</div>
             {% endif %}
-            <form method="post">
-                <div class="form-control">
-                    <label class="label"><span class="label-text">Email</span></label>
-                    <input type="email" name="_username" value="{{ last_username }}" class="input input-bordered" required autofocus>
-                </div>
-                <div class="form-control mt-2">
-                    <label class="label"><span class="label-text">Password</span></label>
-                    <input type="password" name="_password" class="input input-bordered" required>
-                </div>
+            <form method="post" class="flex flex-col gap-4">
+                <label class="form-control">
+                    <span class="label-text mb-1">Email</span>
+                    <input type="email" name="_username" value="{{ last_username }}" class="input input-bordered" autocomplete="username" required autofocus>
+                </label>
+                <label class="form-control">
+                    <span class="label-text mb-1">Password</span>
+                    <input type="password" name="_password" class="input input-bordered" autocomplete="current-password" required>
+                </label>
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
-                <div class="form-control mt-4">
-                    <button type="submit" class="btn btn-primary">Sign In</button>
-                </div>
+                <button type="submit" class="btn btn-primary mt-2">Sign in</button>
             </form>
         </div>
     </div>
-</div>
+</main>
 {% endblock %}
