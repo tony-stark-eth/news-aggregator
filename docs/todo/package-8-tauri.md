@@ -181,3 +181,25 @@ SQLite; `scripts/node-poc.mjs` drives it in Node; `web/` runs it in a Web Worker
   measured in the web worker and on Android; memory there decides.
 - Next: PGlite in the browser worker (IndexedDB/OPFS, same worker as PHP) with a memory measurement; Rust CORS
   proxy for feed fetches; persistence of the database across app starts (PGlite on OPFS, or the SQLite file).
+
+## 8c step 6 result (2026-12-02): PGlite in the web view, data survives a restart
+
+- `web/worker-pglite.ts` speaks the shell's worker protocol and runs php-cgi-wasm + PGlite (pgvector) in one Web
+  Worker; `?db=pglite` or a build with `STANDALONE_DB=pglite` picks it (default stays SQLite). First start runs
+  migrations, seed and admin; later starts boot on the stored database. Login, dashboard, shell reload and a
+  full restart keep the session and the articles (`standalone-pglite-*.png`).
+- Storage: IndexedDB (`idb://`) works in Chromium and Tauri/WebKitGTK; OPFS works in Chromium only
+  (`navigator.storage.getDirectory` is undefined on the `app://` scheme).
+- Start times: Chromium IndexedDB 37–39 s first, 4.3–5.1 s later; Chromium OPFS 11 s first, 4.3 s later; Tauri
+  IndexedDB 114–115 s first (migrations 32 s, seed 54 s: PGlite writes to IndexedDB after every statement),
+  7.7 s later to the dashboard.
+- Memory, Tauri (WebKitWebProcess): peaks 1.7–2.3 GB right after boot, settles at ~0.95 GB (SQLite 0.60–0.66
+  GB); in the worker PHP 128 MB, PGlite 191 MB, app files 92 MB.
+- Workarounds: php-cgi-wasm passes only Host and Cookie to PHP, so the worker sends all headers in one variable
+  and a prepend script restores them (htmx needs `HX-Request`); `max_execution_time` off (migrations hit 30 s in
+  WebKit); the session folder is created from PHP; php-cgi-wasm's static file cache is off.
+- Risks: a first start that stops halfway leaves a migrated but unseeded database that the next start skips;
+  the 2 GB peak is too much for most phones. To try: PGlite `relaxedDurability`, a prebuilt database dump
+  instead of migrating on the device, freeing the boot peak.
+- Assessment: PGlite works and persists, but costs ~0.3 GB settled and up to 2 GB at boot. SQLite stays the
+  default; the SQLite file needs persistence of its own (next). PGlite returns once the boot peak is cut.

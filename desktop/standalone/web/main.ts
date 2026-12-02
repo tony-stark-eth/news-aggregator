@@ -7,7 +7,14 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 
-const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+// Spike: `?db=pglite` (or a build with STANDALONE_DB=pglite) runs worker-pglite.ts on `?storage=idb|opfs`
+declare const STANDALONE_DB: string;
+declare const STANDALONE_STORAGE: string;
+const query = new URLSearchParams(location.search);
+const pglite = (query.get('db') ?? STANDALONE_DB) === 'pglite';
+const worker = pglite
+  ? new Worker(new URL(`./worker-pglite.js?storage=${query.get('storage') ?? STANDALONE_STORAGE}`, import.meta.url), { type: 'module' })
+  : new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
 let nextId = 1;
 const pending = new Map<number, (data: any) => void>();
 worker.onmessage = (e) => { pending.get(e.data.id)?.(e.data); pending.delete(e.data.id); };
@@ -184,7 +191,12 @@ if (inTauri) {
 const warm = await phpFetch({ url: '/health' });
 const bootMs = performance.now() - t0;
 
-const start = new URLSearchParams(location.search).get('path') ?? '/login';
+// The PGlite database and the session persist, so that shell starts on the feed (which sends a new user to /login)
+const start = new URLSearchParams(location.search).get('path') ?? (pglite ? '/' : '/login');
+if (pglite && inTauri) {
+  // Spike: the worker's timings pass the Tauri relay, which logs request URLs (STANDALONE_LOG, tauri/xvfb-inner.sh)
+  void call<object>({ type: 'timings' }).then((reply) => fetch(`/__standalone/timings?${encodeURIComponent(JSON.stringify({ bootMs: Math.round(bootMs), ...reply }).slice(0, 3000))}`));
+}
 const frame = document.createElement('iframe');
 frame.title = 'News Aggregator';
 frame.src = start.startsWith('/') && !start.startsWith('//') ? start : '/login';
