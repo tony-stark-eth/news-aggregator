@@ -3,9 +3,12 @@
 // imports (the intl .so) become plain URL strings.
 import type { BunPlugin } from 'bun';
 import { join, dirname } from 'node:path';
-import { rmSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 
 const ROOT = dirname(import.meta.dir);
+// scripts/trim-icu.sh: 6 MB instead of 30 MB, loaded into memory at every start
+const TRIMMED_ICU = join(ROOT, 'build/icu/icudt74l.dat');
+const icu = existsSync(TRIMMED_ICU) ? 'trimmed' : 'full (run scripts/trim-icu.sh)';
 
 const phpWasmAssets: BunPlugin = {
   name: 'php-wasm-assets',
@@ -18,6 +21,9 @@ const phpWasmAssets: BunPlugin = {
       contents: `export default ${JSON.stringify('/' + args.path.slice(ROOT.length + 1))};`,
       loader: 'js',
     }));
+    if (existsSync(TRIMMED_ICU)) {
+      build.onResolve({ filter: /\/shared\/icu\.dat$/ }, () => ({ path: TRIMMED_ICU }));
+    }
     build.onResolve({ filter: /\/php_8_5\.js$/ }, (args) => ({
       path: '/' + join(args.resolveDir, args.path).slice(ROOT.length + 1),
       external: true,
@@ -63,3 +69,4 @@ if (!sw.success) {
 }
 result.outputs.push(...sw.outputs);
 for (const out of result.outputs) console.log(`${out.path.slice(ROOT.length + 1)} ${(out.size / 1024).toFixed(0)} KB`);
+console.log(`ICU data: ${icu}`);

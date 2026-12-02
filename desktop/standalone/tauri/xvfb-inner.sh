@@ -69,7 +69,15 @@ xdotool mousemove 1100 96 click 1
 xdotool key g o
 sleep 4
 shot standalone-tauri-sources.png
-rss "after dashboard and sources"
+# The search runs on ICU (Loupe: word breaks, Latin-ASCII transliteration; trimmed data, scripts/trim-icu.sh)
+xdotool key slash
+sleep 1
+xdotool type --delay 40 "${SEARCH_QUERY:-the}"
+xdotool key Return
+sleep 6
+shot standalone-tauri-search.png
+grep -E '\[relay\] [0-9]+ ms GET /search' /tmp/app.log | head -2 | cut -c1-200 || true
+rss "after dashboard, sources and search"
 # Feed fetches without a server: the worker consumes the fetch schedule every 30 s (the seeded sources are due), and
 # PHP's requests that the web view refuses for CORS go out through the scheme handler's /__proxy/ (reqwest)
 sleep 20
