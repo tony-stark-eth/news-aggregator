@@ -1,39 +1,37 @@
-{% if unreadOnly %}
-    <a hx-get="{{ path('app_dashboard', {category: currentCategory, source: currentSource|default(null), bookmarkedOnly: bookmarkedOnly|default(false) ? 1 : 0}) }}"
-       hx-target="#article-feed"
-       hx-swap="innerHTML"
-       hx-push-url="true"
-       hx-indicator="#feed-loader"
-       class="btn btn-sm btn-outline btn-active">Unread Only</a>
-{% else %}
-    <a hx-get="{{ path('app_dashboard', {category: currentCategory, source: currentSource|default(null), unreadOnly: 1, bookmarkedOnly: bookmarkedOnly|default(false) ? 1 : 0}) }}"
-       hx-target="#article-feed"
-       hx-swap="innerHTML"
-       hx-push-url="true"
-       hx-indicator="#feed-loader"
-       class="btn btn-sm btn-outline">Unread Only</a>
-{% endif %}
-{% if bookmarkedOnly|default(false) %}
-    <a hx-get="{{ path('app_dashboard', {category: currentCategory, source: currentSource|default(null), unreadOnly: unreadOnly ? 1 : 0}) }}"
-       hx-target="#article-feed"
-       hx-swap="innerHTML"
-       hx-push-url="true"
-       hx-indicator="#feed-loader"
-       class="btn btn-sm btn-outline btn-active">Bookmarked</a>
-{% else %}
-    <a hx-get="{{ path('app_dashboard', {category: currentCategory, source: currentSource|default(null), unreadOnly: unreadOnly ? 1 : 0, bookmarkedOnly: 1}) }}"
-       hx-target="#article-feed"
-       hx-swap="innerHTML"
-       hx-push-url="true"
-       hx-indicator="#feed-loader"
-       class="btn btn-sm btn-outline">Bookmarked</a>
-{% endif %}
-<button hx-post="{{ path('app_articles_read_all') }}"
+{#
+    Show segment (All / Unread / Bookmarked) and "Mark all read". The dashboard renders it into #filter-bar,
+    _article_list.html.twig swaps it out of band after every filter change, so the links keep the current
+    category and source. The bar uses "display: contents", so these items sit in the toolbar row.
+#}
+{% set base_params = {category: currentCategory, source: currentSource|default(null)} %}
+{% set bookmarked = bookmarkedOnly|default(false) %}
+{% set segments = [
+    {key: 'all', label: 'All', params: base_params, active: not unreadOnly and not bookmarked},
+    {key: 'unread', label: 'Unread', params: base_params|merge({unreadOnly: 1}), active: unreadOnly and not bookmarked},
+    {key: 'bookmarked', label: 'Bookmarked', params: base_params|merge({bookmarkedOnly: 1}), active: bookmarked},
+] %}
+<div role="group" aria-label="Show" class="order-first inline-flex shrink-0 rounded-lg border border-base-300 bg-base-100 p-0.5">
+    {% for segment in segments %}
+        <a href="{{ path('app_dashboard', segment.params) }}"
+           hx-get="{{ path('app_dashboard', segment.params) }}"
+           hx-target="#article-feed"
+           hx-swap="innerHTML"
+           hx-push-url="true"
+           hx-indicator="#feed-loader"
+           data-feed-segment="{{ segment.key }}"
+           {% if segment.active %}aria-current="true"{% endif %}
+           class="inline-flex items-center h-11 lg:h-8 px-3 rounded-md text-sm whitespace-nowrap {{ segment.active ? 'bg-primary text-primary-content font-semibold' : 'text-base-content hover:bg-base-300' }}">{{ segment.label }}</a>
+    {% endfor %}
+</div>
+<button type="button"
+        hx-post="{{ path('app_articles_read_all') }}"
         hx-target="#article-feed"
         hx-swap="innerHTML"
         hx-indicator="#feed-loader"
+        hx-confirm="Mark every unread article as read, in all categories and sources?"
         hx-headers='{"X-CSRF-Token": "{{ csrf_token('mark_all_read') }}"}'
-        class="btn btn-sm btn-ghost">Mark All Read</button>
-<span class="border-l border-base-300 pl-3 flex-1">
-    <input id="article-filter" type="text" placeholder="Filter this page..." class="input input-bordered input-sm w-full" />
-</span>
+        data-mark-all-read
+        class="order-last ml-auto inline-flex items-center gap-2 h-11 lg:h-8 px-3 rounded-lg border border-base-300 bg-base-100 text-sm text-base-content hover:bg-base-300">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" class="w-4 h-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2 13l4 4L16 7M10 17l1 1 10-10"/></svg>
+    Mark all read
+</button>

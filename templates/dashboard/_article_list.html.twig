@@ -1,5 +1,12 @@
 {% for article in articles %}
     {% include 'components/_article_card.html.twig' %}
+{% else %}
+    {% if currentPage is defined and currentPage == 1 %}
+        {% include 'components/_empty_state.html.twig' with {
+            message: bookmarkedOnly|default(false) ? 'No bookmarked articles here' : (unreadOnly|default(false) ? 'All caught up' : 'No articles here'),
+            hint: bookmarkedOnly|default(false) ? 'Bookmark an article with its bookmark button to keep it here.' : 'Nothing matches this category, source and filter. Try "All".',
+        } %}
+    {% endif %}
 {% endfor %}
 {% if hasMore is defined %}
     {% include 'components/_pagination_loader.html.twig' with {
@@ -12,9 +19,9 @@
     } %}
 {% endif %}
 
-{# OOB swap: update filter bar when category/unread changes (only on non-pagination requests) #}
-{% if currentPage is defined and currentPage == 1 %}
-    <div id="filter-bar" hx-swap-oob="innerHTML" class="flex items-center gap-3 mb-4">
+{# OOB swap: update the filter bar after a category, source or filter change (not on later pages) #}
+{% if currentPage is defined and currentPage == 1 and not skipFilterBar|default(false) %}
+    <div id="filter-bar" hx-swap-oob="innerHTML" class="contents">
         {% include 'dashboard/_filter_bar.html.twig' with {
             currentCategory: currentCategory|default(null),
             currentSource: currentSource|default(null),

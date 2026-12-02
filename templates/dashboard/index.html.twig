@@ -3,21 +3,12 @@
 {% block title %}Dashboard — News Aggregator{% endblock %}
 
 {% block body %}
-    {# Stats row #}
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-        {% include 'components/_stat_widget.html.twig' with { label: 'Articles Today', value: articlesToday, color: 'primary' } %}
-        {% include 'components/_stat_widget.html.twig' with { label: 'Active Sources', value: activeSources, color: 'secondary' } %}
-        {% include 'components/_stat_widget.html.twig' with { label: 'Alerts Today', value: alertsToday, color: 'accent' } %}
-        <div class="bg-base-100 rounded-lg shadow-sm p-4">
-            <div class="text-xs text-base-content/60">Last Fetch</div>
-            <div class="text-2xl font-bold text-info">
-                {% if lastFetchedAt %}
-                    <time class="timeago" datetime="{{ lastFetchedAt|date('c') }}">{{ lastFetchedAt|date('Y-m-d H:i') }}</time>
-                {% else %}
-                    never
-                {% endif %}
-            </div>
-        </div>
+    {# Feed header: title and a one-line summary instead of four stat cards #}
+    <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-4">
+        <h1 class="text-xl font-semibold">Feed</h1>
+        <p class="font-mono text-xs text-secondary" data-feed-summary>
+            {% if unreadCounts is defined and unreadCounts %}<span class="text-base-content">{{ unreadCounts.total }} unread</span> · {% endif %}{{ articlesToday }} today · {{ activeSources }} sources · {{ alertsToday }} alerts today · last fetch {% if lastFetchedAt %}<time class="timeago" datetime="{{ lastFetchedAt|date('c') }}">{{ lastFetchedAt|date('Y-m-d H:i') }}</time>{% else %}never{% endif %}
+        </p>
     </div>
 
     {# Sentiment filter notice — shown when slider != 0, dismissible #}
@@ -37,74 +28,87 @@
         </script>
     {% endif %}
 
-    {# Category tabs #}
-    <div id="category-tabs" class="tabs tabs-boxed mb-4 flex flex-nowrap overflow-x-auto">
-        <a hx-get="{{ path('app_dashboard', {source: currentSource}) }}"
-           hx-target="#article-feed"
-           hx-swap="innerHTML"
-           hx-push-url="true"
-           hx-indicator="#feed-loader"
-           class="tab whitespace-nowrap {{ currentCategory is null ? 'tab-active' : '' }}"
-           hx-on:click="this.closest('.tabs').querySelectorAll('.tab').forEach(t => t.classList.remove('tab-active')); this.classList.add('tab-active')">All{% if unreadCounts is defined and unreadCounts and unreadCounts.total > 0 %} ({{ unreadCounts.total }}){% endif %}</a>
-        {% for category in categories %}
-            {% set cat_unread = (unreadCounts is defined and unreadCounts) ? unreadCounts.categories[category.slug] ?? 0 : 0 %}
-            <a hx-get="{{ path('app_dashboard', {category: category.slug, source: currentSource}) }}"
+    {# Category chips: one row, scrolls sideways on narrow screens; the fade marks that there is more #}
+    {% set chip_class = 'group inline-flex items-center gap-1.5 h-11 lg:h-8 px-3 rounded-full border border-base-300 bg-base-100 text-sm text-base-content whitespace-nowrap hover:bg-base-300 [&.is-active]:bg-primary [&.is-active]:border-primary [&.is-active]:text-primary-content [&.is-active]:font-semibold' %}
+    {% set chip_count_class = 'font-mono text-xs text-secondary group-[.is-active]:text-primary-content' %}
+    {% set chip_click = "this.closest('#category-tabs').querySelectorAll('[data-category-chip]').forEach(t => { t.classList.remove('is-active'); t.removeAttribute('aria-current') }); this.classList.add('is-active'); this.setAttribute('aria-current', 'true')" %}
+    <div class="relative mb-3">
+        <div id="category-tabs" role="group" aria-label="Categories" class="flex flex-nowrap gap-2 overflow-x-auto pr-10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <a href="{{ path('app_dashboard', {source: currentSource}) }}"
+               hx-get="{{ path('app_dashboard', {source: currentSource}) }}"
                hx-target="#article-feed"
                hx-swap="innerHTML"
                hx-push-url="true"
                hx-indicator="#feed-loader"
-               class="tab whitespace-nowrap {{ currentCategory == category.slug ? 'tab-active' : '' }}"
-               hx-on:click="this.closest('.tabs').querySelectorAll('.tab').forEach(t => t.classList.remove('tab-active')); this.classList.add('tab-active')">{{ category.name }}{% if cat_unread > 0 %} ({{ cat_unread }}){% endif %}</a>
+               data-category-chip class="{{ chip_class }} {{ currentCategory is null ? 'is-active' : '' }}"
+               {% if currentCategory is null %}aria-current="true"{% endif %}
+               hx-on:click="{{ chip_click }}">All{% if unreadCounts is defined and unreadCounts and unreadCounts.total > 0 %} <span class="{{ chip_count_class }}">{{ unreadCounts.total }}</span>{% endif %}</a>
+            {% for category in categories %}
+                {% set cat_unread = (unreadCounts is defined and unreadCounts) ? unreadCounts.categories[category.slug] ?? 0 : 0 %}
+                <a href="{{ path('app_dashboard', {category: category.slug, source: currentSource}) }}"
+                   hx-get="{{ path('app_dashboard', {category: category.slug, source: currentSource}) }}"
+                   hx-target="#article-feed"
+                   hx-swap="innerHTML"
+                   hx-push-url="true"
+                   hx-indicator="#feed-loader"
+                   data-category-chip class="{{ chip_class }} {{ currentCategory == category.slug ? 'is-active' : '' }}"
+                   {% if currentCategory == category.slug %}aria-current="true"{% endif %}
+                   hx-on:click="{{ chip_click }}">{{ category.name }}{% if cat_unread > 0 %} <span class="{{ chip_count_class }}">{{ cat_unread }}</span>{% endif %}</a>
+            {% endfor %}
+        </div>
+        <div class="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-base-200" aria-hidden="true"></div>
+    </div>
+
+    {# Toolbar: show segment, source, page filter and "Mark all read" in one row #}
+    <div class="flex flex-wrap items-center gap-2 mb-4">
+        {# Source filter dropdown — filterable TypeScript component #}
+        {% set source_options = [{ id: null, name: 'All Sources', url: path('app_dashboard', {category: currentCategory, unreadOnly: unreadOnly ? 1 : 0, bookmarkedOnly: bookmarkedOnly|default(false) ? 1 : 0}) }] %}
+        {% for source in sources %}
+            {% set source_options = source_options|merge([{ id: source.id, name: source.name, url: path('app_dashboard', {category: currentCategory, unreadOnly: unreadOnly ? 1 : 0, bookmarkedOnly: bookmarkedOnly|default(false) ? 1 : 0, source: source.id}) }]) %}
         {% endfor %}
-    </div>
-
-    {# Source filter dropdown — filterable TypeScript component #}
-    {% set source_options = [{ id: null, name: 'All Sources', url: path('app_dashboard', {category: currentCategory, unreadOnly: unreadOnly ? 1 : 0, bookmarkedOnly: bookmarkedOnly|default(false) ? 1 : 0}) }] %}
-    {% for source in sources %}
-        {% set source_options = source_options|merge([{ id: source.id, name: source.name, url: path('app_dashboard', {category: currentCategory, unreadOnly: unreadOnly ? 1 : 0, bookmarkedOnly: bookmarkedOnly|default(false) ? 1 : 0, source: source.id}) }]) %}
-    {% endfor %}
-    <div class="mb-4 relative w-full max-w-xs"
-         data-source-filter
-         data-sources="{{ source_options|json_encode|e('html_attr') }}"
-         data-current-source="{{ currentSource|default('') }}">
-        <input type="text"
-               data-source-filter-input
-               placeholder="Filter sources..."
-               autocomplete="off"
-               class="input input-bordered input-sm w-full pr-8"
-               aria-label="Filter by source"
-               {% if sources is empty %}disabled{% endif %}
-               value="{% if currentSource is null %}All Sources{% else %}{% for source in sources %}{% if currentSource == source.id %}{{ source.name }}{% endif %}{% endfor %}{% endif %}" />
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none opacity-50">
-            <path fill-rule="evenodd" d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd" />
-        </svg>
-        <div data-source-filter-dropdown class="hidden absolute z-50 mt-1 w-full bg-base-100 border border-base-300 rounded-lg shadow-lg">
-            <ul data-source-filter-list class="menu menu-sm max-h-48 overflow-y-auto flex-nowrap p-1"></ul>
+        <div class="relative w-full sm:w-56"
+             data-source-filter
+             data-sources="{{ source_options|json_encode|e('html_attr') }}"
+             data-current-source="{{ currentSource|default('') }}">
+            <input type="text"
+                   data-source-filter-input
+                   placeholder="Filter sources..."
+                   autocomplete="off"
+                   class="input input-bordered input-sm h-11 lg:h-8 w-full pr-8"
+                   aria-label="Filter by source"
+                   {% if sources is empty %}disabled{% endif %}
+                   value="{% if currentSource is null %}All Sources{% else %}{% for source in sources %}{% if currentSource == source.id %}{{ source.name }}{% endif %}{% endfor %}{% endif %}" />
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none opacity-50">
+                <path fill-rule="evenodd" d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd" />
+            </svg>
+            <div data-source-filter-dropdown class="hidden absolute z-50 mt-1 w-full bg-base-100 border border-base-300 rounded-lg shadow-lg">
+                <ul data-source-filter-list class="menu menu-sm max-h-48 overflow-y-auto flex-nowrap p-1"></ul>
+            </div>
         </div>
-    </div>
-    <noscript>
-        <div class="mb-4">
-            <select class="select select-bordered select-sm w-full max-w-xs"
-                    onchange="window.location.href = this.value"
-                    aria-label="Filter by source">
-                <option value="{{ path('app_dashboard', {category: currentCategory, unreadOnly: unreadOnly ? 1 : 0, bookmarkedOnly: bookmarkedOnly|default(false) ? 1 : 0}) }}"
-                        {{ currentSource is null ? 'selected' : '' }}>All Sources</option>
-                {% for source in sources %}
-                    <option value="{{ path('app_dashboard', {category: currentCategory, unreadOnly: unreadOnly ? 1 : 0, bookmarkedOnly: bookmarkedOnly|default(false) ? 1 : 0, source: source.id}) }}"
-                            {{ currentSource == source.id ? 'selected' : '' }}>{{ source.name }}</option>
-                {% endfor %}
-            </select>
-        </div>
-    </noscript>
+        <noscript>
+            <div>
+                <select class="select select-bordered select-sm w-full sm:w-56"
+                        onchange="window.location.href = this.value"
+                        aria-label="Filter by source">
+                    <option value="{{ path('app_dashboard', {category: currentCategory, unreadOnly: unreadOnly ? 1 : 0, bookmarkedOnly: bookmarkedOnly|default(false) ? 1 : 0}) }}"
+                            {{ currentSource is null ? 'selected' : '' }}>All Sources</option>
+                    {% for source in sources %}
+                        <option value="{{ path('app_dashboard', {category: currentCategory, unreadOnly: unreadOnly ? 1 : 0, bookmarkedOnly: bookmarkedOnly|default(false) ? 1 : 0, source: source.id}) }}"
+                                {{ currentSource == source.id ? 'selected' : '' }}>{{ source.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </noscript>
 
-    {# Unread filter + Bookmarked filter + Mark all read #}
-    <div id="filter-bar" class="flex flex-wrap items-center gap-2 sm:gap-3 mb-4">
-        {% include 'dashboard/_filter_bar.html.twig' with {
-            currentCategory: currentCategory,
-            currentSource: currentSource,
-            unreadOnly: unreadOnly,
-            bookmarkedOnly: bookmarkedOnly|default(false),
-        } %}
+        <div id="filter-bar" class="contents">
+            {% include 'dashboard/_filter_bar.html.twig' with {
+                currentCategory: currentCategory,
+                currentSource: currentSource,
+                unreadOnly: unreadOnly,
+                bookmarkedOnly: bookmarkedOnly|default(false),
+            } %}
+        </div>
+        <input id="article-filter" type="search" placeholder="Filter this page" aria-label="Filter the articles on this page" class="input input-bordered input-sm h-11 lg:h-8 grow basis-48 min-w-0" />
     </div>
 
     {# New articles banner (shown via Mercure SSE) #}
@@ -118,25 +122,21 @@
         <span class="loading loading-spinner loading-lg text-primary"></span>
     </div>
 
-    {# Article feed #}
-    {% if articles is empty %}
-        {% include 'components/_empty_state.html.twig' with {
-            message: 'No articles yet — configure your sources and fetch some feeds.',
-            action_label: 'Manage Sources',
-            action_url: path('app_sources')
-        } %}
-    {% else %}
-        <div id="article-feed" class="flex flex-col gap-3">
-            {% for article in articles %}
-                {% include 'components/_article_card.html.twig' %}
-            {% endfor %}
-            {% include 'components/_pagination_loader.html.twig' with {
-                currentPage: page,
-                currentCategory: currentCategory,
-                unreadOnly: unreadOnly,
-                bookmarkedOnly: bookmarkedOnly|default(false),
-                hasMore: articles|length >= 20,
+    {# Article feed: always rendered, so the filters have a target even when the first page is empty #}
+    <div id="article-feed" class="flex flex-col gap-3">
+        {% if articles is empty and currentCategory is null and currentSource is null and not unreadOnly and not bookmarkedOnly|default(false) %}
+            {% include 'components/_empty_state.html.twig' with {
+                message: 'No articles yet',
+                hint: 'Add a few sources; the first articles arrive with the next fetch.',
+                action_label: 'Manage sources',
+                action_url: path('app_sources')
             } %}
-        </div>
-    {% endif %}
+        {% else %}
+            {% include 'dashboard/_article_list.html.twig' with {
+                currentPage: page,
+                hasMore: articles|length >= 20,
+                skipFilterBar: true,
+            } %}
+        {% endif %}
+    </div>
 {% endblock %}

@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+#### Feed filters, search, settings and notification log (redesign stage 3b)
+- The dashboard shows one header line ("16150 unread · 174 today · 18 sources · 0 alerts today · last fetch 1m ago") instead of four stat cards, one row of category chips with unread counts, and one toolbar: a segmented control All / Unread / Bookmarked with a clear pressed state (`aria-current`), the source picker, the page filter and "Mark all read". On narrow screens the chips scroll sideways under a fade edge; touch targets are 44px high below 1024px.
+- "Mark all read" asks for confirmation and says that it covers every category and source.
+- A filter with no matching articles shows an empty state ("All caught up", "No bookmarked articles here") instead of an empty list; the filters work even when the first page was empty. The page filter keeps working after a filter change.
+- Search has one input (the top-bar field is hidden on the search page), category chips that keep the query, a result count with a note when the best 50 are shown, a start hint and an empty state that suggests searching all categories or asking Chat.
+- Settings are split into Account (theme, reading language, log out), Reading, AI & privacy (models in use and what is sent to OpenRouter), Notifications and System, with a section menu on wide screens. The six stock colour swatches, unused since stage 1b, are gone.
+- The notification log explains why matches are "skipped" when no notifier is configured and links to the settings; times use one format and long titles are cut within their cell.
+
 #### Navigation, top bar and sign-in page (redesign stage 3a)
 - The sidebar lists its pages in three groups, Read (Dashboard, Bookmarks, Search, Chat), Automate (Alerts, Digests, Notifications) and System (Sources, Pipeline, AI stats, Settings), with the icon beside the label. Bookmarks and the Pipeline status page have entries of their own; the current page is marked (`aria-current`), also on its sub-pages such as a source form.
 - Collapsed, the sidebar becomes a rail with the label under the icon instead of tooltips; the state is applied before the first paint. Below 1024px the same sidebar slides in from the menu button, with 44px rows and the search field on top.

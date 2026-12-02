@@ -1,29 +1,29 @@
 {% extends 'base.html.twig' %}
 {% block title %}Search{% if query %} — {{ query }}{% endif %}{% endblock %}
 {% block body %}
-    <h1 class="text-2xl font-bold mb-6">Search</h1>
+    <h1 class="text-xl font-semibold mb-4">Search</h1>
 
-    <form action="{{ path('app_search') }}" method="GET" class="mb-6">
-        <div class="join w-full max-w-lg">
-            <input type="text"
+    <form id="search-form" action="{{ path('app_search') }}" method="GET" role="search" class="mb-4 max-w-2xl">
+        <label class="flex items-center gap-3 h-12 px-4 rounded-btn bg-base-100 border border-base-300 text-secondary focus-within:border-primary">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.2-5.2M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z"/></svg>
+            <span class="sr-only">Search all articles</span>
+            <input type="search"
                    name="q"
                    value="{{ query }}"
-                   placeholder="Search articles..."
-                   class="input input-bordered join-item w-full"
+                   placeholder="Search articles, sources and keywords"
+                   class="grow min-w-0 bg-transparent outline-none text-base text-base-content placeholder:text-secondary"
                    hx-get="{{ path('app_search') }}"
-                   hx-trigger="keyup changed delay:500ms, search"
+                   hx-trigger="input changed delay:400ms, search"
+                   hx-include="#search-results [name='category']"
                    hx-target="#search-results"
                    hx-swap="innerHTML"
                    hx-push-url="true"
                    hx-indicator="#search-loader"
+                   autocomplete="off"
                    autofocus>
-            <button type="submit" class="btn btn-primary join-item">Search</button>
-        </div>
+            <span id="search-loader" class="htmx-indicator loading loading-spinner loading-sm text-primary"></span>
+        </label>
     </form>
-
-    <div id="search-loader" class="htmx-indicator flex justify-center py-4">
-        <span class="loading loading-spinner loading-lg text-primary"></span>
-    </div>
 
     <div id="search-results">
         {% include 'search/_results.html.twig' %}

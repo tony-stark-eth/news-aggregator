@@ -42,6 +42,7 @@ use App\Enrichment\Service\SentimentScoringServiceInterface;
 use App\Enrichment\Service\SummarizationServiceInterface;
 use App\Enrichment\Service\TranslationServiceInterface;
 use App\Notification\Command\LoadAlertRulesCommand;
+use App\Notification\Controller\NotificationLogController;
 use App\Notification\Service\AiAlertEvaluationService;
 use App\Notification\Service\NotificationDispatchService;
 use App\Shared\AI\Command\AiSmokeTestCommand;
@@ -237,6 +238,12 @@ return static function (ContainerConfigurator $container): void {
     // Wire env vars for SettingsController
     $services->set(SettingsController::class)
         ->arg('$openrouterApiKey', '%env(default::OPENROUTER_API_KEY)%')
+        ->arg('$notifierDsn', '%env(default::NOTIFIER_CHATTER_DSN)%')
+        ->arg('$paidFallbackModel', '%env(string:OPENROUTER_PAID_FALLBACK_MODEL)%')
+        ->arg('$embeddingModel', '%env(string:OPENROUTER_EMBEDDING_MODEL)%');
+
+    // Wire notifier DSN for the notification log (explains why matches are "skipped")
+    $services->set(NotificationLogController::class)
         ->arg('$notifierDsn', '%env(default::NOTIFIER_CHATTER_DSN)%');
 
     // Wire notifier DSN for TestNotificationController (to detect null transport)

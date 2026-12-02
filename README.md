@@ -43,7 +43,7 @@ Self-hosted, AI-enhanced RSS/Atom news aggregator built with Symfony 8 + Franken
 - **Real-time updates via Mercure SSE** — new articles banner, in-place enrichment updates
 - **htmx** — declarative partial page updates, no-reload filtering, inline actions
 - **Health check endpoint** (`/health`) — container orchestration, no auth required
-- **Settings UI** — runtime configuration of display languages, fetch interval, retention periods
+- **Settings UI** — sections for account (theme, reading language), reading, AI & privacy (models in use, what is sent to OpenRouter), notifications and system; runtime configuration of display languages, fetch interval, retention periods
 - **Dynamic paid model routing** — automatic acceleration when enrichment queue is deep
 - **Data retention** with configurable cleanup intervals
 - **Scheduled maintenance** — daily cleanup + search reindex, embedding and sentiment backfills as a trickle, via Symfony Scheduler, with schedule state that survives worker restarts
@@ -283,7 +283,7 @@ Add a language when creating a source in the UI, or set it in the seed data.
 
 Articles are indexed via SEAL + Loupe (SQLite-based, zero infrastructure). Search covers title, content, summary, source name, category, and extracted keywords.
 
-- **Navbar search** — full-text search via `/search?q=...`
+- **Search page** — full-text search via `/search?q=...` (top-bar field on every other page), category chips (`&category=tech`), result count (best 50) and suggestions when nothing matches
 - **Inline filter** — type in the filter input above the dashboard article list for instant client-side filtering
 - **Auto-reindex** — new articles are indexed automatically via a Doctrine event listener. A daily full reindex runs as a safety net via the maintenance scheduler.
 - **One shared index** — the web container and all workers mount the `loupe_data` volume at `/app/var/loupe`, so an article is searchable as soon as a worker has stored it. Keep that mount on every service that runs application code if you write your own compose file.
@@ -323,7 +323,7 @@ Articles are fetched in full text during Phase 1.5 of the enrichment pipeline us
 - **Per-source toggle** — enable or disable full-text fetch on each source
 - **Automatic switch-off** — after 10 failed fetches in a row (paywall, bot protection), full text switches off for the source; the sources page shows "off (failing)", and ticking the box in the edit form again tries anew
 - **Per-domain rate limiting** — configurable sliding window to respect publisher limits
-- **Graceful fallback** — if full-text fetch fails, the original feed content is used; the dashboard banner counts the failures of the last 24 hours
+- **Graceful fallback** — if full-text fetch fails, the original feed content is used; the full-text status chip in the top bar counts the failures of the last 24 hours
 
 ## Health Check
 

@@ -1,183 +1,225 @@
 {% extends 'base.html.twig' %}
 {% block title %}Settings{% endblock %}
+
+{% macro setting_badge(setting) %}
+    {% if setting.isOverridden %}
+        <span class="badge badge-sm border-base-300 bg-base-200 text-base-content font-mono">changed</span>
+    {% else %}
+        <span class="badge badge-sm border-base-300 bg-base-100 text-secondary font-mono">default</span>
+    {% endif %}
+{% endmacro %}
+
+{% macro status(ok, ok_label, off_label) %}
+    <span class="inline-flex items-center gap-2 font-mono text-xs text-base-content">
+        <span class="h-2 w-2 rounded-full {{ ok ? 'bg-success' : 'bg-warning' }}" aria-hidden="true"></span>{{ ok ? ok_label : off_label }}
+    </span>
+{% endmacro %}
+
 {% block body %}
-    <h1 class="text-2xl font-bold mb-6">Settings</h1>
+    {% set sections = [
+        {id: 'account', label: 'Account'},
+        {id: 'reading', label: 'Reading'},
+        {id: 'ai', label: 'AI & privacy'},
+        {id: 'notifications', label: 'Notifications'},
+        {id: 'system', label: 'System'},
+    ] %}
+    {% set heading = 'text-base font-semibold text-base-content' %}
+    {% set intro = 'text-sm text-secondary mt-1' %}
+    {% set card = 'rounded-box border border-base-300 bg-base-100 p-5 space-y-5' %}
+    {% set field_label = 'block text-sm font-medium text-base-content' %}
+    {% set help = 'mt-1.5 text-sm text-secondary' %}
 
-    <div class="grid gap-4 max-w-lg">
-        <div class="card bg-base-100 shadow-sm">
-            <div class="card-body">
-                <h3 class="card-title text-base">OpenRouter AI</h3>
-                {% if hasOpenrouterKey %}
-                    <span class="badge badge-success">Configured</span>
-                {% else %}
-                    <span class="badge badge-warning">Not configured</span>
-                    <p class="text-sm text-base-content/50">Set OPENROUTER_API_KEY in .env.local for AI features.</p>
-                {% endif %}
-            </div>
-        </div>
+    <h1 class="text-xl font-semibold mb-4">Settings</h1>
 
-        <div class="card bg-base-100 shadow-sm">
-            <div class="card-body">
-                <h3 class="card-title text-base">Notifications</h3>
-                {% if hasNotifierDsn %}
-                    <span class="badge badge-success">Configured</span>
-                    <div class="mt-2 flex items-center gap-2">
-                        <button
-                            class="btn btn-sm btn-outline"
-                            hx-post="{{ path('app_settings_test_notification') }}"
-                            hx-headers='{"X-CSRF-Token": "{{ csrf_token('test_notification') }}"}'
-                            hx-target="#test-notification-result"
-                            hx-swap="innerHTML"
-                        >
-                            Send Test Notification
-                        </button>
-                        <span id="test-notification-result"></span>
+    <div class="lg:grid lg:grid-cols-[11rem_minmax(0,1fr)] lg:gap-8 max-w-6xl">
+        <nav aria-label="Settings sections" class="hidden lg:block">
+            <ul class="sticky top-20 space-y-1 text-sm">
+                {% for section in sections %}
+                    <li><a href="#{{ section.id }}" class="block rounded-btn px-3 py-2 text-base-content hover:bg-base-300">{{ section.label }}</a></li>
+                {% endfor %}
+            </ul>
+        </nav>
+
+        <div class="space-y-10">
+            {# ---- Account ---- #}
+            <section id="account" aria-labelledby="account-title" data-settings-section class="scroll-mt-20 grid gap-4 md:grid-cols-[14rem_minmax(0,1fr)]">
+                <div>
+                    <h2 id="account-title" class="{{ heading }}">Account</h2>
+                    <p class="{{ intro }}">Theme and reading language are saved in this browser.</p>
+                </div>
+                <div class="{{ card }}">
+                    <div>
+                        <p class="{{ field_label }}">Signed in as</p>
+                        <p class="mt-1 font-mono text-sm text-base-content">{{ app.user ? app.user.userIdentifier : '' }}</p>
                     </div>
-                {% else %}
-                    <span class="badge badge-warning">Not configured</span>
-                    <p class="text-sm text-base-content/50">Set NOTIFIER_CHATTER_DSN in .env.local for notifications.</p>
-                {% endif %}
-            </div>
-        </div>
+                    <div>
+                        <p id="settings-theme-label" class="{{ field_label }} mb-2">Theme</p>
+                        <div class="join" role="radiogroup" aria-labelledby="settings-theme-label">
+                            {% for choice in [{key: 'system', label: 'System'}, {key: 'light', label: 'Light'}, {key: 'dark', label: 'Dark'}] %}
+                                <button type="button" role="radio" aria-checked="false" data-theme-choice="{{ choice.key }}" class="join-item btn btn-sm h-11 lg:h-9 px-4 [&.active]:bg-primary [&.active]:border-primary [&.active]:text-primary-content">{{ choice.label }}</button>
+                            {% endfor %}
+                        </div>
+                        <p class="{{ help }}">System follows the light or dark mode of your device.</p>
+                    </div>
+                    <div>
+                        <p id="settings-language-label" class="{{ field_label }} mb-2">Reading language</p>
+                        <div class="join" role="group" aria-labelledby="settings-language-label">
+                            {% for code in ['en', 'de', 'fr'] %}
+                                <button type="button" data-lang="{{ code }}" class="lang-option join-item btn btn-sm h-11 lg:h-9 px-4 [&.active]:bg-primary [&.active]:border-primary [&.active]:text-primary-content">{{ code|upper }}</button>
+                            {% endfor %}
+                        </div>
+                        <p class="{{ help }}">Shows translated titles and summaries where a translation exists (see “Translate into” below).</p>
+                    </div>
+                    <div class="pt-1">
+                        <a href="{{ path('app_logout') }}" class="btn btn-sm btn-outline h-11 lg:h-9">Log out</a>
+                    </div>
+                </div>
+            </section>
 
-        <form class="card bg-base-100 shadow-sm"
-              hx-post="{{ path('app_settings_save') }}"
-              hx-target="#save-result"
-              hx-swap="innerHTML"
-        >
-            <div class="card-body">
-                <h3 class="card-title text-base">Display Settings</h3>
-                <input type="hidden" name="_csrf_token" value="{{ csrf_token('settings_save') }}">
+            {# ---- Reading ---- #}
+            <section id="reading" aria-labelledby="reading-title" data-settings-section class="scroll-mt-20 grid gap-4 md:grid-cols-[14rem_minmax(0,1fr)]">
+                <div>
+                    <h2 id="reading-title" class="{{ heading }}">Reading</h2>
+                    <p class="{{ intro }}">Which translations the AI writes and how long articles stay.</p>
+                </div>
+                <form class="{{ card }}" hx-post="{{ path('app_settings_save') }}" hx-target="#save-result-reading" hx-swap="innerHTML">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('settings_save') }}">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <label for="setting-display-languages" class="{{ field_label }}">Translate into</label>
+                            {{ _self.setting_badge(settings.display_languages) }}
+                        </div>
+                        <input type="text" id="setting-display-languages" name="display_languages"
+                               value="{{ settings.display_languages.value }}"
+                               class="input input-bordered input-sm h-11 lg:h-9 mt-2 w-full max-w-xs"
+                               placeholder="en,de,fr" aria-describedby="help-display-languages">
+                        <p id="help-display-languages" class="{{ help }}">Language codes, separated by commas, e.g. <span class="font-mono">en,de,fr</span>. Each extra language costs one AI call per article.</p>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <label for="setting-retention-articles" class="{{ field_label }}">Keep articles for (days)</label>
+                            {{ _self.setting_badge(settings.retention_articles) }}
+                        </div>
+                        <input type="number" id="setting-retention-articles" name="retention_articles"
+                               value="{{ settings.retention_articles.value }}"
+                               class="input input-bordered input-sm h-11 lg:h-9 mt-2 w-32"
+                               min="1" max="3650" aria-describedby="help-retention-articles">
+                        <p id="help-retention-articles" class="{{ help }}">The daily cleanup deletes older articles. Bookmarked articles are always kept.</p>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <button type="submit" class="btn btn-primary btn-sm h-11 lg:h-9">Save reading settings</button>
+                        <span id="save-result-reading" role="status"></span>
+                    </div>
+                </form>
+            </section>
 
-                <div class="form-control">
-                    <label class="label" for="setting-display-languages">
-                        <span class="label-text">Display Languages</span>
-                        {% if settings.display_languages.isOverridden %}
-                            <span class="badge badge-info badge-xs">overridden</span>
-                        {% else %}
-                            <span class="badge badge-ghost badge-xs">default</span>
+            {# ---- AI & privacy ---- #}
+            <section id="ai" aria-labelledby="ai-title" data-settings-section class="scroll-mt-20 grid gap-4 md:grid-cols-[14rem_minmax(0,1fr)]">
+                <div>
+                    <h2 id="ai-title" class="{{ heading }}">AI &amp; privacy</h2>
+                    <p class="{{ intro }}">What the AI does, which models it uses and what leaves this server.</p>
+                </div>
+                <div class="{{ card }}">
+                    <div>
+                        <p class="{{ field_label }} mb-1">OpenRouter</p>
+                        {{ _self.status(hasOpenrouterKey, 'connected', 'not configured, rule-based only') }}
+                        {% if not hasOpenrouterKey %}
+                            <p class="{{ help }}">Without a key the app still categorises, summarises and scores articles with rules. Set <span class="font-mono">OPENROUTER_API_KEY</span> in <span class="font-mono">.env.local</span> to add AI summaries, translations, sentiment and Chat.</p>
                         {% endif %}
-                    </label>
-                    <input type="text" id="setting-display-languages" name="display_languages"
-                           value="{{ settings.display_languages.value }}"
-                           class="input input-bordered input-sm"
-                           placeholder="en,de,fr">
-                    <label class="label">
-                        <span class="label-text-alt text-base-content/50">Comma-separated language codes (e.g. en,de,fr)</span>
-                    </label>
+                    </div>
+                    <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+                        <dt class="text-secondary">Main model</dt>
+                        <dd class="font-mono text-base-content break-all">openrouter/free <span class="text-secondary">(free models, picked by OpenRouter)</span></dd>
+                        <dt class="text-secondary">Paid fallback</dt>
+                        <dd class="font-mono text-base-content break-all">{{ paidFallbackModel ?: 'none, free models only' }}</dd>
+                        <dt class="text-secondary">Embeddings</dt>
+                        <dd class="font-mono text-base-content break-all">{{ embeddingModel }}</dd>
+                    </dl>
+                    <div class="rounded-btn border border-base-300 bg-base-200 p-4 text-sm" data-privacy-summary>
+                        <p class="font-medium text-base-content mb-2">What is sent to OpenRouter</p>
+                        <ul class="list-disc pl-5 space-y-1 text-secondary">
+                            <li>Title, summary and text of each article, for summaries, keywords, sentiment, translations and embeddings.</li>
+                            <li>Your Chat questions, with the articles that match them.</li>
+                            <li>Title and summary of articles that match an AI alert rule’s keywords, and of the articles in each digest.</li>
+                        </ul>
+                        <p class="mt-2 text-secondary">Your account, bookmarks and read state stay on this server. Some providers of free models log prompts; the OpenRouter model pages say which.</p>
+                    </div>
+                    <a href="{{ path('app_ai_stats') }}" class="link link-primary text-sm">Model quality and usage →</a>
                 </div>
+            </section>
 
-                <div class="form-control">
-                    <label class="label" for="setting-fetch-interval">
-                        <span class="label-text">Fetch Interval (minutes)</span>
-                        {% if settings.fetch_default_interval.isOverridden %}
-                            <span class="badge badge-info badge-xs">overridden</span>
+            {# ---- Notifications ---- #}
+            <section id="notifications" aria-labelledby="notifications-title" data-settings-section class="scroll-mt-20 grid gap-4 md:grid-cols-[14rem_minmax(0,1fr)]">
+                <div>
+                    <h2 id="notifications-title" class="{{ heading }}">Notifications</h2>
+                    <p class="{{ intro }}">Where alert matches are delivered.</p>
+                </div>
+                <div class="{{ card }}">
+                    <div>
+                        <p class="{{ field_label }} mb-1">Delivery channel</p>
+                        {{ _self.status(hasNotifierDsn, 'configured', 'not configured') }}
+                        {% if hasNotifierDsn %}
+                            <div class="mt-3 flex items-center gap-3">
+                                <button type="button"
+                                        class="btn btn-sm btn-outline h-11 lg:h-9"
+                                        hx-post="{{ path('app_settings_test_notification') }}"
+                                        hx-headers='{"X-CSRF-Token": "{{ csrf_token('test_notification') }}"}'
+                                        hx-target="#test-notification-result"
+                                        hx-swap="innerHTML">Send test notification</button>
+                                <span id="test-notification-result" role="status"></span>
+                            </div>
                         {% else %}
-                            <span class="badge badge-ghost badge-xs">default</span>
+                            <p class="{{ help }}">Alert rules still match and are logged, but nothing is delivered: the log shows them as “skipped”. Set <span class="font-mono">NOTIFIER_CHATTER_DSN</span> in <span class="font-mono">.env.local</span> (for example a Telegram or Slack DSN) to deliver them.</p>
                         {% endif %}
-                    </label>
-                    <input type="number" id="setting-fetch-interval" name="fetch_default_interval"
-                           value="{{ settings.fetch_default_interval.value }}"
-                           class="input input-bordered input-sm"
-                           min="1" max="1440">
-                    <label class="label">
-                        <span class="label-text-alt text-base-content/50">Default interval between source fetches</span>
-                    </label>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <a href="{{ path('app_alerts') }}" class="btn btn-sm btn-outline h-11 lg:h-9">Alert rules</a>
+                        <a href="{{ path('app_notifications') }}" class="btn btn-sm btn-outline h-11 lg:h-9">Notification log</a>
+                        <a href="{{ path('app_digests') }}" class="btn btn-sm btn-outline h-11 lg:h-9">Digests</a>
+                    </div>
                 </div>
+            </section>
 
-                <div class="form-control">
-                    <label class="label" for="setting-retention-articles">
-                        <span class="label-text">Article Retention (days)</span>
-                        {% if settings.retention_articles.isOverridden %}
-                            <span class="badge badge-info badge-xs">overridden</span>
-                        {% else %}
-                            <span class="badge badge-ghost badge-xs">default</span>
-                        {% endif %}
-                    </label>
-                    <input type="number" id="setting-retention-articles" name="retention_articles"
-                           value="{{ settings.retention_articles.value }}"
-                           class="input input-bordered input-sm"
-                           min="1" max="3650">
-                    <label class="label">
-                        <span class="label-text-alt text-base-content/50">Days to keep articles before the daily cleanup removes them. Bookmarked articles are always kept.</span>
-                    </label>
+            {# ---- System ---- #}
+            <section id="system" aria-labelledby="system-title" data-settings-section class="scroll-mt-20 grid gap-4 md:grid-cols-[14rem_minmax(0,1fr)]">
+                <div>
+                    <h2 id="system-title" class="{{ heading }}">System</h2>
+                    <p class="{{ intro }}">How often feeds are fetched and how long logs are kept.</p>
                 </div>
-
-                <div class="form-control">
-                    <label class="label" for="setting-retention-logs">
-                        <span class="label-text">Log Retention (days)</span>
-                        {% if settings.retention_logs.isOverridden %}
-                            <span class="badge badge-info badge-xs">overridden</span>
-                        {% else %}
-                            <span class="badge badge-ghost badge-xs">default</span>
-                        {% endif %}
-                    </label>
-                    <input type="number" id="setting-retention-logs" name="retention_logs"
-                           value="{{ settings.retention_logs.value }}"
-                           class="input input-bordered input-sm"
-                           min="1" max="3650">
-                    <label class="label">
-                        <span class="label-text-alt text-base-content/50">Days to keep notification and digest logs</span>
-                    </label>
-                </div>
-
-                <div class="card-actions mt-2 flex items-center gap-2">
-                    <button type="submit" class="btn btn-primary btn-sm">Save Settings</button>
-                    <span id="save-result"></span>
-                </div>
-            </div>
-        </form>
-
-        <div class="card bg-base-100 shadow-sm">
-            <div class="card-body">
-                <h3 class="card-title text-base">Color Scheme</h3>
-                <p class="text-sm text-base-content/50">Saved in your browser. Changes apply immediately.</p>
-                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-2">
-                    <button data-theme-swatch="night" class="btn btn-sm h-auto py-3 flex flex-col gap-1 normal-case font-normal border border-base-content/10 hover:border-primary transition-all">
-                        <span data-theme="night" class="w-full rounded px-2 py-1 bg-base-100 text-base-content text-xs text-left">
-                            <span class="font-semibold">Aa</span> Dark Blue
-                        </span>
-                    </button>
-                    <button data-theme-swatch="dracula" class="btn btn-sm h-auto py-3 flex flex-col gap-1 normal-case font-normal border border-base-content/10 hover:border-primary transition-all">
-                        <span data-theme="dracula" class="w-full rounded px-2 py-1 bg-base-100 text-base-content text-xs text-left">
-                            <span class="font-semibold">Aa</span> Dark Purple
-                        </span>
-                    </button>
-                    <button data-theme-swatch="forest" class="btn btn-sm h-auto py-3 flex flex-col gap-1 normal-case font-normal border border-base-content/10 hover:border-primary transition-all">
-                        <span data-theme="forest" class="w-full rounded px-2 py-1 bg-base-100 text-base-content text-xs text-left">
-                            <span class="font-semibold">Aa</span> Dark Emerald
-                        </span>
-                    </button>
-                    <button data-theme-swatch="winter" class="btn btn-sm h-auto py-3 flex flex-col gap-1 normal-case font-normal border border-base-content/10 hover:border-primary transition-all">
-                        <span data-theme="winter" class="w-full rounded px-2 py-1 bg-base-100 text-base-content text-xs text-left">
-                            <span class="font-semibold">Aa</span> Light Blue
-                        </span>
-                    </button>
-                    <button data-theme-swatch="lemonade" class="btn btn-sm h-auto py-3 flex flex-col gap-1 normal-case font-normal border border-base-content/10 hover:border-primary transition-all">
-                        <span data-theme="lemonade" class="w-full rounded px-2 py-1 bg-base-100 text-base-content text-xs text-left">
-                            <span class="font-semibold">Aa</span> Light Warm
-                        </span>
-                    </button>
-                    <button data-theme-swatch="valentine" class="btn btn-sm h-auto py-3 flex flex-col gap-1 normal-case font-normal border border-base-content/10 hover:border-primary transition-all">
-                        <span data-theme="valentine" class="w-full rounded px-2 py-1 bg-base-100 text-base-content text-xs text-left">
-                            <span class="font-semibold">Aa</span> Light Rose
-                        </span>
-                    </button>
-                </div>
-            </div>
-        </div>
-
-        <div class="card bg-base-100 shadow-sm">
-            <div class="card-body">
-                <h3 class="card-title text-base">Quick Links</h3>
-                <div class="flex flex-wrap gap-2">
-                    <a href="{{ path('app_pipelines') }}" class="btn btn-sm btn-outline">Pipeline Status</a>
-                    <a href="{{ path('app_sources') }}" class="btn btn-sm btn-outline">Sources</a>
-                    <a href="{{ path('app_alerts') }}" class="btn btn-sm btn-outline">Alert Rules</a>
-                    <a href="{{ path('app_digests') }}" class="btn btn-sm btn-outline">Digests</a>
-                    <a href="{{ path('app_ai_stats') }}" class="btn btn-sm btn-outline">AI Stats</a>
-                </div>
-            </div>
+                <form class="{{ card }}" hx-post="{{ path('app_settings_save') }}" hx-target="#save-result-system" hx-swap="innerHTML">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('settings_save') }}">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <label for="setting-fetch-interval" class="{{ field_label }}">Fetch interval (minutes)</label>
+                            {{ _self.setting_badge(settings.fetch_default_interval) }}
+                        </div>
+                        <input type="number" id="setting-fetch-interval" name="fetch_default_interval"
+                               value="{{ settings.fetch_default_interval.value }}"
+                               class="input input-bordered input-sm h-11 lg:h-9 mt-2 w-32"
+                               min="1" max="1440" aria-describedby="help-fetch-interval">
+                        <p id="help-fetch-interval" class="{{ help }}">For sources without an interval of their own.</p>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <label for="setting-retention-logs" class="{{ field_label }}">Keep logs for (days)</label>
+                            {{ _self.setting_badge(settings.retention_logs) }}
+                        </div>
+                        <input type="number" id="setting-retention-logs" name="retention_logs"
+                               value="{{ settings.retention_logs.value }}"
+                               class="input input-bordered input-sm h-11 lg:h-9 mt-2 w-32"
+                               min="1" max="3650" aria-describedby="help-retention-logs">
+                        <p id="help-retention-logs" class="{{ help }}">Notification and digest logs.</p>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <button type="submit" class="btn btn-primary btn-sm h-11 lg:h-9">Save system settings</button>
+                        <span id="save-result-system" role="status"></span>
+                    </div>
+                    <div class="flex flex-wrap gap-2 border-t border-base-300 pt-4">
+                        <a href="{{ path('app_sources') }}" class="btn btn-sm btn-outline h-11 lg:h-9">Sources</a>
+                        <a href="{{ path('app_pipelines') }}" class="btn btn-sm btn-outline h-11 lg:h-9">Pipeline status</a>
+                    </div>
+                </form>
+            </section>
         </div>
     </div>
 {% endblock %}
