@@ -6,7 +6,7 @@
 
 ## Where We Stopped
 
-*Updated 2026-12-02: packages 1–4 complete; follow-ups #270, #274 and #253 done, next #273, then package 5.*
+*Updated 2026-12-02: packages 1–4 complete; follow-ups #270, #274, #253 and #273 done, next package 5.*
 
 Claude leads development autonomously since 2026-12-01 (PRs and merges without asking; the user contributes ideas). Rollback tag before this phase: `pre-upgrade-2026-12-01`.
 
@@ -41,6 +41,7 @@ Package order (one PR each, CI green, browser check, then merge; strictly one af
    - ~~#267 PHP 8.5 and a pinned base image~~ — merged (#272): `dunglas/frankenphp:1.14-php8.5` (PHP 8.5.13), Rector `withPhpSets(php85: true)` applies every PHP set up to 8.5 (constructor promotion skipped for Doctrine entities: it split the mapping and dropped covered MSI below 90 %), `BaseImageTest`.
    - #253 queue-aware backfills: transport `async_background` (embedding + sentiment jobs, consumed by the enrichment worker before `async_enrich`), maintenance schedule every 2 minutes with `--max-queue-depth`, `article.embedding_requested_at` / `sentiment_requested_at`, breaker state in DBAL pool `shared_state.cache`. A paid embedding model stays a user decision (documented in README "Backfills").
    - #270 merged (#275). #274 merged (#276): `fetch` schedule = one `DispatchDueSourcesMessage` per minute; `SourceFetchDispatcherInterface` queues fetches and sets `source.fetch_requested_at` (migration `Version20261202100000`); create, OPML import, seed, "Fetch", "Fetch all" and `app:fetch-sources` use it. Local test DB has no migration table: add columns to `app_test` by hand (psql), run DB suites with `DATABASE_URL` pointed at `database` instead of `pgbouncer`, e2e needs `PANTHER_CHROME_ARGUMENTS` as in CI.
+   - #273 merged (#278): Handelsblatt failed because the sanitizer dropped Angular custom elements with their children (extractor now turns them into divs; `max_input_length` 1,000,000). MarketWatch (401), Kicker (403), Le Monde (402) are bot protection/paywall: full text switches off after 10 failures in a row (`source.full_text_failure_streak`, `full_text_disabled_at`, migration `Version20261202140000`), "off (failing)" on the sources page. Banner counts 24 hours. The DI deprecation comes from `cmsig/seal-symfony-bundle` 0.12.19 (upstream). Old failed articles were not re-queued (no command for it; the feed text is shown).
    - Follow-ups, in this order: #270 first-run account (`app:create-admin`, `app:seed-data` without account unless `--with-demo-user`, first fetch right after seeding); #274 fetch schedule built only at worker start (new sources, deleted sources and interval changes take effect only after the hourly restart; proposal: one recurring "dispatch due sources" message); #253 queue-aware backfill; #273 full-text extraction fails for almost every article of Handelsblatt, Le Monde, Kicker and MarketWatch.
 5. Product-owner agent with the five personas from the analysis; commit the analysis; update PITCH.md claims that no longer hold (section 7 of the analysis).
 6. UX audit with Playwright per persona (desktop and mobile), then a design direction shown to the user as a preview with 2–3 variants — the one point where the user's opinion is asked — then redesign in stages (tokens/theme, article card, navigation, mobile), each PR with before/after screenshots.
@@ -54,6 +55,7 @@ Working rules agreed with the user: plan first, small packages that can be verif
 
 ## Still Open
 
+- UX finding for package 6: success-rate badges in the sources table overflow with 4-digit counts (visible in `docs/screenshots/sources-full-text-failing.png`).
 - Unrelated findings from package 1, no issue yet: functional tests leave sources behind in `app_test` (710 rows, makes `make test` run out of memory locally); `phpstan.neon` has two `ignoreErrors` entries although CLAUDE.md forbids them; 143 PHPUnit notices about mocks without expectations; Tailwind is loaded from the CDN ("should not be used in production" console warning); local e2e `DashboardE2ETest::testCategoryFilter` fails locally but passes in CI.
 - Releases (`v*` tags trigger the Docker publish workflow) still need the user's confirmation.
 - Measured on 16.6k articles (Loupe 1.1): reindex of an up-to-date index ~10 s / 23 MB (119 MB peak when a document changed); build from an empty index 437 s / 253 MB peak; index 720 MB (format, not fragmentation).
