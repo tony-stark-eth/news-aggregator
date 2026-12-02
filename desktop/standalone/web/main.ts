@@ -73,15 +73,87 @@ async function relayFollowingRedirects(req: PhpRequest): Promise<PhpResponse> {
   return res;
 }
 
+// Android's WebView hands custom-scheme handlers no request body. So in the Tauri app the shell keeps every body
+// the app sends ("stash") and passes only its id through the scheme: a header for XHR and fetch, a query
+// parameter for form posts, which the shell turns into page loads. The relay puts the body back.
+const BODY_HEADER = 'x-standalone-body';
+const BODY_PARAM = '__standalone_body';
+type Stashed = { bytes: Uint8Array; type: string | null };
+const stash = new Map<string, Promise<Stashed>>();
+let nextBody = 1;
+
+function stashBody(win: Window & typeof globalThis, body: BodyInit): string {
+  const id = String(nextBody++);
+  const response = new win.Response(body);
+  const type = response.headers.get('content-type');
+  stash.set(id, response.arrayBuffer().then((buffer) => ({ bytes: new Uint8Array(buffer), type })));
+  return id;
+}
+
+/** Makes the app page in the iframe send its bodies through the stash. Runs after each page load. */
+function patchBodies(win: Window & typeof globalThis): void {
+  const marked = win as unknown as { standaloneBodies?: true };
+  if (marked.standaloneBodies) return;
+  marked.standaloneBodies = true;
+
+  const send = win.XMLHttpRequest.prototype.send;
+  win.XMLHttpRequest.prototype.send = function (this: XMLHttpRequest, body?: Document | XMLHttpRequestBodyInit | null) {
+    if (body !== null && body !== undefined && !(body instanceof win.Document)) {
+      this.setRequestHeader(BODY_HEADER, stashBody(win, body));
+    }
+    return send.call(this, body);
+  };
+
+  const fetch = win.fetch;
+  win.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.body !== null && init?.body !== undefined) {
+      const headers = new win.Headers(init.headers);
+      headers.set(BODY_HEADER, stashBody(win, init.body));
+      init = { ...init, headers };
+    }
+    return fetch.call(win, input, init);
+  };
+
+  // Last listener: forms that htmx or a script took over have defaultPrevented set by now
+  win.addEventListener('submit', (event: SubmitEvent) => {
+    const form = event.target as HTMLFormElement;
+    if (event.defaultPrevented || form.method.toLowerCase() !== 'post' || (form.target && form.target !== '_self')) return;
+    event.preventDefault();
+    const data = new win.FormData(form, event.submitter);
+    const multipart = form.enctype === 'multipart/form-data';
+    const action = new win.URL(event.submitter?.getAttribute('formaction') ?? form.action, win.location.href);
+    action.searchParams.set(BODY_PARAM, stashBody(win, multipart ? data : new win.URLSearchParams(data as unknown as Record<string, string>)));
+    win.location.assign(action.pathname + action.search);
+  });
+}
+
+/** Puts back a stashed body; a reloaded form post whose body is gone becomes a GET. */
+async function unstash(req: PhpRequest & { url: string; headers: Record<string, string> }): Promise<PhpRequest> {
+  const url = new URL(req.url, 'http://localhost');
+  const fromParam = url.searchParams.get(BODY_PARAM);
+  url.searchParams.delete(BODY_PARAM);
+  const id = req.headers[BODY_HEADER] ?? fromParam;
+  const { [BODY_HEADER]: _id, ...headers } = req.headers;
+  const stashed = id === null ? undefined : stash.get(id);
+  if (id !== null) stash.delete(id);
+  const path = url.pathname + url.search;
+  if (!stashed) return { ...req, url: path, method: fromParam !== null ? 'GET' : req.method, headers };
+
+  const { bytes, type } = await stashed;
+  // The scheme saw the browser's own content type; a multipart boundary only matches the stashed bytes
+  if (type && (type.startsWith('multipart/') || !headers['content-type'] || fromParam !== null)) headers['content-type'] = type;
+  return { url: path, method: fromParam !== null ? 'POST' : req.method, headers, body: bytes };
+}
+
 if (inTauri) {
   type Bridged = { id: number; url: string; method: string; headers: Record<string, string>; body?: string };
   await listen<Bridged>('php-request', ({ payload }) => {
-    void relayFollowingRedirects({
+    void unstash({
       url: payload.url,
       method: payload.method,
       headers: payload.headers,
       body: payload.body ? fromBase64(payload.body) : undefined,
-    }).then((res) => {
+    }).then(relayFollowingRedirects).then((res) => {
       const answer = 'error' in res
         ? { status: 500, headers: { 'content-type': ['text/plain'] }, body: new TextEncoder().encode(res.error) }
         : res;
@@ -120,6 +192,7 @@ frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0';
 frame.addEventListener('load', () => {
   const doc = frame.contentDocument;
   if (doc) document.title = doc.title;
+  if (inTauri && frame.contentWindow) patchBodies(frame.contentWindow as Window & typeof globalThis);
   document.documentElement.dataset.standaloneReady = '1';
 });
 document.body.replaceChildren(frame);

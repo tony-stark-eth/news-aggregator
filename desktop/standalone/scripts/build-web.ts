@@ -3,6 +3,7 @@
 // imports (the intl .so) become plain URL strings.
 import type { BunPlugin } from 'bun';
 import { join, dirname } from 'node:path';
+import { rmSync } from 'node:fs';
 
 const ROOT = dirname(import.meta.dir);
 
@@ -24,6 +25,8 @@ const phpWasmAssets: BunPlugin = {
   },
 };
 
+// Chunk names carry hashes: start from an empty folder, else old chunks pile up in the staged app
+rmSync(join(ROOT, 'web/dist'), { recursive: true, force: true });
 const result = await Bun.build({
   entrypoints: [join(ROOT, 'web/main.ts'), join(ROOT, 'web/worker.ts')],
   outdir: join(ROOT, 'web/dist'),

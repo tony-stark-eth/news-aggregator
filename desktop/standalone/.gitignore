@@ -6,4 +6,4 @@ tauri/build/
 tauri/node_modules/
 tauri/src-tauri/target/
 tauri/src-tauri/gen/
-tauri/build.log
+tauri/*.log

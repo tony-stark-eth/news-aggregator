@@ -19,6 +19,7 @@ use tauri::{AppHandle, Emitter, Manager, UriSchemeResponder, Url, WebviewUrl, We
 const SCHEME: &str = "app";
 const SHELL_PATH: &str = "/web/";
 const STATIC_PREFIXES: [&str; 3] = ["/web/", "/node_modules/", "/build/"];
+const RUNTIME_URL: &str = "/node_modules/@php-wasm/web-8-5/";
 
 /// Requests waiting for the shell's answer.
 #[derive(Default)]
@@ -62,7 +63,12 @@ fn plain(status: StatusCode, text: &str) -> Response<Vec<u8>> {
 }
 
 fn serve_static(app: &AppHandle, path: &str) -> Response<Vec<u8>> {
-    let file = if path.ends_with('/') { format!("{path}index.html") } else { path.to_string() };
+    // scripts/stage-tauri.sh keeps the runtime out of a node_modules folder, which the Tauri CLI refuses to bundle
+    let path = match path.strip_prefix(RUNTIME_URL) {
+        Some(rest) => format!("/php-wasm/{rest}"),
+        None => path.to_string(),
+    };
+    let file = if path.ends_with('/') { format!("{path}index.html") } else { path };
     match app.asset_resolver().get(file.clone()) {
         Some(asset) => {
             let mime = if file.ends_with(".wasm") { "application/wasm".to_string() } else { asset.mime_type };
@@ -127,6 +133,12 @@ fn php_respond(request: tauri::ipc::Request<'_>, pending: tauri::State<'_, Pendi
         .map_err(|e| e.to_string())?;
     let body = match request.body() {
         InvokeBody::Raw(bytes) => bytes.clone(),
+        // Android has no raw IPC body (the web view hides request bodies from Tauri's ipc scheme too), so the
+        // bytes arrive through postMessage as a JSON array of numbers
+        InvokeBody::Json(serde_json::Value::Array(items)) => items
+            .iter()
+            .map(|item| item.as_u64().and_then(|n| u8::try_from(n).ok()).ok_or("body is not a byte array"))
+            .collect::<Result<Vec<u8>, _>>()?,
         InvokeBody::Json(_) => Vec::new(),
     };
     let responder = pending.responders.lock().unwrap().remove(&meta.id).ok_or("unknown request id")?;
@@ -140,6 +152,7 @@ fn php_respond(request: tauri::ipc::Request<'_>, pending: tauri::State<'_, Pendi
     Ok(())
 }
 
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .manage(Pending::default())
@@ -148,13 +161,17 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![php_respond])
         .setup(|app| {
-            let config = app.config().app.windows[0].clone();
             let start: Url = format!("{}{SHELL_PATH}", app_origin()).parse()?;
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::CustomProtocol(start))
-                .title(config.title)
-                .inner_size(config.width, config.height)
-                .min_inner_size(config.min_width.unwrap_or(400.0), config.min_height.unwrap_or(600.0))
-                .build()?;
+            let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::CustomProtocol(start));
+            #[cfg(desktop)]
+            let builder = {
+                let config = app.config().app.windows[0].clone();
+                builder
+                    .title(config.title)
+                    .inner_size(config.width, config.height)
+                    .min_inner_size(config.min_width.unwrap_or(400.0), config.min_height.unwrap_or(600.0))
+            };
+            builder.build()?;
             Ok(())
         })
         .run(tauri::generate_context!())
