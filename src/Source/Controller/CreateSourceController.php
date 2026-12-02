@@ -50,6 +50,12 @@ final readonly class CreateSourceController
 
     private function handlePost(Request $request): RedirectResponse
     {
+        if (! $this->controller->isCsrfTokenValid('create_source', $request->request->getString('_token'))) {
+            $this->controller->addFlash('error', 'Invalid CSRF token.');
+
+            return new RedirectResponse($this->urlGenerator->generate('app_sources_new'));
+        }
+
         $name = trim((string) $request->request->get('name'));
         $feedUrl = trim((string) $request->request->get('feed_url'));
         $categoryId = (int) $request->request->get('category_id');

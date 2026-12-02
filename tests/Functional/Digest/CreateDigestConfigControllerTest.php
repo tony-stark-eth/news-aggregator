@@ -10,6 +10,7 @@ use App\User\Entity\User;
 use App\User\Repository\UserRepository;
 use App\User\Repository\UserRepositoryInterface;
 use PHPUnit\Framework\Attributes\CoversNothing;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 #[CoversNothing]
@@ -39,6 +40,7 @@ final class CreateDigestConfigControllerTest extends WebTestCase
         $client->loginUser($user);
 
         $client->request('POST', '/digests/new', [
+            '_token' => $this->getCsrfToken($client),
             'name' => 'Broken schedule digest',
             'schedule' => 'every morning',
         ]);
@@ -77,6 +79,7 @@ final class CreateDigestConfigControllerTest extends WebTestCase
         $client->loginUser($user);
 
         $client->request('POST', '/digests/new', [
+            '_token' => $this->getCsrfToken($client),
             'name' => 'Daily Tech Summary',
             'schedule' => '0 8 * * *',
             'article_limit' => 15,
@@ -102,6 +105,7 @@ final class CreateDigestConfigControllerTest extends WebTestCase
         $client->loginUser($user);
 
         $client->request('POST', '/digests/new', [
+            '_token' => $this->getCsrfToken($client),
             'name' => '',
             'schedule' => '0 8 * * *',
         ]);
@@ -117,11 +121,38 @@ final class CreateDigestConfigControllerTest extends WebTestCase
         $client->loginUser($user);
 
         $client->request('POST', '/digests/new', [
+            '_token' => $this->getCsrfToken($client),
             'name' => 'Test Digest',
             'schedule' => '',
         ]);
 
         self::assertResponseRedirects('/digests/new');
+    }
+
+    public function testPostWithoutCsrfTokenIsRejected(): void
+    {
+        $client = self::createClient();
+
+        $user = $this->getOrCreateUser();
+        $client->loginUser($user);
+
+        $client->request('POST', '/digests/new', [
+            'name' => 'Digest without token',
+            'schedule' => '0 8 * * *',
+        ]);
+
+        self::assertResponseRedirects('/digests/new');
+        self::assertNull($this->getDigestConfigRepository()->findByNameAndUser('Digest without token', $user));
+
+        $client->followRedirect();
+        self::assertSelectorTextContains('body', 'Invalid CSRF token.');
+    }
+
+    private function getCsrfToken(KernelBrowser $client): string
+    {
+        $crawler = $client->request('GET', '/digests/new');
+
+        return $crawler->filter('input[name="_token"]')->attr('value') ?? '';
     }
 
     private function getOrCreateUser(): User

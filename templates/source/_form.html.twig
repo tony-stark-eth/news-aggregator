@@ -7,9 +7,7 @@
 {% set check = 'flex items-start gap-3 cursor-pointer' %}
 
 <form method="POST" action="{{ action }}" class="max-w-5xl space-y-8" data-source-form>
-    {% if source %}
-        <input type="hidden" name="_token" value="{{ csrf_token('edit_source') }}">
-    {% endif %}
+    <input type="hidden" name="_token" value="{{ csrf_token(source ? 'edit_source' : 'create_source') }}">
 
     {% embed 'components/_form_section.html.twig' with {id: 'feed', title: 'Feed', intro: 'Where the articles come from. Check the feed address before you save it.'} %}
         {% block fields %}

@@ -12,6 +12,7 @@ use App\User\Entity\User;
 use App\User\Repository\UserRepository;
 use App\User\Repository\UserRepositoryInterface;
 use PHPUnit\Framework\Attributes\CoversNothing;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 #[CoversNothing]
@@ -59,6 +60,7 @@ final class EditAlertRuleControllerTest extends WebTestCase
         $ruleId = $this->createAlertRuleAndReturnId($user, 'Old Name', AlertRuleType::Keyword);
 
         $client->request('POST', '/alerts/' . $ruleId . '/edit', [
+            '_token' => $this->getCsrfToken($client, $ruleId),
             'name' => 'Updated Name',
             'type' => 'ai',
             'keywords' => 'foo, bar',
@@ -103,6 +105,7 @@ final class EditAlertRuleControllerTest extends WebTestCase
         $ruleId = $this->createAlertRuleAndReturnId($user, 'Some Rule', AlertRuleType::Keyword);
 
         $client->request('POST', '/alerts/' . $ruleId . '/edit', [
+            '_token' => $this->getCsrfToken($client, $ruleId),
             'name' => '',
             'type' => 'keyword',
             'keywords' => '',
@@ -112,6 +115,42 @@ final class EditAlertRuleControllerTest extends WebTestCase
         ]);
 
         self::assertResponseRedirects('/alerts/' . $ruleId . '/edit');
+    }
+
+    public function testPostWithoutCsrfTokenIsRejected(): void
+    {
+        $client = self::createClient();
+
+        $user = $this->getOrCreateUser();
+        $client->loginUser($user);
+
+        $ruleId = $this->createAlertRuleAndReturnId($user, 'Untouched Rule', AlertRuleType::Keyword);
+
+        $client->request('POST', '/alerts/' . $ruleId . '/edit', [
+            'name' => 'Changed Name',
+            'type' => 'keyword',
+            'keywords' => 'foo',
+            'urgency' => 'medium',
+            'severity_threshold' => 5,
+            'cooldown_minutes' => 60,
+        ]);
+
+        self::assertResponseRedirects('/alerts/' . $ruleId . '/edit');
+
+        self::getContainer()->get('doctrine')->getManager()->clear();
+        $rule = $this->getAlertRuleRepository()->findById($ruleId);
+        self::assertNotNull($rule);
+        self::assertSame('Untouched Rule', $rule->getName());
+
+        $client->followRedirect();
+        self::assertSelectorTextContains('body', 'Invalid CSRF token.');
+    }
+
+    private function getCsrfToken(KernelBrowser $client, int $ruleId): string
+    {
+        $crawler = $client->request('GET', '/alerts/' . $ruleId . '/edit');
+
+        return $crawler->filter('input[name="_token"]')->attr('value') ?? '';
     }
 
     private function getOrCreateUser(): User

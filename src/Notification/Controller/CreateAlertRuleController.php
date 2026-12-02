@@ -49,6 +49,12 @@ final readonly class CreateAlertRuleController
         Request $request,
         User $user,
     ): RedirectResponse {
+        if (! $this->controller->isCsrfTokenValid('create_alert_rule', $request->request->getString('_token'))) {
+            $this->controller->addFlash('error', 'Invalid CSRF token.');
+
+            return new RedirectResponse($this->urlGenerator->generate('app_alerts_new'));
+        }
+
         $name = trim((string) $request->request->get('name'));
         $typeValue = (string) $request->request->get('type');
         $keywordsRaw = trim((string) $request->request->get('keywords'));

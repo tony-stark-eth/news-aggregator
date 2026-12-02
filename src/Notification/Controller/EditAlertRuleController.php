@@ -59,6 +59,14 @@ final readonly class EditAlertRuleController
         AlertRule $rule,
         int $id,
     ): RedirectResponse {
+        if (! $this->controller->isCsrfTokenValid('edit_alert_rule', $request->request->getString('_token'))) {
+            $this->controller->addFlash('error', 'Invalid CSRF token.');
+
+            return new RedirectResponse($this->urlGenerator->generate('app_alerts_edit', [
+                'id' => $id,
+            ]));
+        }
+
         $name = trim((string) $request->request->get('name'));
         $typeValue = (string) $request->request->get('type');
         $keywordsRaw = trim((string) $request->request->get('keywords'));
