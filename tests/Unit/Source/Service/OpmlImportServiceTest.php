@@ -6,6 +6,8 @@ namespace App\Tests\Unit\Source\Service;
 
 use App\Shared\Entity\Category;
 use App\Shared\Repository\CategoryRepositoryInterface;
+use App\Source\Dto\OpmlFeedPreviewDto;
+use App\Source\Dto\OpmlImportPreviewDto;
 use App\Source\Dto\OpmlImportResultDto;
 use App\Source\Entity\Source;
 use App\Source\Repository\SourceRepositoryInterface;
@@ -20,6 +22,8 @@ use Symfony\Component\Clock\MockClock;
 
 #[CoversClass(OpmlImportService::class)]
 #[CoversClass(OpmlImportResultDto::class)]
+#[CoversClass(OpmlImportPreviewDto::class)]
+#[CoversClass(OpmlFeedPreviewDto::class)]
 #[CoversClass(FeedPreview::class)]
 final class OpmlImportServiceTest extends TestCase
 {
@@ -50,6 +54,24 @@ final class OpmlImportServiceTest extends TestCase
           <head><title>Flat Feeds</title></head>
           <body>
             <outline type="rss" text="Flat Feed" xmlUrl="https://example.com/flat.xml" htmlUrl="https://example.com"/>
+          </body>
+        </opml>
+        XML;
+
+    private const string MIXED_OPML = <<<'XML'
+        <?xml version="1.0" encoding="UTF-8"?>
+        <opml version="2.0">
+          <body>
+            <outline text="Tech">
+              <outline type="rss" text="Ars Technica" xmlUrl="https://feeds.arstechnica.com/feed"/>
+              <outline type="rss" text="The Verge" xmlUrl="https://theverge.com/feed"/>
+            </outline>
+            <outline text="News">
+              <outline type="rss" text="BBC" xmlUrl="https://bbc.co.uk/feed"/>
+              <outline type="rss" text="Ars again" xmlUrl="https://feeds.arstechnica.com/feed"/>
+              <outline type="rss" text="DW" xmlUrl="https://dw.com/feed"/>
+            </outline>
+            <outline type="rss" text="Loose feed" xmlUrl="https://example.com/loose.xml"/>
           </body>
         </opml>
         XML;
@@ -673,5 +695,82 @@ final class OpmlImportServiceTest extends TestCase
         );
 
         self::assertFalse($preview->hasFullContent);
+    }
+
+    public function testPreviewSavesNothingAndSaysWhatAnImportWouldDo(): void
+    {
+        $tech = new Category('Tech', 'tech', 8, '#3B82F6');
+        $existing = new Source('Verge', 'https://theverge.com/feed', $tech, new \DateTimeImmutable());
+
+        $this->sourceRepository->method('findByFeedUrl')
+            ->willReturnCallback(static fn (string $url): ?Source => $url === 'https://theverge.com/feed' ? $existing : null);
+        $this->sourceRepository->expects(self::never())->method('save');
+        $this->sourceRepository->expects(self::never())->method('flush');
+
+        // News is asked for once although two new feeds sit in it
+        $this->categoryRepository->expects(self::exactly(3))
+            ->method('findBySlug')
+            ->willReturnCallback(static fn (string $slug): ?Category => $slug === 'tech' ? $tech : null);
+        $this->categoryRepository->expects(self::never())->method('save');
+
+        $preview = $this->service->preview(self::MIXED_OPML);
+
+        self::assertSame(
+            [
+                ['Ars Technica', 'Tech', 'new'],
+                ['The Verge', 'Tech', 'existing'],
+                ['BBC', 'News', 'new'],
+                ['Ars again', 'News', 'repeated'],
+                ['DW', 'News', 'new'],
+                ['Loose feed', 'Uncategorized', 'new'],
+            ],
+            array_map(
+                static fn (OpmlFeedPreviewDto $feed): array => [$feed->name, $feed->category, $feed->status],
+                $preview->feeds,
+            ),
+        );
+        self::assertSame('https://feeds.arstechnica.com/feed', $preview->feeds[0]->feedUrl);
+        self::assertTrue($preview->feeds[0]->isNew());
+        self::assertFalse($preview->feeds[1]->isNew());
+        self::assertSame(['News', 'Uncategorized'], $preview->newCategories);
+        self::assertSame(4, $preview->newCount());
+        self::assertSame(1, $preview->existingCount());
+        self::assertSame(1, $preview->repeatedCount());
+    }
+
+    public function testPreviewDoesNotCountCategoriesOfSkippedFeeds(): void
+    {
+        $tech = new Category('Tech', 'tech', 8, '#3B82F6');
+        $this->sourceRepository->expects(self::once())->method('findByFeedUrl')
+            ->willReturn(new Source('Any', 'https://any.example/feed', $tech, new \DateTimeImmutable()));
+        $this->categoryRepository->expects(self::never())->method('findBySlug');
+
+        $preview = $this->service->preview(self::FLAT_OPML);
+
+        self::assertSame([], $preview->newCategories);
+        self::assertSame(0, $preview->newCount());
+        self::assertSame(1, $preview->existingCount());
+    }
+
+    public function testPreviewRejectsAFileThatIsNoXml(): void
+    {
+        $this->sourceRepository->expects(self::never())->method('findByFeedUrl');
+        $this->categoryRepository->expects(self::never())->method('findBySlug');
+        $this->expectException(\InvalidArgumentException::class);
+
+        $this->service->preview('not xml');
+    }
+
+    public function testImportAddsAFeedListedTwiceOnlyOnce(): void
+    {
+        $this->sourceRepository->method('findByFeedUrl')->willReturn(null);
+        $this->categoryRepository->expects(self::exactly(3))->method('findBySlug')
+            ->willReturnCallback(static fn (string $slug): Category => new Category(ucfirst($slug), $slug, 5, '#6B7280'));
+        $this->sourceRepository->expects(self::exactly(5))->method('save');
+
+        $result = $this->service->import(self::MIXED_OPML);
+
+        self::assertSame(5, $result->importedCount);
+        self::assertSame(['Ars again'], $result->skippedNames);
     }
 }

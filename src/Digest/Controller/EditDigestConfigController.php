@@ -6,6 +6,7 @@ namespace App\Digest\Controller;
 
 use App\Digest\Entity\DigestConfig;
 use App\Digest\Repository\DigestConfigRepositoryInterface;
+use App\Digest\Service\DigestScheduleDescriberInterface;
 use App\Shared\Repository\CategoryRepositoryInterface;
 use App\User\Entity\User;
 use Psr\Clock\ClockInterface;
@@ -26,6 +27,7 @@ final readonly class EditDigestConfigController
         private ClockInterface $clock,
         private UrlGeneratorInterface $urlGenerator,
         private RequestStack $requestStack,
+        private DigestScheduleDescriberInterface $scheduleDescriber,
     ) {
     }
 
@@ -73,6 +75,14 @@ final readonly class EditDigestConfigController
 
         if ($schedule === '') {
             $this->controller->addFlash('error', 'Schedule is required.');
+
+            return new RedirectResponse($this->urlGenerator->generate('app_digests_edit', [
+                'id' => $id,
+            ]));
+        }
+
+        if (! $this->scheduleDescriber->describe($schedule)->valid) {
+            $this->controller->addFlash('error', 'The schedule is not a valid cron expression, e.g. "0 8 * * *" for every day at 08:00.');
 
             return new RedirectResponse($this->urlGenerator->generate('app_digests_edit', [
                 'id' => $id,

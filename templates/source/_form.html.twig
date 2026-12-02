@@ -1,0 +1,132 @@
+{#
+    Source form for new and edit. Params: source (null when new), categories, action, submit_label.
+#}
+{% set label = 'block text-sm font-medium text-base-content' %}
+{% set control = 'h-11 lg:h-10 min-h-0 mt-2 w-full' %}
+{% set help = 'mt-1.5 text-sm text-secondary' %}
+{% set check = 'flex items-start gap-3 cursor-pointer' %}
+
+<form method="POST" action="{{ action }}" class="max-w-5xl space-y-8" data-source-form>
+    {% if source %}
+        <input type="hidden" name="_token" value="{{ csrf_token('edit_source') }}">
+    {% endif %}
+
+    {% embed 'components/_form_section.html.twig' with {id: 'feed', title: 'Feed', intro: 'Where the articles come from. Check the feed address before you save it.'} %}
+        {% block fields %}
+            <div>
+                <label for="name" class="{{ label }}">Name</label>
+                <input type="text" id="name" name="name" class="input input-bordered {{ control }} max-w-md" required
+                       value="{{ source ? source.name }}" placeholder="e.g. Ars Technica">
+            </div>
+            <div>
+                <label for="feed_url" class="{{ label }}">Feed URL</label>
+                <div class="flex flex-wrap gap-2">
+                    <input type="url" id="feed_url" name="feed_url" class="input input-bordered {{ control }} flex-1 basis-64 font-mono text-sm" required
+                           value="{{ source ? source.feedUrl }}" placeholder="https://example.com/feed.xml" aria-describedby="help-feed-url">
+                    <button type="button"
+                            class="btn btn-outline h-11 lg:h-10 min-h-0 mt-2"
+                            hx-post="{{ path('app_sources_validate_url') }}"
+                            hx-include="[name=feed_url], [name=_validate_token]"
+                            hx-target="#feed-preview"
+                            hx-indicator="#validate-spinner">
+                        <span class="htmx-indicator loading loading-spinner loading-xs" id="validate-spinner"></span>
+                        Check feed
+                    </button>
+                </div>
+                <p id="help-feed-url" class="{{ help }}">The RSS or Atom address, not the website. "Check feed" reads it once and shows the title, the number of items and the language.</p>
+                <input type="hidden" name="_validate_token" value="{{ csrf_token('validate_feed_url') }}">
+                <div id="feed-preview" aria-live="polite"></div>
+            </div>
+            <div>
+                <label for="site_url" class="{{ label }}">Website <span class="font-normal text-secondary">(optional)</span></label>
+                <input type="url" id="site_url" name="site_url" class="input input-bordered {{ control }} max-w-md"
+                       value="{{ source ? source.siteUrl }}" placeholder="https://example.com">
+            </div>
+        {% endblock %}
+    {% endembed %}
+
+    {% embed 'components/_form_section.html.twig' with {id: 'sorting', title: 'Sorting', intro: 'How the articles of this feed are filed and ranked.'} %}
+        {% block fields %}
+            <div class="grid gap-5 sm:grid-cols-2">
+                <div>
+                    <label for="category_id" class="{{ label }}">Category</label>
+                    <select id="category_id" name="category_id" class="select select-bordered {{ control }}" required>
+                        {% for category in categories %}
+                            <option value="{{ category.id }}" {% if source and category.id == source.category.id %}selected{% endif %}>{{ category.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="language" class="{{ label }}">Language</label>
+                    <select id="language" name="language" class="select select-bordered {{ control }}" aria-describedby="help-language">
+                        <option value="">Detect from the articles</option>
+                        {% for code, name in {en: 'English', de: 'German', fr: 'French', es: 'Spanish'} %}
+                            <option value="{{ code }}" {% if source and source.language == code %}selected{% endif %}>{{ name }}</option>
+                        {% endfor %}
+                    </select>
+                    <p id="help-language" class="{{ help }}">"Check feed" fills this in when it finds a language.</p>
+                </div>
+            </div>
+            <div>
+                <label for="reliability_weight" class="{{ label }}">Reliability <span class="font-normal text-secondary">(0 to 1)</span></label>
+                <input type="number" id="reliability_weight" name="reliability_weight" class="input input-bordered {{ control }} max-w-[10rem] font-mono"
+                       min="0" max="1" step="0.1" placeholder="0.7" value="{{ source ? source.reliabilityWeight }}" aria-describedby="help-reliability">
+                <p id="help-reliability" class="{{ help }}">Part of every article's score: higher means a more trusted source. Empty means 0.7.</p>
+            </div>
+        {% endblock %}
+    {% endembed %}
+
+    {% embed 'components/_form_section.html.twig' with {id: 'fetching', title: 'Fetching', intro: 'How often the feed is read and whether whole articles are loaded from the website.'} %}
+        {% block fields %}
+            <div>
+                <label for="fetch_interval_minutes" class="{{ label }}">Fetch every <span class="font-normal text-secondary">(minutes, 5 to 1440)</span></label>
+                <input type="number" id="fetch_interval_minutes" name="fetch_interval_minutes" class="input input-bordered {{ control }} max-w-[10rem] font-mono"
+                       min="5" max="1440" placeholder="default" value="{{ source ? source.fetchIntervalMinutes }}" aria-describedby="help-interval">
+                <p id="help-interval" class="{{ help }}">Empty uses the default interval from <a href="{{ path('app_settings') }}#system" class="link">Settings</a>.</p>
+            </div>
+            <div>
+                <label class="{{ check }}">
+                    <input type="checkbox" name="full_text_enabled" value="1" class="checkbox mt-0.5" id="full_text_enabled"
+                           {% if source is null or source.fullTextEnabled %}checked{% endif %} aria-describedby="help-full-text">
+                    <span>
+                        <span class="{{ label }}">Load full articles</span>
+                        <span id="help-full-text" class="block {{ help }} mt-0.5">Fetch each article from the website when the feed only carries a teaser. "Check feed" switches this off when the feed already has the full text.</span>
+                        {% if source and source.fullTextDisabledAt %}
+                            <span class="block mt-1.5 text-sm text-warning" data-testid="full-text-auto-off">Switched off on {{ source.fullTextDisabledAt|date('Y-m-d H:i') }} after {{ source.fullTextFailureStreak }} failed fetches in a row, e.g. behind a paywall or bot protection. Tick the box to try again.</span>
+                        {% endif %}
+                    </span>
+                </label>
+            </div>
+            <div>
+                <label class="{{ check }}">
+                    <input type="checkbox" name="enabled" value="1" class="checkbox mt-0.5"
+                           {% if source is null or source.enabled %}checked{% endif %} aria-describedby="help-enabled">
+                    <span>
+                        <span class="{{ label }}">Enabled</span>
+                        <span id="help-enabled" class="block {{ help }} mt-0.5">A disabled source keeps its articles but is not fetched.</span>
+                    </span>
+                </label>
+            </div>
+        {% endblock %}
+    {% endembed %}
+
+    {% include 'components/_form_actions.html.twig' with {submit_label: submit_label, cancel_url: path('app_sources')} %}
+</form>
+
+<script>
+    document.getElementById('feed-preview')?.addEventListener('htmx:afterSwap', function () {
+        const preview = this.querySelector('[data-detected-language]');
+        if (!preview) return;
+        const lang = preview.dataset.detectedLanguage;
+        const select = document.getElementById('language');
+        if (lang && select && select.value === '') {
+            select.value = lang;
+        }
+
+        const fullContentIndicator = this.querySelector('[data-has-full-content]');
+        const fullTextCheckbox = document.getElementById('full_text_enabled');
+        if (fullContentIndicator && fullTextCheckbox) {
+            fullTextCheckbox.checked = false;
+        }
+    });
+</script>

@@ -29,7 +29,11 @@
                     {% for config in configs %}
                         <tr>
                             <td class="font-bold">{{ config.name }}{% if not config.enabled %} <span class="badge badge-ghost badge-xs">off</span>{% endif %}</td>
-                            <td><code>{{ config.schedule }}</code></td>
+                            <td data-schedule-cell>
+                                {% set schedule = digest_schedule(config.schedule) %}
+                                <span class="block text-base-content">{{ schedule.valid ? (schedule.description ?? 'Custom schedule') : 'Invalid schedule' }}</span>
+                                <span class="block font-mono text-xs text-secondary">{{ config.schedule }}</span>
+                            </td>
                             <td>{{ config.categories|join(', ') ?: 'All' }}</td>
                             <td>{{ config.articleLimit }}</td>
                             <td>

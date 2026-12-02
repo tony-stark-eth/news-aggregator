@@ -1,0 +1,8 @@
+{# Page head of a form: a link back to the list and the title. Params: title, back_url, back_label #}
+<div class="mb-6">
+    <a href="{{ back_url }}" class="inline-flex items-center gap-1 text-sm text-secondary hover:text-base-content">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" class="w-4 h-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 18l-6-6 6-6"/></svg>
+        {{ back_label }}
+    </a>
+    <h1 class="mt-1 text-2xl font-semibold text-base-content">{{ title }}</h1>
+</div>

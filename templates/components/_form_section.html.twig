@@ -1,0 +1,16 @@
+{#
+    One section of a long form: heading and intro on the left, the fields in a card on the right (one column
+    below md). Use with embed and fill the "fields" block.
+    Params: id, title, intro (optional, plain text).
+#}
+<section id="{{ id }}" aria-labelledby="{{ id }}-title" data-form-section class="grid gap-3 md:gap-8 md:grid-cols-[14rem_minmax(0,1fr)]">
+    <div>
+        <h2 id="{{ id }}-title" class="text-base font-semibold text-base-content">{{ title }}</h2>
+        {% if intro|default('') != '' %}
+            <p class="mt-1 text-sm text-secondary">{{ intro }}</p>
+        {% endif %}
+    </div>
+    <div class="rounded-box border border-base-300 bg-base-100 p-5 space-y-5">
+        {% block fields %}{% endblock %}
+    </div>
+</section>

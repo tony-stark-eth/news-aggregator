@@ -27,6 +27,46 @@ final class CreateDigestConfigControllerTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertSelectorExists('input[name="name"]');
         self::assertSelectorExists('input[name="schedule"]');
+        self::assertSelectorTextContains('[data-schedule-description]', 'Every day at 08:00');
+        self::assertSelectorCount(4, '[data-schedule-preset]');
+    }
+
+    public function testPostWithInvalidScheduleIsRejected(): void
+    {
+        $client = self::createClient();
+
+        $user = $this->getOrCreateUser();
+        $client->loginUser($user);
+
+        $client->request('POST', '/digests/new', [
+            'name' => 'Broken schedule digest',
+            'schedule' => 'every morning',
+        ]);
+
+        self::assertResponseRedirects('/digests/new');
+        self::assertNull($this->getDigestConfigRepository()->findByNameAndUser('Broken schedule digest', $user));
+
+        $client->followRedirect();
+        self::assertSelectorTextContains('body', 'not a valid cron expression');
+    }
+
+    public function testSchedulePreviewDescribesTheExpression(): void
+    {
+        $client = self::createClient();
+        $client->loginUser($this->getOrCreateUser());
+
+        $client->request('GET', '/digests/schedule-preview', [
+            'schedule' => '0 7 * * 1-5',
+        ]);
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('[data-schedule-description]', 'Weekdays at 07:00');
+
+        $client->request('GET', '/digests/schedule-preview', [
+            'schedule' => '61 8 * * *',
+        ]);
+
+        self::assertSelectorExists('[data-schedule-invalid]');
     }
 
     public function testPostCreatesConfigAndRedirects(): void

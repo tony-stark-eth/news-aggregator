@@ -1,52 +1,47 @@
 {% extends 'base.html.twig' %}
-{% block title %}Import OPML — News Aggregator{% endblock %}
+{% block title %}Import OPML{% endblock %}
 {% block body %}
-    <div class="flex justify-between items-center mb-6">
-        <h1 class="text-2xl font-bold">Import OPML</h1>
-        <a href="{{ path('app_sources') }}" class="btn btn-ghost btn-sm">Back to Sources</a>
-    </div>
+    {% include 'components/_form_header.html.twig' with {title: 'Import OPML', back_url: path('app_sources'), back_label: 'Sources'} %}
 
-    <div class="max-w-lg">
-        <div class="card bg-base-100 shadow-xl">
-            <div class="card-body">
-                <p class="text-base-content/70 mb-4">
-                    Upload an OPML file to import feed sources. Duplicate feeds (same URL) will be skipped.
-                </p>
-
+    <div class="max-w-5xl space-y-8">
+        {% embed 'components/_form_section.html.twig' with {id: 'opml', title: 'Feed list', intro: 'An OPML file is the feed list that most readers export, e.g. Feedly, Inoreader, NetNewsWire or FreshRSS.'} %}
+            {% block fields %}
                 {% if error is defined and error %}
-                    <div class="alert alert-error mb-4">
-                        <span>{{ error }}</span>
-                    </div>
+                    {% include 'source/_import_error.html.twig' %}
                 {% endif %}
 
-                <form method="POST"
+                <ul class="space-y-1.5 text-sm text-secondary" data-import-rules>
+                    <li><span class="text-base-content">Feeds:</span> every outline with an <span class="font-mono">xmlUrl</span> becomes a source.</li>
+                    <li><span class="text-base-content">Folders:</span> a top-level folder becomes a category, created when missing. Feeds outside a folder go to "Uncategorized"; folders inside folders are not read.</li>
+                    <li><span class="text-base-content">Duplicates:</span> feeds already added, or listed twice, are skipped.</li>
+                    <li><span class="text-base-content">After the import:</span> the first fetch of the new sources starts right away.</li>
+                </ul>
+
+                <form id="opml-form" method="POST"
                       action="{{ path('app_sources_import_opml_post') }}"
                       enctype="multipart/form-data"
                       hx-post="{{ path('app_sources_import_opml_post') }}"
                       hx-target="#import-result"
                       hx-swap="innerHTML"
-                      hx-encoding="multipart/form-data">
+                      hx-encoding="multipart/form-data"
+                      hx-indicator="#import-spinner"
+                      class="space-y-4">
                     <input type="hidden" name="_token" value="{{ csrf_token('import_opml') }}">
-                    <div class="form-control mb-4">
-                        <label class="label" for="opml_file">
-                            <span class="label-text">OPML File</span>
-                        </label>
-                        <input type="file"
-                               id="opml_file"
-                               name="opml_file"
-                               accept=".opml,.xml"
-                               class="file-input file-input-bordered w-full"
-                               required>
+                    <div>
+                        <label for="opml_file" class="block text-sm font-medium text-base-content">OPML file</label>
+                        <input type="file" id="opml_file" name="opml_file" accept=".opml,.xml,text/xml,application/xml"
+                               class="file-input file-input-bordered mt-2 w-full max-w-md" required aria-describedby="help-opml">
+                        <p id="help-opml" class="mt-1.5 text-sm text-secondary">"Check file" shows what would happen and saves nothing.</p>
                     </div>
-
-                    <button type="submit" class="btn btn-primary">
-                        <span class="htmx-indicator loading loading-spinner loading-xs"></span>
-                        Import
-                    </button>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <button type="submit" name="mode" value="preview" class="btn btn-outline h-11 lg:h-10 min-h-0" data-import-check>Check file</button>
+                        <button type="submit" name="mode" value="import" class="btn btn-primary h-11 lg:h-10 min-h-0" data-import-submit>Import</button>
+                        <span id="import-spinner" class="htmx-indicator loading loading-spinner loading-sm" aria-hidden="true"></span>
+                    </div>
                 </form>
 
-                <div id="import-result" class="mt-4"></div>
-            </div>
-        </div>
+                <div id="import-result" aria-live="polite"></div>
+            {% endblock %}
+        {% endembed %}
     </div>
 {% endblock %}

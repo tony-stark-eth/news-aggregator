@@ -30,7 +30,23 @@ final class EditAlertRuleControllerTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertSelectorExists('input[name="name"][value="Test Rule"]');
-        self::assertSelectorExists('select[name="type"]');
+        self::assertSelectorExists('input[name="type"][value="keyword"][checked]');
+        self::assertSelectorNotExists('input[name="type"][value="both"][checked]');
+    }
+
+    public function testAnAiRuleShowsTheAiCheckChoice(): void
+    {
+        $client = self::createClient();
+
+        $user = $this->getOrCreateUser();
+        $client->loginUser($user);
+
+        $ruleId = $this->createAlertRuleAndReturnId($user, 'AI Rule', AlertRuleType::Ai);
+
+        $client->request('GET', '/alerts/' . $ruleId . '/edit');
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorExists('input[name="type"][value="both"][checked]');
     }
 
     public function testPostUpdatesRuleAndRedirects(): void
