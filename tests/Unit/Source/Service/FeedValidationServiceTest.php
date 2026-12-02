@@ -6,6 +6,7 @@ namespace App\Tests\Unit\Source\Service;
 
 use App\Source\Exception\FeedFetchException;
 use App\Source\Exception\InvalidFeedUrlException;
+use App\Source\Exception\NotAFeedException;
 use App\Source\Service\FeedContentAnalyzerServiceInterface;
 use App\Source\Service\FeedFetcherServiceInterface;
 use App\Source\Service\FeedItem;
@@ -161,5 +162,24 @@ final class FeedValidationServiceTest extends TestCase
 
         self::assertSame('Ars Technica', $preview->title);
         self::assertSame(1, $preview->itemCount);
+    }
+
+    public function testAWebPageIsNotAFeed(): void
+    {
+        $fetcher = $this->createStub(FeedFetcherServiceInterface::class);
+        $fetcher->method('fetch')->willReturn('<!doctype html><title>Example</title>');
+        $parser = $this->createStub(FeedParserServiceInterface::class);
+        $parser->method('parse')->willThrowException(new \RuntimeException('not a feed'));
+
+        $service = new FeedValidationService(
+            $fetcher,
+            $parser,
+            $this->createStub(FeedLanguageDetectorInterface::class),
+            $this->createStub(FeedContentAnalyzerServiceInterface::class),
+        );
+
+        $this->expectException(NotAFeedException::class);
+
+        $service->validate(self::VALID_URL);
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Source\Service;
 
+use App\Source\Exception\NotAFeedException;
 use App\Source\ValueObject\FeedPreview;
 use App\Source\ValueObject\FeedUrl;
 use Laminas\Feed\Reader\Reader;
@@ -23,7 +24,11 @@ final readonly class FeedValidationService implements FeedValidationServiceInter
         $feedUrl = new FeedUrl($url);
 
         $rawContent = $this->feedFetcher->fetch($feedUrl->value);
-        $items = $this->feedParser->parse($rawContent);
+        try {
+            $items = $this->feedParser->parse($rawContent);
+        } catch (\Throwable $e) {
+            throw NotAFeedException::fromUrl($feedUrl->value, $e);
+        }
 
         $title = $this->extractTitle($rawContent);
         $detectedLanguage = $this->languageDetector->detect($rawContent);
