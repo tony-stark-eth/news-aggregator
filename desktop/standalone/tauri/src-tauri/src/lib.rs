@@ -45,6 +45,11 @@ struct PhpMeta {
     headers: HashMap<String, Vec<String>>,
 }
 
+fn started() -> &'static std::time::Instant {
+    static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    STARTED.get_or_init(std::time::Instant::now)
+}
+
 /// Origin of the app scheme as the platform's web view sees it.
 fn app_origin() -> &'static str {
     if cfg!(any(windows, target_os = "android")) {
@@ -110,6 +115,10 @@ fn handle(app: &AppHandle, request: Request<Vec<u8>>, responder: UriSchemeRespon
         .iter()
         .filter_map(|(name, value)| Some((name.to_string(), value.to_str().ok()?.to_string())))
         .collect();
+    // Spike measurement (tauri/xvfb-inner.sh): when each request reaches the relay, in ms since the app started
+    if std::env::var_os("STANDALONE_LOG").is_some() {
+        eprintln!("[relay] {} ms {} {}", started().elapsed().as_millis(), request.method(), url);
+    }
     let body = (!request.body().is_empty()).then(|| BASE64.encode(request.body()));
     let message = PhpRequest { id, url, method: request.method().to_string(), headers, body };
 
@@ -154,6 +163,7 @@ fn php_respond(request: tauri::ipc::Request<'_>, pending: tauri::State<'_, Pendi
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    started();
     tauri::Builder::default()
         .manage(Pending::default())
         .register_asynchronous_uri_scheme_protocol(SCHEME, |ctx, request, responder| {

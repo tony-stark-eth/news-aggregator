@@ -20,8 +20,12 @@ Bun.serve({
     if (path === '/web/' || path === '/web/index.html') {
       return new Response(Bun.file(join(ROOT, 'web/index.html')), { headers: { ...headers, 'Content-Type': 'text/html' } });
     }
-    const source = path === '/sw.js' ? '/web/dist/sw.js' : path;
-    const allowed = ['/web/', '/node_modules/', '/build/app.zip'].some((p) => source.startsWith(p));
+    // PGlite spike (web/worker-pglite.ts): its runtime modules and app bundle come from pglite/
+    const source = path === '/sw.js' ? '/web/dist/sw.js'
+      : path === '/build/app-pglite.zip' ? '/pglite/build/app.zip'
+      : path.startsWith('/web/pg/') ? `/pglite/node_modules/${path.slice('/web/pg/'.length)}`
+      : path;
+    const allowed = ['/web/', '/node_modules/', '/build/app.zip', '/pglite/build/app.zip', '/pglite/node_modules/'].some((p) => source.startsWith(p));
     const file = Bun.file(join(ROOT, source));
     if (allowed && !source.endsWith('/') && (await file.exists())) {
       const type = source.endsWith('.wasm') ? 'application/wasm' : file.type;

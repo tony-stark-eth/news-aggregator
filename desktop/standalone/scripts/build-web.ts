@@ -28,12 +28,17 @@ const phpWasmAssets: BunPlugin = {
 // Chunk names carry hashes: start from an empty folder, else old chunks pile up in the staged app
 rmSync(join(ROOT, 'web/dist'), { recursive: true, force: true });
 const result = await Bun.build({
-  entrypoints: [join(ROOT, 'web/main.ts'), join(ROOT, 'web/worker.ts')],
+  entrypoints: [join(ROOT, 'web/main.ts'), join(ROOT, 'web/worker.ts'), join(ROOT, 'web/worker-pglite.ts')],
   outdir: join(ROOT, 'web/dist'),
   target: 'browser',
   format: 'esm',
   splitting: true,
   plugins: [phpWasmAssets],
+  // Default worker of the shell: sqlite (worker.ts) or pglite (worker-pglite.ts, spike)
+  define: {
+    STANDALONE_DB: JSON.stringify(process.env.STANDALONE_DB ?? 'sqlite'),
+    STANDALONE_STORAGE: JSON.stringify(process.env.STANDALONE_STORAGE ?? 'idb'),
+  },
   // Node-only branches of @php-wasm/universal; never reached in a browser
   external: ['worker_threads', 'fs', 'path', 'url', 'crypto', 'os', 'child_process', 'module', 'net', 'stream'],
 });

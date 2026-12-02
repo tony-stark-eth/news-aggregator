@@ -63,3 +63,38 @@ Pages go to `build/out/`. Login: `demo@localhost` / `standalone-demo`.
 
 Browser/Tauri (PGlite on IndexedDB/OPFS in the same worker as PHP), Android memory, feed fetching (no network in
 the runtime), Loupe indexing of the 30 SQL-inserted articles, chat with embeddings.
+
+## In the web view (spike, package 8c): `web/worker-pglite.ts`
+
+A second shell worker with the same message protocol as `web/worker.ts`: php-cgi-wasm 8.5 (`PhpCgiWorker`, Asyncify)
+with the extensions above and PGlite + pgvector in the same Web Worker. The runtime modules stay unbundled and are
+served under `/web/pg/` (they find their files via `import.meta.url`). First start: migrations, seed, demo account,
+30 articles (as `run-app.mjs`); later starts boot on the stored database. Cookies (`/config`) and sessions
+(`/persist/sessions`) live on php-cgi-wasm's IndexedDB mounts, so a login survives a restart.
+
+```bash
+bash build-bundle.sh                         # build/app.zip, served as /build/app-pglite.zip
+cd .. && bun run web:build && bun run web:serve
+# http://localhost:8791/web/?db=pglite (IndexedDB) or ?db=pglite&storage=opfs (OPFS access handle pool)
+STANDALONE_DB=pglite bash scripts/stage-tauri.sh   # Tauri: pglite by default (STANDALONE_STORAGE=opfs to try OPFS)
+PGLITE=1 OUT=/tmp/shots tauri/run-xvfb.sh          # first start + login + dashboard, then a second start
+bash scripts/stage-tauri.sh                        # back to the SQLite worker
+```
+
+Workarounds in the worker: php-cgi-wasm passes only Host and Cookie as `HTTP_*`, so all request headers travel in
+one variable that an `auto_prepend_file` puts into `$_SERVER` (htmx needs `HX-Request`); `max_execution_time=0`
+(php-cgi stops after 30 s, the migrations take 32 s in WebKitGTK); errors go to stderr (a fatal error restarts the
+runtime with an empty MEMFS, the worker unpacks the app again); the session directory is created by PHP, since the
+first request reloads `/persist` from IndexedDB; CacheStorage is switched off (php-cgi-wasm caches static files).
+
+Results (2026-12-02):
+
+- Chromium (Playwright): login, dashboard (20 cards), shell reload and browser restart stay logged in, no
+  re-migration. IndexedDB: first start 37–39 s (migrate 11–13 s, seed 12 s: PGlite writes the changed files to
+  IndexedDB after every statement), later starts 4.3–5.1 s in the worker (PGlite 0.7–1.3 s, unpack 2.5–3.7 s).
+  OPFS: first start 11 s (setup 4.4 s), later 4.3 s.
+- Tauri (WebKitGTK, Xvfb): works on IndexedDB; OPFS does not (`navigator.storage` is undefined on `app://`).
+  First start 114–115 s (migrate 32 s, seed 54 s), second start 7.7 s to the dashboard (worker 5.4 s), session kept.
+  WebKitWebProcess RSS, sampled every 5 s: 1.7–2.3 GB right after a boot, settling at 0.95 GB (login page),
+  0.94 GB (dashboard), 0.92 GB (second start); SQLite worker 0.60–0.66 GB. Inside the worker: PHP wasm heap
+  128 MB, PGlite wasm heap 191 MB, app files 92 MB.
