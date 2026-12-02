@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace App\User\Controller;
 
-use App\Article\Entity\Article;
-use App\Article\Repository\ArticleRepositoryInterface;
 use App\User\Entity\User;
-use App\User\Entity\UserArticleRead;
 use App\User\Repository\UserArticleReadRepositoryInterface;
 use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\ControllerHelper;
@@ -21,7 +18,6 @@ final readonly class MarkAllReadController
 {
     public function __construct(
         private ControllerHelper $controller,
-        private ArticleRepositoryInterface $articleRepository,
         private UserArticleReadRepositoryInterface $userArticleReadRepository,
         private ClockInterface $clock,
         private UrlGeneratorInterface $urlGenerator,
@@ -46,49 +42,16 @@ final readonly class MarkAllReadController
             return new RedirectResponse($this->urlGenerator->generate('app_dashboard'));
         }
 
-        $this->markUnreadArticles($user);
+        $this->userArticleReadRepository->markAllReadForUser($user, $this->clock->now());
 
+        // The unread counts in the header and on the category chips change too, and the feed keeps its filters:
+        // a reload of the page is simpler and less error-prone than swapping each of them out of band (#285)
         if ($request->headers->has('HX-Request')) {
-            return $this->renderArticleFeed($user);
+            return new Response('', Response::HTTP_OK, [
+                'HX-Refresh' => 'true',
+            ]);
         }
 
         return new RedirectResponse($this->urlGenerator->generate('app_dashboard'));
-    }
-
-    private function markUnreadArticles(User $user): void
-    {
-        $now = $this->clock->now();
-        $unreadArticles = $this->articleRepository->findUnreadForUser($user);
-
-        foreach ($unreadArticles as $article) {
-            $this->userArticleReadRepository->save(new UserArticleRead($user, $article, $now));
-        }
-
-        $this->userArticleReadRepository->flush();
-    }
-
-    private function renderArticleFeed(User $user): Response
-    {
-        $limit = 20;
-        $articles = $this->articleRepository->findPaginated(null, null, 1, $limit);
-
-        $articleIds = array_map(
-            static fn (Article $a): int => (int) $a->getId(),
-            $articles,
-        );
-
-        $readArticleIds = $this->userArticleReadRepository->findReadArticleIdsForUser(
-            $user,
-            $articleIds,
-        );
-
-        return $this->controller->render('dashboard/_article_list.html.twig', [
-            'articles' => $articles,
-            'readArticleIds' => $readArticleIds,
-            'currentPage' => 1,
-            'currentCategory' => null,
-            'unreadOnly' => false,
-            'hasMore' => \count($articles) >= $limit,
-        ]);
     }
 }

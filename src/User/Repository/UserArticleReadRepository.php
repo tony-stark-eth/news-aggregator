@@ -108,4 +108,19 @@ final class UserArticleReadRepository extends ServiceEntityRepository implements
     {
         $this->getEntityManager()->flush();
     }
+
+    public function markAllReadForUser(User $user, \DateTimeImmutable $readAt): int
+    {
+        // Loading every unread article as an entity ran out of memory on a large database (#285)
+        return (int) $this->getEntityManager()->getConnection()->executeStatement(
+            'INSERT INTO user_article_read (read_at, user_id, article_id)
+             SELECT :readAt, :userId, a.id FROM article a
+             WHERE NOT EXISTS (SELECT 1 FROM user_article_read r WHERE r.user_id = :userId AND r.article_id = a.id)
+             ON CONFLICT (user_id, article_id) DO NOTHING',
+            [
+                'readAt' => $readAt->format('Y-m-d H:i:s'),
+                'userId' => $user->getId(),
+            ],
+        );
+    }
 }

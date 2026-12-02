@@ -28,5 +28,12 @@ interface UserArticleReadRepositoryInterface
      */
     public function countUnreadByCategory(User $user): array;
 
+    /**
+     * Marks every article the user has not read as read at the given time, in one statement.
+     *
+     * @return int the number of articles marked
+     */
+    public function markAllReadForUser(User $user, \DateTimeImmutable $readAt): int;
+
     public function flush(): void;
 }
