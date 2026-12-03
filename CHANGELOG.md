@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Mute rules (package 10 step 1): `/mute-rules` hides a user's articles that contain a keyword or come from a source or category (`mute_rule`, migration `Version20261203140000`). The dashboard, search results and unread counts leave them out with one DQL condition (`MuteRuleRepository::notMutedCondition()`); alerts, digests and chat still see them.
 - Status first on the Pipeline Status page (UX-24): a light and a sentence per pipeline at the top (`PipelineOverview`, `PipelineState`), with the worst light as the headline. Sections with a yellow or red light start open, the others closed; a line of the overview opens its section (`assets/ts/collapse-anchor.ts`). The back arrow to the settings is gone, the sidebar marks the page.
 - Call durations per model (package 9 step 5): the failover chain records each completion call (`model_call`, migration `Version20261203120000`), and `/stats/ai` shows calls, failures, median and 90th-percentile duration per model over the last 24 hours. `app:cleanup` deletes the records after the log retention.
 - Embedding dimensions (package 9 step 4): when the embedding model returns vectors of another size than the `article.embedding` column (2048), the Pipeline Status page names the model and the size it returned, until the model succeeds again (`EmbeddingBreaker::recordDimensionMismatch()`). The README explains how to change the column for such a model.

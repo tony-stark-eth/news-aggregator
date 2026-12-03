@@ -20,6 +20,7 @@ final class NavigationExtension extends AbstractExtension implements GlobalsInte
         'app_alerts' => 'alerts',
         'app_digests' => 'digests',
         'app_notifications' => 'notifications',
+        'app_mute_rules' => 'mute',
         'app_sources' => 'sources',
         'app_pipelines' => 'pipeline',
         'app_ai_stats' => 'ai',

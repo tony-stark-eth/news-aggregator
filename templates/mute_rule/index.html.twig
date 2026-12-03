@@ -1,0 +1,90 @@
+{% extends 'base.html.twig' %}
+{% block title %}Mute Rules{% endblock %}
+{% block body %}
+    <div class="mb-6 max-w-4xl">
+        <h1 class="text-2xl font-bold">Mute Rules</h1>
+        <p class="text-sm text-base-content mt-1">
+            Muted articles disappear from your feed, search and unread counts. They are not deleted and still reach alerts, digests and chat.
+        </p>
+    </div>
+
+    <div class="grid grid-cols-1 gap-6 max-w-4xl min-w-0">
+        <section class="card bg-base-100 shadow-sm" aria-labelledby="mute-add-title" data-mute-add>
+            <div class="card-body gap-4">
+                <h2 id="mute-add-title" class="text-lg font-semibold">Mute</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <form method="post" action="{{ path('app_mute_rules_create') }}" class="flex flex-col gap-2" data-mute-form="keyword">
+                        <input type="hidden" name="_token" value="{{ csrf_token('create_mute_rule') }}">
+                        <input type="hidden" name="kind" value="keyword">
+                        <label for="mute-keyword" class="text-sm font-medium">Keyword</label>
+                        <input id="mute-keyword" type="text" name="keyword" required minlength="{{ keywordMinLength }}" maxlength="{{ keywordMaxLength }}"
+                               class="input input-bordered h-11 lg:h-10" aria-describedby="mute-keyword-hint">
+                        <p id="mute-keyword-hint" class="text-xs text-base-content">In the title or summary, any case, also inside words.</p>
+                        <button type="submit" class="btn btn-primary btn-sm h-11 lg:h-8 self-start">Mute keyword</button>
+                    </form>
+                    <form method="post" action="{{ path('app_mute_rules_create') }}" class="flex flex-col gap-2" data-mute-form="source">
+                        <input type="hidden" name="_token" value="{{ csrf_token('create_mute_rule') }}">
+                        <input type="hidden" name="kind" value="source">
+                        <label for="mute-source" class="text-sm font-medium">Source</label>
+                        <select id="mute-source" name="source" required class="select select-bordered h-11 lg:h-10" {{ sources is empty ? 'disabled' }}>
+                            <option value="">Choose a source</option>
+                            {% for source in sources %}
+                                <option value="{{ source.id }}">{{ source.name }}</option>
+                            {% endfor %}
+                        </select>
+                        <button type="submit" class="btn btn-primary btn-sm h-11 lg:h-8 self-start" {{ sources is empty ? 'disabled' }}>Mute source</button>
+                    </form>
+                    <form method="post" action="{{ path('app_mute_rules_create') }}" class="flex flex-col gap-2" data-mute-form="category">
+                        <input type="hidden" name="_token" value="{{ csrf_token('create_mute_rule') }}">
+                        <input type="hidden" name="kind" value="category">
+                        <label for="mute-category" class="text-sm font-medium">Category</label>
+                        <select id="mute-category" name="category" required class="select select-bordered h-11 lg:h-10" {{ categories is empty ? 'disabled' }}>
+                            <option value="">Choose a category</option>
+                            {% for category in categories %}
+                                <option value="{{ category.id }}">{{ category.name }}</option>
+                            {% endfor %}
+                        </select>
+                        <button type="submit" class="btn btn-primary btn-sm h-11 lg:h-8 self-start" {{ categories is empty ? 'disabled' }}>Mute category</button>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        {% if rules is empty %}
+            {% include 'components/_empty_state.html.twig' with {
+                message: 'Nothing is muted.',
+                hint: 'Mute a keyword, a source or a category above to keep its articles out of your feed.'
+            } %}
+        {% else %}
+            <div class="overflow-x-auto bg-base-100 rounded-box shadow-sm">
+                <table class="table table-stack" data-mute-rules>
+                    <thead>
+                        <tr>
+                            <th>Muted</th>
+                            <th>Type</th>
+                            <th>Since</th>
+                            <th data-cell="actions"><span class="sr-only">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for rule in rules %}
+                            <tr data-mute-rule="{{ rule.id }}">
+                                <td data-cell="primary" class="font-bold break-all">{{ rule.label }}</td>
+                                <td data-label="Type"><span class="badge badge-outline badge-sm">{{ rule.kind.label }}</span></td>
+                                <td data-label="Since"><time datetime="{{ rule.createdAt|date('c') }}" class="timeago">{{ rule.createdAt|date('Y-m-d H:i') }}</time></td>
+                                <td data-cell="actions" class="whitespace-nowrap">
+                                    <button hx-post="{{ path('app_mute_rules_delete', {id: rule.id}) }}"
+                                            hx-headers='{"X-CSRF-Token": "{{ csrf_token('delete_mute_rule') }}"}'
+                                            hx-target="closest tr"
+                                            hx-swap="outerHTML swap:300ms"
+                                            class="btn btn-ghost btn-xs h-11 lg:h-6 min-h-0 px-3"
+                                            aria-label="Unmute {{ rule.label }}">Unmute</button>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}

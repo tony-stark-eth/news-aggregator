@@ -22,7 +22,7 @@ interface UserArticleReadRepositoryInterface
     public function save(UserArticleRead $read, bool $flush = false): void;
 
     /**
-     * Count unread articles per category for a user.
+     * Count unread articles per category for a user, without the articles the mute rules of the user hide.
      *
      * @return array{total: int, categories: array<string, int>}
      */

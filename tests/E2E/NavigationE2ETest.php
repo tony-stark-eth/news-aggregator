@@ -20,6 +20,7 @@ final class NavigationE2ETest extends PantherTestCase
             '/sources' => 'sources',
             '/alerts' => 'alerts',
             '/notifications' => 'notifications',
+            '/mute-rules' => 'mute',
             '/digests' => 'digests',
             '/search' => 'search',
             '/stats/ai' => 'ai',

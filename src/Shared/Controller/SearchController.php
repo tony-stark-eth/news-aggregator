@@ -7,6 +7,7 @@ namespace App\Shared\Controller;
 use App\Article\Repository\ArticleRepositoryInterface;
 use App\Shared\Repository\CategoryRepositoryInterface;
 use App\Shared\Search\Service\ArticleSearchServiceInterface;
+use App\User\Entity\User;
 use Symfony\Bundle\FrameworkBundle\Controller\ControllerHelper;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -44,7 +45,8 @@ final readonly class SearchController
             $ids = $this->searchService->search($query, $categorySlug, self::RESULT_LIMIT);
 
             if ($ids !== []) {
-                $results = $this->articleRepository->findByIds($ids);
+                $user = $this->controller->getUser();
+                $results = $this->articleRepository->findByIds($ids, $user instanceof User ? $user : null);
             }
         }
 

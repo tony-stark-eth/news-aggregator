@@ -39,6 +39,7 @@ Self-hosted, AI-enhanced RSS/Atom news aggregator built with Symfony 8 + Franken
 - **Article scoring & ranking** based on recency, source reliability, and category weights
 - **Score explanation tooltip** — hover to see scoring breakdown
 - **Article bookmarks** — save for later, persist per-user, filter dashboard
+- **Mute rules** — hide articles by keyword, source or category from feed, search and unread counts
 - **Deduplication** across sources (URL, title similarity, content fingerprint)
 - **Feed discovery** — paste the address of a website into the source form; "Check feed" lists the RSS and Atom feeds it links to (or finds at common addresses such as `/feed`)
 - **OPML import and export** — bulk source management with duplicate detection
@@ -346,6 +347,12 @@ Articles are indexed via SEAL + Loupe (SQLite-based, zero infrastructure). Searc
 Save articles for later reading with a single click. Bookmarks are persisted per-user and survive article cleanup. The dashboard includes a bookmark filter to show only saved articles.
 
 ![Dashboard with bookmarks](docs/screenshots/dashboard-bookmarks.png)
+
+## Mute Rules
+
+`/mute-rules` (sidebar: Automate → Mute rules) hides articles you never want to see: a keyword (in the title or summary, any case, also inside words), a source or a category. Muted articles disappear from your feed, search results and unread counts; they are not deleted and still reach alerts, digests and chat. Each user has their own rules; unmute a rule to bring its articles back.
+
+![Mute rules](docs/screenshots/mute-rules.png)
 
 ## OPML Import & Export
 

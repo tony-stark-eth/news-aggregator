@@ -32,6 +32,7 @@ final class MobileLayoutTest extends WebTestCase
         yield 'alerts' => ['/alerts', 'more'];
         yield 'digests' => ['/digests', 'more'];
         yield 'notifications' => ['/notifications', 'more'];
+        yield 'mute rules' => ['/mute-rules', 'more'];
         yield 'search' => ['/search', 'more'];
     }
 
@@ -68,6 +69,7 @@ final class MobileLayoutTest extends WebTestCase
         yield 'notifications' => ['/notifications'];
         yield 'ai stats' => ['/stats/ai'];
         yield 'pipelines' => ['/settings/pipelines'];
+        yield 'mute rules' => ['/mute-rules'];
     }
 
     #[DataProvider('provideTablePages')]

@@ -116,7 +116,7 @@ src/
 │   ├── Store/       # ConversationMessageStore (DBAL-backed multi-turn persistence)
 │   ├── Tool/        # ArticleSearchTool (hybrid semantic + keyword search, #[AsTool])
 │   └── ValueObject/ # ChatResponse
-├── User/            # Auth (symfony/security-bundle), per-user read state (UserArticleRead), bookmarks (UserArticleBookmark)
+├── User/            # Auth (symfony/security-bundle), per-user read state (UserArticleRead), bookmarks (UserArticleBookmark), mute rules (MuteRule)
 │   ├── Controller/  # ToggleBookmarkController, MarkAllReadController
 │   └── Repository/  # UserRepositoryInterface, UserArticleReadRepositoryInterface, UserArticleBookmarkRepositoryInterface
 └── Shared/
@@ -157,6 +157,10 @@ src/
 - **Embeddings**: one model (`OPENROUTER_EMBEDDING_MODEL`), stored per article in `embedding_model`; vectors of different models are not comparable, so there is no fallback model, `VectorSearchRepository` filters by the configured model and `app:embed-articles` re-embeds vectors of other models. `EmbeddingBreaker` pauses a failing model for 15 minutes after 5 consecutive failures. A vector of another size than `EmbeddingService::DIMENSIONS` is a failure; the breaker also keeps the returned size (no expiry, cleared on success) and the pipeline page shows it (`[data-embedding-dimension-mismatch]`). `Article::$embedding` is mapped as TEXT while the column is `vector(2048)`, so `doctrine:migrations:diff` fails ("Unknown database type vector") — write migrations for `article` by hand.
 - **Blocked models**: `OPENROUTER_BLOCKED_MODELS` env var (comma-separated) for persistent manual overrides
 - **Sentiment scoring**: AI extracts sentiment (-1.0 to +1.0) in the same enrichment API call (zero extra cost). Rule-based fallback uses ~30 positive/negative keyword lists with title weighted 2x, capped at +/-0.8. The "Mood" range (-10 to +10, `#sentiment-slider` in the `details[data-mood]` menu of `dashboard/index.html.twig`, `assets/ts/sentiment-slider.ts`) re-ranks dashboard articles by sentiment preference; values +/-6-10 also filter opposite sentiment. Chat system prompts adapt tone based on slider position. `app:backfill-sentiment` dispatches async Messenger jobs for existing articles. Pipeline status page tracks scoring progress.
+
+## Mute rules
+
+`MuteRule` (table `mute_rule`, exactly one of keyword, source, category; a CHECK constraint in the migration enforces it) hides articles per user. `MuteRuleRepository::notMutedCondition($articleAlias, $userParameter)` is the one DQL `NOT EXISTS` filter (`LOWER`/`COALESCE`/`CONCAT`/`LIKE`, portable to SQLite); `findPaginated(..., mutedFor:)`, `findByIds($ids, $mutedFor)` and `countUnreadByCategory()` use it. Keywords are stored lower case and may not contain `%` or `_`. Alerts, digests and chat ignore mute rules on purpose. Plan: `docs/todo/package-10-mute-rules.md`.
 
 ## Key Environment Variables
 
