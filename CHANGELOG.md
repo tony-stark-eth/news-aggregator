@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- CI builds of the standalone app for Linux (`.deb`, AppImage), Windows (`.msi`, NSIS) and macOS (`.dmg`), each started once on the runner (`desktop/standalone/tauri/ci-smoke.sh`); the bundles are workflow artifacts on PRs that touch `desktop/standalone/` (package 12 step 1)
+
 - README: the standalone app (Android and desktop, PHP in WebAssembly with SQLite in Tauri 2, no server) is named in the introduction, gets its own section before the feature list with the APK download and its limits, and leads the feature list.
 - Subscribe from the feed (package 11 step 3): a **Subscribe** menu in the dashboard toolbar issues a token for the current view (all articles, the category or the bookmarks; `POST /api-tokens/subscribe`, `SubscribeFeedController`, CSRF `subscribe_feed`) and shows its Atom and JSON URLs once. README: "Subscribe from the feed" and a Glance snippet for both feeds.
 - README: the feature list covers what shipped since it was written (chat assistant, Atom and bookmark feeds, mute from the card, model failover, own endpoint, AI statistics, pipeline status, mobile layout, desktop and Android app); new section "Chat Assistant (Ask)" with a screenshot.
