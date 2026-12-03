@@ -347,3 +347,14 @@ SQLite; `scripts/node-poc.mjs` drives it in Node; `web/` runs it in a Web Worker
 - Chromium, browser shell: Mark all read answers 200 and the feed shows 0 unread
   (`standalone-browser-mark-all-read.png`). The Tauri app (Linux, Android) never had the gap: its scheme handler
   gets the web view's own headers.
+
+## 8d (2026-12-03): findings and recommendation
+
+- Written up in `docs/desktop.md` and posted to epic #230: keep Tauri, drop the Perry path.
+- Sizes now: standalone Linux binary 46 MB (68 MB in step 4; trimmed ICU, smaller bundle, Asyncify only), arm64 APK
+  58 MB; thin shell 2–3.5 MB.
+- A separate origin for the standalone shell is left out on purpose (`docs/desktop.md`, security notes): an injected
+  script in an app page already reaches all data through the app's own requests, the shell holds no other
+  capability, and a cross-origin iframe would break Android's request-body stash.
+- Open for a product: real arm64 device, an API key setting in the standalone app, release signing and the updater,
+  Dependabot for Cargo and the php-wasm packages, tray/foreground service for notifications while closed.
