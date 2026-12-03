@@ -6,6 +6,7 @@ namespace App\ReaderApi\Fever;
 
 use App\Article\Entity\Article;
 use App\Article\Repository\ArticleRepositoryInterface;
+use App\ReaderApi\ItemHtml;
 use App\ReaderApi\Repository\ReaderArticleRepositoryInterface;
 use App\User\Entity\User;
 use App\User\Repository\UserArticleBookmarkRepositoryInterface;
@@ -21,7 +22,7 @@ final readonly class FeverItems
         private ArticleRepositoryInterface $articleRepository,
         private UserArticleReadRepositoryInterface $readRepository,
         private UserArticleBookmarkRepositoryInterface $bookmarkRepository,
-        private FeverItemHtml $html,
+        private ItemHtml $html,
     ) {
     }
 

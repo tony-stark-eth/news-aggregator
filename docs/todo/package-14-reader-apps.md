@@ -39,11 +39,19 @@ summaries and read and starred state in sync. FreshRSS, Miniflux, CommaFeed and 
    typed); `before` compares with `fetched_at`; the AI summary goes on top only when the AI wrote it; a missing key is
    answered by the controller (path public in access_control), since an entry point's answer to a denial ends as 403.
    Open: `with_ids` without a valid id returns the newest 50.
-2. **Google Reader API, read** — `/greader/accounts/ClientLogin`, `/greader/reader/api/0/{token,user-info,
+2. **Google Reader API, read** (done) — `/greader/accounts/ClientLogin`, `/greader/reader/api/0/{token,user-info,
    subscription/list,tag/list,unread-count,stream/items/ids,stream/items/contents,stream/contents}` with the stream
    ids above (`user/-/state/com.google/reading-list`, `read`, `starred`, `feed/<id>`, `user/-/label/<name>`) and the
    parameters `n`, `c` (continuation), `xt`, `it`, `ot`, `r`. Item ids in the long form
    (`tag:google.com,2005:reader/item/<16 hex>`) and as decimal.
+   Done as: the firewall `greader` covers all of `^/greader` (ClientLogin is `PUBLIC_ACCESS` in it, so it is
+   stateless too) and also takes `Bearer`; ClientLogin goes through `ApiTokenHandler` (any API token, last use
+   recorded). A label is the source's category (as in `subscription/list`), not the article's own. `ot`/`nt` are
+   inclusive; `n` is capped at 10000 for ids and 1000 for contents (`stream/items/contents` reads at most 1000 ids);
+   `stream/contents` without a stream is the reading list, `stream/items/ids` without `s` is a 400. A bare 16-digit
+   id is always hex. `unread-count` lists only feeds and labels with unread articles (the reading list always);
+   `tag/list` lists every category like Fever's groups. Items have no `author` (articles store none).
+   `FeverItemHtml` became `App\ReaderApi\ItemHtml`.
 3. **Google Reader API, write** — `edit-tag` (`a`/`r` read and starred, several `i`), `mark-all-as-read` (`s`, `ts`).
    Answers `OK`. Recorded request sequences of NetNewsWire and Read You as integration tests.
 4. **Docs and checks** — `docs/reader-apps.md` (setup per app, what syncs), `PITCH.md` row, screenshots of the

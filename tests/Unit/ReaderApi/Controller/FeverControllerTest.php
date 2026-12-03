@@ -8,9 +8,9 @@ use App\Article\Repository\ArticleRepositoryInterface;
 use App\ReaderApi\Controller\FeverController;
 use App\ReaderApi\Fever\FeverApi;
 use App\ReaderApi\Fever\FeverFeeds;
-use App\ReaderApi\Fever\FeverItemHtml;
 use App\ReaderApi\Fever\FeverItems;
 use App\ReaderApi\Fever\FeverMarker;
+use App\ReaderApi\ItemHtml;
 use App\ReaderApi\Repository\ReaderArticleRepositoryInterface;
 use App\Shared\Repository\CategoryRepositoryInterface;
 use App\Source\Repository\SourceRepositoryInterface;
@@ -46,7 +46,7 @@ final class FeverControllerTest extends TestCase
 
         $this->controller = new FeverController($this->helper, new FeverApi(
             new FeverFeeds($this->createStub(CategoryRepositoryInterface::class), $sources),
-            new FeverItems($reader, $articles, $reads, $bookmarks, new FeverItemHtml(new HtmlSanitizer(new HtmlSanitizerConfig()))),
+            new FeverItems($reader, $articles, $reads, $bookmarks, new ItemHtml(new HtmlSanitizer(new HtmlSanitizerConfig()))),
             new FeverMarker($articles, $reader, $reads, $bookmarks, $clock),
             $sources,
             $clock,

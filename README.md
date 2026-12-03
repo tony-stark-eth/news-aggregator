@@ -68,7 +68,7 @@ Want AI summaries, chat and alerts around the clock, for several devices? Run th
 - **Mute rules** — hide articles by keyword, source or category from feed, search and unread counts; mute a source or category from the article card (with Undo) and see what your rules hid in the last 7 days
 - **Outgoing feeds** — read your enriched articles (summary, keywords, score and tone) as Atom from any feed reader or as a JSON Feed from a dashboard, all articles, one category or your bookmarks, plus your alert matches and digests as Atom, with a per-user read-only API token; **Subscribe** in the feed toolbar and on the alert and digest pages hands out the URLs of the view you are looking at
 - **Assistants (MCP)** — an MCP server at `/mcp` lets Claude Code, Claude Desktop or any other MCP client search your articles, list the latest ones (by category, unread or bookmarked), read one in full, bookmark or mark articles read, list or create your alert rules, see what your alerts caught and read the newest digest, with the same API token and mute rules as the feeds; **Connect an assistant** on `/api-tokens` shows the setup for Claude Code and Claude Desktop with a new token
-- **Reader apps (Fever API)** — read and sync in Reeder, Unread, Fiery Feeds, ReadKit or Read You: sources, categories, read state and bookmarks, with the AI summary on top of each article and your mute rules applied; **Reader apps** on `/api-tokens` shows server, user name and password
+- **Reader apps (Fever and Google Reader API)** — read and sync in Reeder, Unread, Fiery Feeds, ReadKit or Read You (Fever) or in NetNewsWire, Capy Reader, FeedMe or NewsFlash (Google Reader API at `/greader`): sources, categories, read state and bookmarks, with the AI summary on top of each article and your mute rules applied; **Reader apps** on `/api-tokens` shows both server URLs, user name and password
 - **Deduplication** across sources (URL, title similarity, content fingerprint)
 - **Feed discovery** — paste the address of a website into the source form; "Check feed" lists the RSS and Atom feeds it links to (or finds at common addresses such as `/feed`)
 - **OPML import and export** — bulk source management with duplicate detection
@@ -510,11 +510,11 @@ Claude Desktop reads local servers from `claude_desktop_config.json`; [`mcp-remo
 
 Other clients take the URL and the header the same way. The standalone app has no MCP server (it opens no network port).
 
-## Reader apps (Fever API)
+## Reader apps (Fever and Google Reader API)
 
-Keep the reader app you like and let the aggregator feed it. `/fever/` speaks the [Fever API](https://feedafever.com/api), which Reeder, Unread, Fiery Feeds, ReadKit and Read You support. On **API tokens** → **Reader apps**, **Create a token and show the sign-in** shows, once, what the app asks for: the server URL, your user name (the account's email, typed exactly as shown) and a new token as the password. Choose "Fever" as the account type.
+Keep the reader app you like and let the aggregator feed it. `/fever/` speaks the [Fever API](https://feedafever.com/api), which Reeder, Unread, Fiery Feeds, ReadKit and Read You support; `/greader` speaks the Google Reader API (the subset FreshRSS and Miniflux serve), which NetNewsWire, Capy Reader, FeedMe, NewsFlash and Read You support. On **API tokens** → **Reader apps**, **Create a token and show the sign-in** shows, once, what the app asks for: the server URL (Fever or Google Reader), your user name (the account's email, typed exactly as shown for Fever) and a new token as the password. Choose "Fever" as the account type for the Fever server, "FreshRSS" or "Google Reader API" for the `/greader` server.
 
-![Reader apps on /api-tokens](docs/screenshots/fever-reader-apps.png)
+![Reader apps on /api-tokens](docs/screenshots/greader-reader-apps.png)
 
 What syncs:
 
@@ -523,7 +523,7 @@ What syncs:
 - Read and unread, saved and unsaved go both ways: saved is a bookmark here. "Mark all read" in the app marks the articles fetched before the app's last refresh, for one feed, one group or everything.
 - Adding, renaming or removing feeds happens on `/sources`, not in the app. Favicons are not sent yet.
 
-The API is only answered with a key: a missing or wrong one gets `{"api_version":3,"auth":0}`. Revoke the token in the list to sign the app out. Google Reader API support for NetNewsWire, Capy Reader and FeedMe is planned (`docs/todo/package-14-reader-apps.md`).
+The Fever API is only answered with a key: a missing or wrong one gets `{"api_version":3,"auth":0}`. The Google Reader API signs in with `/greader/accounts/ClientLogin` (email and token) and then wants the header `Authorization: GoogleLogin auth=<token>`; without it every call gets `401 Unauthorized`. Its apps read subscriptions, folders (categories), unread counts, streams (all, unread, starred, per feed or folder, with continuation) and items with the same text as Fever; marking read and starring from these apps follows in the next step (`docs/todo/package-14-reader-apps.md`). Revoke the token in the list to sign the app out.
 
 ## OPML Import & Export
 

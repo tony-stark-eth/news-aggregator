@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\ReaderApi\Fever\FeverKeyExtractor;
 use App\ReaderApi\Fever\FeverKeyHandler;
 use App\ReaderApi\Fever\FeverUnauthorized;
+use App\ReaderApi\GoogleReader\GoogleLoginExtractor;
+use App\ReaderApi\GoogleReader\GoogleReaderUnauthorized;
 use App\User\Entity\User;
 use App\User\Security\ApiTokenHandler;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
@@ -65,6 +67,17 @@ return static function (ContainerConfigurator $container): void {
                     'failure_handler' => FeverUnauthorized::class,
                 ],
             ],
+            'greader' => [
+                'pattern' => '^/greader(/|$)',
+                'stateless' => true,
+                'provider' => 'app_user_provider',
+                'entry_point' => GoogleReaderUnauthorized::class,
+                'access_token' => [
+                    'token_handler' => ApiTokenHandler::class,
+                    'token_extractors' => [GoogleLoginExtractor::class],
+                    'failure_handler' => GoogleReaderUnauthorized::class,
+                ],
+            ],
             'main' => [
                 'lazy' => true,
                 'provider' => 'app_user_provider',
@@ -92,6 +105,10 @@ return static function (ContainerConfigurator $container): void {
             // an entry point's response to a denial always ends as a 403
             [
                 'path' => '^/fever(/|$)',
+                'roles' => 'PUBLIC_ACCESS',
+            ],
+            [
+                'path' => '^/greader/accounts/ClientLogin$',
                 'roles' => 'PUBLIC_ACCESS',
             ],
             [

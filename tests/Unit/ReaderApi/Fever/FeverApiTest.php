@@ -8,10 +8,10 @@ use App\Article\Repository\ArticleRepositoryInterface;
 use App\ReaderApi\Fever\FeverApi;
 use App\ReaderApi\Fever\FeverCall;
 use App\ReaderApi\Fever\FeverFeeds;
-use App\ReaderApi\Fever\FeverItemHtml;
 use App\ReaderApi\Fever\FeverItems;
 use App\ReaderApi\Fever\FeverMark;
 use App\ReaderApi\Fever\FeverMarker;
+use App\ReaderApi\ItemHtml;
 use App\ReaderApi\Repository\ReaderArticleRepositoryInterface;
 use App\Shared\Entity\Category;
 use App\Shared\Repository\CategoryRepositoryInterface;
@@ -60,7 +60,7 @@ final class FeverApiTest extends TestCase
 
         $this->api = new FeverApi(
             new FeverFeeds($categories, $this->sources),
-            new FeverItems($this->reader, $articles, $reads, $bookmarks, new FeverItemHtml(new HtmlSanitizer(new HtmlSanitizerConfig()))),
+            new FeverItems($this->reader, $articles, $reads, $bookmarks, new ItemHtml(new HtmlSanitizer(new HtmlSanitizerConfig()))),
             new FeverMarker($articles, $this->reader, $reads, $bookmarks, $clock),
             $this->sources,
             $clock,
