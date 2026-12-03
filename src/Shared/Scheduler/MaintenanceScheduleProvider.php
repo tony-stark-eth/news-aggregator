@@ -22,6 +22,8 @@ final readonly class MaintenanceScheduleProvider implements ScheduleProviderInte
 
     public const string PROCESS_DIGESTS = 'app:process-digests';
 
+    public const string COMPARE_COVERAGE = 'app:compare-coverage --limit=3 --max-queue-depth=20';
+
     public function __construct(
         #[Autowire(service: 'scheduler_state.cache')]
         private CacheInterface $stateCache,
@@ -59,6 +61,10 @@ final readonly class MaintenanceScheduleProvider implements ScheduleProviderInte
         if ($this->aiAvailability->isAvailable()) {
             $schedule->add(
                 RecurringMessage::every('2 minutes', new RunCommandMessage(self::EMBED_BACKFILL)),
+            );
+            // AI coverage comparisons of stories with 3+ sources, within COVERAGE_DAILY_LIMIT (package 15 step 5)
+            $schedule->add(
+                RecurringMessage::every('10 minutes', new RunCommandMessage(self::COMPARE_COVERAGE)),
             );
         }
 

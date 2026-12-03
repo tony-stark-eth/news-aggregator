@@ -48,6 +48,14 @@ class StoryCluster
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $coverageRequestedAt = null;
 
+    /**
+     * How many AI coverage comparisons were stored (App\Article\Cluster\CoverageCriteria::MAX_RUNS at most).
+     */
+    #[ORM\Column(type: Types::SMALLINT, options: [
+        'default' => 0,
+    ])]
+    private int $coverageRuns = 0;
+
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $liftedAt = null;
 
@@ -135,5 +143,22 @@ class StoryCluster
     public function getCoverageRequestedAt(): ?\DateTimeImmutable
     {
         return $this->coverageRequestedAt;
+    }
+
+    public function getCoverageRuns(): int
+    {
+        return $this->coverageRuns;
+    }
+
+    /**
+     * Stores an AI coverage comparison (it passed the quality gate) written when the story had $sourceCount sources.
+     *
+     * @param array<string, mixed> $coverageText
+     */
+    public function storeCoverage(array $coverageText, int $sourceCount): void
+    {
+        $this->coverageText = $coverageText;
+        $this->coverageSourceCount = $sourceCount;
+        ++$this->coverageRuns;
     }
 }

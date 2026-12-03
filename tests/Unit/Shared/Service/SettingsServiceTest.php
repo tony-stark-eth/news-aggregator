@@ -114,6 +114,10 @@ final class SettingsServiceTest extends TestCase
         self::assertFalse($all['retention_logs']['isOverridden']);
         self::assertSame('30', $all['retention_logs']['value']);
 
+        self::assertArrayHasKey('coverage_daily_limit', $all);
+        self::assertFalse($all['coverage_daily_limit']['isOverridden']);
+        self::assertSame('40', $all['coverage_daily_limit']['value']);
+
         self::assertArrayHasKey('sentiment_slider', $all);
         self::assertFalse($all['sentiment_slider']['isOverridden']);
         self::assertSame('0', $all['sentiment_slider']['value']);
@@ -195,6 +199,23 @@ final class SettingsServiceTest extends TestCase
         self::assertSame(180, $service->getRetentionArticles());
     }
 
+    public function testGetCoverageDailyLimitReturnsTheEnvDefault(): void
+    {
+        $this->repository->expects(self::once())->method('findByKey')->with('coverage_daily_limit')->willReturn(null);
+
+        self::assertSame(40, $this->createService()->getCoverageDailyLimit());
+    }
+
+    public function testGetCoverageDailyLimitReturnsDbOverride(): void
+    {
+        $this->repository->expects(self::once())
+            ->method('findByKey')
+            ->with('coverage_daily_limit')
+            ->willReturn(new Setting('coverage_daily_limit', '12'));
+
+        self::assertSame(12, $this->createService()->getCoverageDailyLimit());
+    }
+
     public function testGetRetentionLogsReturnsDbOverride(): void
     {
         $setting = new Setting('retention_logs', '60');
@@ -238,6 +259,7 @@ final class SettingsServiceTest extends TestCase
             60,
             90,
             30,
+            40,
         );
     }
 }

@@ -91,6 +91,46 @@ final class StoryPageTest extends WebTestCase
         ));
         self::assertSelectorNotExists('[data-story-hidden]');
         self::assertSelectorExists('form[data-story-mark-read] input[name="_token"]');
+        self::assertSelectorNotExists('[data-story-overview]');
+        self::assertSelectorNotExists('[data-coverage-stresses]');
+        self::assertSelectorNotExists('[data-coverage-omits]');
+    }
+
+    public function testAStoredAiComparisonAddsTheOverviewAndTheNotes(): void
+    {
+        [$story, $wire, $copy, $own] = $this->story();
+        $stored = $this->em->find(StoryCluster::class, $story->getId());
+        self::assertInstanceOf(StoryCluster::class, $stored);
+        $stored->storeCoverage([
+            'overview' => 'All three report the closed harbour; only the radio names the ferries.',
+            'sources' => [
+                [
+                    'article_id' => (int) $wire->getId(),
+                    'stresses' => 'The wind speed.',
+                    'omits' => 'The ferries.',
+                ],
+                [
+                    'article_id' => (int) $own->getId(),
+                    'stresses' => 'The stopped ferries.',
+                    'omits' => null,
+                ],
+            ],
+            'model' => 'model/a',
+        ], 3);
+        $this->em->flush();
+
+        $crawler = $this->client->request('GET', '/stories/' . (int) $story->getId());
+
+        self::assertResponseIsSuccessful();
+        self::assertSame('Overview AI All three report the closed harbour; only the radio names the ferries.', $this->squish($crawler->filter('[data-story-overview]')->text()));
+        $members = $crawler->filter('[data-story-member]');
+        self::assertSame('Stresses: The wind speed. AI', $this->squish($members->eq(0)->filter('[data-coverage-stresses]')->text()));
+        self::assertSame('Leaves out: The ferries. AI', $this->squish($members->eq(0)->filter('[data-coverage-omits]')->text()));
+        self::assertCount(0, $members->eq(1)->filter('[data-coverage-stresses], [data-coverage-omits]'));
+        self::assertSame('Stresses: The stopped ferries. AI', $this->squish($members->eq(2)->filter('[data-coverage-stresses]')->text()));
+        self::assertCount(0, $members->eq(2)->filter('[data-coverage-omits], [data-story-stresses]'));
+        self::assertSame('Written by AI', $crawler->filter('[data-story-overview] [title]')->attr('title'));
+        self::assertSame((string) $copy->getId(), $members->eq(1)->attr('data-article-id'));
     }
 
     public function testTheReaderPaneGetsTheStoryWithoutThePage(): void

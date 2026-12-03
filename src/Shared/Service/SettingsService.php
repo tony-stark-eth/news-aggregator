@@ -19,6 +19,8 @@ final readonly class SettingsService implements SettingsServiceInterface
 
     public const string KEY_SENTIMENT_SLIDER = 'sentiment_slider';
 
+    public const string KEY_COVERAGE_DAILY_LIMIT = 'coverage_daily_limit';
+
     /**
      * @var array<string, string>
      */
@@ -30,6 +32,7 @@ final readonly class SettingsService implements SettingsServiceInterface
         int $fetchDefaultInterval,
         int $retentionArticles,
         int $retentionLogs,
+        int $coverageDailyLimit,
     ) {
         $this->defaults = [
             self::KEY_DISPLAY_LANGUAGES => $displayLanguages,
@@ -37,6 +40,7 @@ final readonly class SettingsService implements SettingsServiceInterface
             self::KEY_RETENTION_ARTICLES => (string) $retentionArticles,
             self::KEY_RETENTION_LOGS => (string) $retentionLogs,
             self::KEY_SENTIMENT_SLIDER => '0',
+            self::KEY_COVERAGE_DAILY_LIMIT => (string) $coverageDailyLimit,
         ];
     }
 
@@ -110,5 +114,10 @@ final readonly class SettingsService implements SettingsServiceInterface
     public function getSentimentSlider(): int
     {
         return (int) $this->get(self::KEY_SENTIMENT_SLIDER);
+    }
+
+    public function getCoverageDailyLimit(): int
+    {
+        return (int) $this->get(self::KEY_COVERAGE_DAILY_LIMIT);
     }
 }

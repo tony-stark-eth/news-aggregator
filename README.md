@@ -186,6 +186,7 @@ Copy `.env.example` to `.env.local` and adjust:
 | `FULL_TEXT_RATE_LIMIT_INTERVAL` | Rate limit sliding window (seconds) | `5` |
 | `RETENTION_ARTICLES` | Article retention period | `90` |
 | `RETENTION_LOGS` | Notification/digest log retention | `30` |
+| `COVERAGE_DAILY_LIMIT` | AI coverage comparisons of stories per day (Settings page) | `40` |
 | `SEARCH_REINDEX_DAILY` | Daily full search reindex (maintenance schedule) | `true` |
 
 ### Accounts
@@ -417,9 +418,13 @@ The **N sources** badge opens the story page (on a wide screen in the reader pan
 
 Opening one article of a story (the reader, the headline or the original) marks every article of the story you can see as read, so the story does not come back under **Unread** with another source's card. Scrolling past a card marks only that card. **Mark story read** on the story page does the same for the whole story. Reader apps and assistants (Fever, Google Reader API, MCP) still mark single items.
 
+With AI, stories with three or more sources also get a short comparison written in the background: an overview of what the reports agree on and where they differ, and for each article what it stresses and what it leaves out, marked "AI" (at most `COVERAGE_DAILY_LIMIT` a day, 40 by default; the rule-based view stays when the model fails).
+
 ![A story card with the N sources badge](docs/screenshots/story-cluster-badge.png)
 
 ![The story page: every source with time, tone, headline and what only it mentions](docs/screenshots/story-page.png)
+
+![The AI comparison on the story page: overview, and what each source stresses and leaves out](docs/screenshots/story-ai-coverage.png)
 
 ## Outgoing Feeds and API Tokens
 

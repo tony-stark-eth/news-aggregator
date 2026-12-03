@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Article\Repository;
 
+use App\Article\Cluster\CoverageCriteria;
 use App\Article\Cluster\StoryArticle;
 use App\Article\Cluster\StoryLead;
 use App\Article\Cluster\StoryLift;
@@ -197,6 +198,53 @@ final class StoryClusterRepository extends ServiceEntityRepository implements St
         $deleted = $em->createQuery(\sprintf('DELETE FROM %s c WHERE c.articleCount < 2', StoryCluster::class))->execute();
 
         return \is_int($deleted) ? $deleted : 0;
+    }
+
+    public function findCoverageCandidates(CoverageCriteria $criteria, int $limit): array
+    {
+        if ($limit <= 0) {
+            return [];
+        }
+
+        /** @var list<int|string> $ids */
+        $ids = $this->createQueryBuilder('c')
+            ->select('c.id')
+            // A portable "NULLS FIRST": PostgreSQL sorts NULL last, SQLite first
+            ->addSelect('CASE WHEN c.coverageRequestedAt IS NULL THEN 0 ELSE 1 END AS HIDDEN requestedBefore')
+            ->where('c.sourceCount >= :minSources')
+            ->andWhere('c.lastSeenAt >= :seenSince')
+            ->andWhere('c.coverageRuns < :maxRuns')
+            ->andWhere('c.coverageSourceCount IS NULL OR c.sourceCount >= c.coverageSourceCount + :newSources')
+            ->andWhere('c.coverageRequestedAt IS NULL OR c.coverageRequestedAt < :requestedBefore')
+            ->setParameter('minSources', CoverageCriteria::MIN_SOURCES)
+            ->setParameter('seenSince', $criteria->seenSince, Types::DATETIME_IMMUTABLE)
+            ->setParameter('maxRuns', CoverageCriteria::MAX_RUNS)
+            ->setParameter('newSources', CoverageCriteria::NEW_SOURCES_FOR_UPDATE)
+            ->setParameter('requestedBefore', $criteria->requestedBefore, Types::DATETIME_IMMUTABLE)
+            ->orderBy('requestedBefore', 'ASC')
+            ->addOrderBy('c.sourceCount', 'DESC')
+            ->addOrderBy('c.id', 'ASC')
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getSingleColumnResult();
+
+        return array_map(intval(...), $ids);
+    }
+
+    public function markCoverageRequested(array $clusterIds, \DateTimeImmutable $requestedAt): void
+    {
+        if ($clusterIds === []) {
+            return;
+        }
+
+        $this->getEntityManager()->createQueryBuilder()
+            ->update(StoryCluster::class, 'c')
+            ->set('c.coverageRequestedAt', ':requestedAt')
+            ->where('c.id IN (:ids)')
+            ->setParameter('requestedAt', $requestedAt, Types::DATETIME_IMMUTABLE)
+            ->setParameter('ids', $clusterIds, ArrayParameterType::INTEGER)
+            ->getQuery()
+            ->execute();
     }
 
     private function recount(StoryCluster $cluster): void

@@ -312,6 +312,35 @@ briefing must work fully without an API key.
    Tests:
    - unit tests for the gate and the fallback when the model fails
    - integration: no job is queued without a key; the cap holds; regeneration only after +2 sources
+
+   **Done as:** `AiCoverageComparison` (`App\Enrichment\Coverage\`) decorates `CoverageComparisonInterface` and only
+   reads: a well-formed `coverage_text` (`CoverageText::fromStored()`) adds `StoryCoverage::$overview` and a
+   `CoverageNote` (stresses, omits) to each visible member; anything else leaves the rule-based comparison. The text is
+   written by `CompareCoverageHandler` (`CompareCoverageMessage` on `async_background`): it checks the story again
+   (`CoverageCriteria::needsText()`), sends all members (mute rules apply when a reader sees the page) to
+   `AiCoverageWriter`, one call through the failover chain on `ai.platform.app` with model `openrouter/free`.
+   `CoveragePrompt` sends the first report of each source first, at most 12 articles (`Article <id>: source, time`,
+   headline, summary or the start of the text, 400 characters, keywords) and asks for JSON in the first display
+   language. `CoverageQualityGate` (pure) accepts a JSON object (a code fence is tolerated) with an overview of 1–600
+   characters, sources whose `article_id` (a number, or "123", "[123]", "#123": the paid fallback answered "[17945]"
+   on the first try) is a member that was sent, each once, notes of at most 300 characters and notes for at least 2
+   sources. Accepted and rejected answers go to `ModelQualityTracker` (category `enrichment`); a failed call or a
+   rejection stores nothing and the job does not throw (a retry would be another call). On success
+   `StoryCluster::storeCoverage()` sets `coverage_text` (with the model), `coverage_source_count` and increments
+   `coverage_runs` (new column, SMALLINT default 0, hand-written migration). `app:compare-coverage` (every 10 minutes,
+   `--limit=3 --max-queue-depth=20`, only scheduled with an AI endpoint, and queues nothing without one) asks
+   `StoryClusterRepository::findCoverageCandidates()`: 3+ sources, `last_seen_at` within 24 h, no text or 2 more
+   sources than at the last one, fewer than 3 runs, not requested in the last 30 minutes; never-requested first
+   (portable `CASE` instead of `NULLS FIRST`), then most sources. `CoverageDispatcher` marks
+   `coverage_requested_at`, counts the jobs and then queues them. The daily cap counts **jobs** in `shared_state.cache`
+   (`DailyCoverageBudget`, key per day): counting stories with `coverage_requested_at` today would miss a story's
+   second request on the same day (a retry 30 minutes after a failed call, an update after 2 new sources).
+   `COVERAGE_DAILY_LIMIT` (default 40) is a setting (System section; 0 turns comparisons off). The story page shows an
+   "Overview" box under the header and "Stresses"/"Leaves out" per member (`data-story-overview`,
+   `data-coverage-stresses`, `data-coverage-omits`), each with an "AI" badge; the AI's "Stresses" replaces the keyword
+   line. Dev data: with every free model cooling down, the paid fallback wrote the Buffett story (9 sources) and the
+   Nvidia hearing (7 sources) in 2–3 s each; the hearing's notes name what each outlet leaves out (Teter's testimony,
+   the affair, the chip diversion) — see `docs/screenshots/story-ai-coverage.png`.
 6. **Daily briefing** — `DigestConfig::$kind` and `DigestLog::$stories` (migration), story-based selection with
    sections and mute rules, AI text with citations and the rule-based text, plain digests grouped by story,
    `/briefing` (latest briefing plus archive, "Set up daily briefing" creates a config: daily 07:00, all categories,

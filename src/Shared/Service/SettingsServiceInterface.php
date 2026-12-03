@@ -24,4 +24,9 @@ interface SettingsServiceInterface
     public function getRetentionLogs(): int;
 
     public function getSentimentSlider(): int;
+
+    /**
+     * How many AI coverage comparisons of stories may be queued per day (COVERAGE_DAILY_LIMIT).
+     */
+    public function getCoverageDailyLimit(): int;
 }
