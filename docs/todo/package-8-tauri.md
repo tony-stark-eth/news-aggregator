@@ -316,3 +316,23 @@ SQLite; `scripts/node-poc.mjs` drives it in Node; `web/` runs it in a Web Worker
 - `node-poc.mjs` now exits with 1 on a server error, a failed login or a failed crawled page.
 - Not in CI: the Tauri binaries of the standalone shell and the APK (Rust builds of 10+ minutes, an emulator needs
   KVM); `tauri/run-xvfb.sh` and `tauri/android-emulator.sh` stay manual checks.
+
+## 8c step 14 (2026-12-03): the aarch64 APK
+
+- `docker build -f android.Dockerfile --target apk --build-arg TARGETS=aarch64 …` builds an arm64-only APK: 66.3 MB.
+  Almost all of it is `lib/arm64-v8a/libnews_aggregator_standalone_lib.so` (64.6 MB), stored uncompressed (the
+  Android Gradle plugin's default, so the library can be mapped); Tauri embeds `tauri/dist` in it with Brotli.
+- Of the embedded assets, `app.zip` was 38.6 MB, and 17 MB of it the language detector's data: Loupe runs it in
+  bytes mode, which reads only `ngrams/blob/large.*`, but the bundle also carried `ngrams/large.php`, the same set
+  for array mode (29 MB unpacked). `scripts/build-bundle.sh` drops it now: `app.zip` 38.6 → 30.8 MB, the APK
+  66.3 → 58.4 MB, and every platform keeps 29 MB less in the virtual file system (worker `appMB` 102 → 73).
+  The smoke test (`node-poc.mjs --crawl`, search included) and `icu-check.mjs` (a Loupe index with three languages,
+  so the detector runs) pass unchanged.
+- The rest: both php-wasm builds (Asyncify for WebViews without JSPI, JSPI) ~19 MB compressed, ICU data 3.4 MB.
+  Dropping Asyncify would save ~10 MB but needs WebView 137+; the emulator image still has 133.
+- The x86_64 emulator image runs arm64-only apps through its ARM translation (`ro.product.cpu.abilist`
+  `x86_64,arm64-v8a`), so `APK=../build/android-arm64/news-aggregator-standalone.apk tauri/android-emulator.sh`
+  runs the aarch64 build: login, 14 feeds through the proxy (200), 749 articles, and after a force stop the
+  dashboard opens signed in (state restored, boot 2.8 s; `standalone-android-arm64-*.png`). Memory under
+  translation (renderer 725–772 MB, app 264–277 MB PSS) says nothing about a real device.
+- Open: a real arm64 device (install with `adb install`, needs the user); the inset colour follows the system theme.
