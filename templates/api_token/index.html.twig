@@ -1,0 +1,95 @@
+{% extends 'base.html.twig' %}
+{% block title %}API Tokens{% endblock %}
+{% block body %}
+    <div class="mb-6 max-w-4xl">
+        <h1 class="text-2xl font-bold">API Tokens</h1>
+        <p class="text-sm text-base-content mt-1">
+            A token lets a feed reader or a dashboard read your articles as a feed, with your mute rules applied. It can only read; revoke it when you stop using it.
+        </p>
+    </div>
+
+    <div class="grid grid-cols-1 gap-6 max-w-4xl min-w-0">
+        {% if issued %}
+            {% set feed_url = url('app_feed_articles_json') ~ '?access_token=' ~ issued.token %}
+            <section class="card bg-base-100 border border-success shadow-sm" aria-labelledby="api-token-issued-title" data-api-token-issued>
+                <div class="card-body gap-3">
+                    <h2 id="api-token-issued-title" class="text-lg font-semibold">Token "{{ issued.name }}" created</h2>
+                    <p class="text-sm">Copy it now. It is shown only this once; only a hash of it is stored.</p>
+                    <div class="join w-full">
+                        <input id="api-token-value" type="text" readonly value="{{ issued.token }}" aria-label="New API token"
+                               class="input input-bordered join-item w-full min-w-0 h-11 lg:h-10 font-mono text-sm" data-api-token-value>
+                        <button type="button" class="btn join-item h-11 lg:h-10 min-h-0" data-copy="api-token-value">Copy</button>
+                    </div>
+                    <p class="text-sm font-medium mt-2">JSON Feed of your articles</p>
+                    <div class="join w-full">
+                        <input id="api-token-feed-url" type="text" readonly value="{{ feed_url }}" aria-label="Feed URL with the new token"
+                               class="input input-bordered join-item w-full min-w-0 h-11 lg:h-10 font-mono text-xs">
+                        <button type="button" class="btn join-item h-11 lg:h-10 min-h-0" data-copy="api-token-feed-url">Copy</button>
+                    </div>
+                    <p class="text-xs text-secondary">Add <code>&amp;category=&lt;slug&gt;</code> for one category and <code>&amp;limit=</code> for up to 100 articles. Clients that can send headers should use <code>Authorization: Bearer &lt;token&gt;</code> instead of the query string.</p>
+                </div>
+            </section>
+        {% endif %}
+
+        <section class="card bg-base-100 shadow-sm" aria-labelledby="api-token-add-title" data-api-token-add>
+            <div class="card-body gap-3">
+                <h2 id="api-token-add-title" class="text-lg font-semibold">New token</h2>
+                <form method="post" action="{{ path('app_api_tokens_create') }}" class="flex flex-col sm:flex-row sm:items-end gap-2" data-api-token-form>
+                    <input type="hidden" name="_token" value="{{ csrf_token('create_api_token') }}">
+                    <div class="flex flex-col gap-1 grow min-w-0">
+                        <label for="api-token-name" class="text-sm font-medium">Name</label>
+                        <input id="api-token-name" type="text" name="name" required maxlength="{{ nameMaxLength }}" placeholder="e.g. Glance dashboard"
+                               class="input input-bordered h-11 lg:h-10">
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm h-11 lg:h-10 min-h-0">Create token</button>
+                </form>
+            </div>
+        </section>
+
+        {% if tokens is empty %}
+            {% include 'components/_empty_state.html.twig' with {
+                message: 'No API tokens yet.',
+                hint: 'Create one above to read your articles from a feed reader or a dashboard.'
+            } %}
+        {% else %}
+            <div class="overflow-x-auto bg-base-100 rounded-box shadow-sm">
+                <table class="table table-stack" data-api-tokens>
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Token</th>
+                            <th>Created</th>
+                            <th>Last used</th>
+                            <th data-cell="actions"><span class="sr-only">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for token in tokens %}
+                            <tr data-api-token="{{ token.id }}">
+                                <td data-cell="primary" class="font-bold break-words">{{ token.name }}</td>
+                                <td data-label="Token" class="font-mono text-sm">{{ token.hint }}…</td>
+                                <td data-label="Created"><time datetime="{{ token.createdAt|date('c') }}" class="timeago">{{ token.createdAt|date('Y-m-d H:i') }}</time></td>
+                                <td data-label="Last used">
+                                    {% if token.lastUsedAt %}
+                                        <time datetime="{{ token.lastUsedAt|date('c') }}" class="timeago">{{ token.lastUsedAt|date('Y-m-d H:i') }}</time>
+                                    {% else %}
+                                        <span class="text-secondary">Never</span>
+                                    {% endif %}
+                                </td>
+                                <td data-cell="actions" class="whitespace-nowrap">
+                                    <button hx-post="{{ path('app_api_tokens_delete', {id: token.id}) }}"
+                                            hx-headers='{"X-CSRF-Token": "{{ csrf_token('delete_api_token') }}"}'
+                                            hx-confirm="Revoke the token &quot;{{ token.name }}&quot;? Readers that use it stop working."
+                                            hx-target="closest tr"
+                                            hx-swap="outerHTML swap:300ms"
+                                            class="btn btn-ghost btn-xs h-11 lg:h-6 min-h-0 px-3"
+                                            aria-label="Revoke {{ token.name }}">Revoke</button>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}

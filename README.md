@@ -40,6 +40,7 @@ Self-hosted, AI-enhanced RSS/Atom news aggregator built with Symfony 8 + Franken
 - **Score explanation tooltip** — hover to see scoring breakdown
 - **Article bookmarks** — save for later, persist per-user, filter dashboard
 - **Mute rules** — hide articles by keyword, source or category from feed, search and unread counts
+- **Outgoing feeds** — read your enriched articles as a JSON Feed (with summary, keywords, score and tone) from a feed reader or a dashboard, with a per-user read-only API token
 - **Deduplication** across sources (URL, title similarity, content fingerprint)
 - **Feed discovery** — paste the address of a website into the source form; "Check feed" lists the RSS and Atom feeds it links to (or finds at common addresses such as `/feed`)
 - **OPML import and export** — bulk source management with duplicate detection
@@ -361,6 +362,19 @@ The `⋯` menu on an article card mutes its source or category in one step: the 
 Below the rules, **Hidden in the last 7 days** lists the latest 50 articles your rules hid, each with the rule that hid it, so a keyword that catches more than you meant shows up.
 
 ![Articles hidden by mute rules](docs/screenshots/mute-rules-hidden.png)
+
+## Outgoing Feeds and API Tokens
+
+`/api-tokens` (sidebar: System → API tokens) issues read-only tokens. A token is shown once; only its SHA-256 hash is stored, and revoking it stops every reader that uses it. With a token, `GET /feeds/articles.json` returns your articles as a [JSON Feed 1.1](https://www.jsonfeed.org/version/1.1/), in the dashboard's order and with your mute rules applied. Each item carries the summary, the keywords as `tags` and an `_news_aggregator` object with source, category, score and sentiment.
+
+```bash
+curl -H "Authorization: Bearer na_…" "https://news.example/feeds/articles.json?category=tech&limit=10"
+# Feed readers that cannot send headers: https://news.example/feeds/articles.json?access_token=na_…
+```
+
+`?category=<slug>` limits the feed to one category and `?limit=` takes 1 to 100 articles (default 30). A token only opens `/feeds/`; it never signs in to the web interface.
+
+![API tokens](docs/screenshots/api-tokens.png)
 
 ## OPML Import & Export
 

@@ -29,6 +29,7 @@ final class NavigationExtensionTest extends TestCase
         yield 'digest log' => ['app_digests_log_view', false, 'digests'];
         yield 'notifications' => ['app_notifications', false, 'notifications'];
         yield 'mute rules' => ['app_mute_rules_delete', false, 'mute'];
+        yield 'api tokens' => ['app_api_tokens_create', false, 'tokens'];
         yield 'OPML import belongs to sources' => ['app_sources_import_opml', false, 'sources'];
         yield 'pipeline' => ['app_pipelines', false, 'pipeline'];
         yield 'ai stats' => ['app_ai_stats', false, 'ai'];

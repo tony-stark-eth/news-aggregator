@@ -33,6 +33,7 @@ final class MobileLayoutTest extends WebTestCase
         yield 'digests' => ['/digests', 'more'];
         yield 'notifications' => ['/notifications', 'more'];
         yield 'mute rules' => ['/mute-rules', 'more'];
+        yield 'api tokens' => ['/api-tokens', 'system'];
         yield 'search' => ['/search', 'more'];
     }
 
@@ -70,6 +71,7 @@ final class MobileLayoutTest extends WebTestCase
         yield 'ai stats' => ['/stats/ai'];
         yield 'pipelines' => ['/settings/pipelines'];
         yield 'mute rules' => ['/mute-rules'];
+        yield 'api tokens' => ['/api-tokens'];
     }
 
     #[DataProvider('provideTablePages')]

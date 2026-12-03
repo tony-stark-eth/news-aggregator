@@ -24,3 +24,4 @@ import './js/feed-discovery.js';
 import './js/alert-notifications.js';
 import './js/collapse-anchor.js';
 import './js/mute-from-card.js';
+import './js/copy-button.js';
