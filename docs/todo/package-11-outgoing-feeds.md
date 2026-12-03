@@ -26,10 +26,12 @@ as Glance or Homepage, without leaving their tools. Per-user API tokens are the 
   the Atom schema (RFC 4287 RELAX NG, `tests/Support/Schema/atom.rng`) in unit and functional tests.
 - One `ArticleFeedController` serves `{articles,bookmarks}.{json,atom}`, so `/feeds/bookmarks.json` came along.
 
-## Step 3: subscribe UI
+## Step 3: subscribe UI (done)
 
-- A "Subscribe" entry on the dashboard (current category) and on the bookmarks view that shows the feed URLs for a
-  chosen token; README section with a Glance widget snippet for the JSON feed.
+- A "Subscribe" menu in the dashboard toolbar (all articles, the current category, or the bookmarks view). Tokens
+  are stored as hashes, so "a chosen token" cannot fill in a URL: the menu issues a token named after the view
+  ("Feed: Tech") and shows its Atom and JSON URLs once. README: "Subscribe from the feed" and a Glance snippet
+  (`rss` widget for Atom, `custom-api` for the JSON Feed).
 
 ## Step 4: alerts and digests, wrap-up
 

@@ -41,7 +41,7 @@ Self-hosted, AI-enhanced RSS/Atom news aggregator built with Symfony 8 + Franken
 - **Score explanation tooltip** — hover to see scoring breakdown
 - **Article bookmarks** — save for later, persist per-user, filter dashboard
 - **Mute rules** — hide articles by keyword, source or category from feed, search and unread counts; mute a source or category from the article card (with Undo) and see what your rules hid in the last 7 days
-- **Outgoing feeds** — read your enriched articles (summary, keywords, score and tone) as Atom from any feed reader or as a JSON Feed from a dashboard, all articles, one category or your bookmarks, with a per-user read-only API token
+- **Outgoing feeds** — read your enriched articles (summary, keywords, score and tone) as Atom from any feed reader or as a JSON Feed from a dashboard, all articles, one category or your bookmarks, with a per-user read-only API token; **Subscribe** in the feed toolbar hands out the URLs of the view you are looking at
 - **Deduplication** across sources (URL, title similarity, content fingerprint)
 - **Feed discovery** — paste the address of a website into the source form; "Check feed" lists the RSS and Atom feeds it links to (or finds at common addresses such as `/feed`)
 - **OPML import and export** — bulk source management with duplicate detection
@@ -387,6 +387,49 @@ curl -H "Authorization: Bearer na_…" "https://news.example/feeds/articles.json
 `?category=<slug>` limits the feed to one category and `?limit=` takes 1 to 100 articles (default 30). A token only opens `/feeds/`; it never signs in to the web interface.
 
 ![API tokens](docs/screenshots/api-tokens.png)
+
+### Subscribe from the feed
+
+**Subscribe** in the feed toolbar offers the view you are looking at: all articles, the selected category or, with **Bookmarked**, your bookmarks (the unread and source filters have no feed). **Create a token and show the URLs** issues a token named after the view ("Feed: Tech") and shows its Atom and JSON URLs once, ready to copy. Existing tokens cannot fill in a URL, because only their hash is stored; revoke unused ones on `/api-tokens`.
+
+| ![Subscribe menu](docs/screenshots/feed-subscribe.png) | <img src="docs/screenshots/feed-subscribe-mobile.png" alt="Subscribe menu on a phone" width="220"> |
+|---|---|
+
+### Dashboards: Glance
+
+[Glance](https://github.com/glanceapp/glance) reads the Atom feed with its `rss` widget, or the JSON Feed with a `custom-api` widget that also shows source and category. Keep the token in an environment variable (`NEWS_AGGREGATOR_TOKEN`):
+
+```yaml
+- type: rss
+  title: News
+  style: detailed-list
+  feeds:
+    - url: https://news.example/feeds/articles.atom?category=tech
+      title: Tech
+      headers:
+        Authorization: Bearer ${NEWS_AGGREGATOR_TOKEN}
+
+- type: custom-api
+  title: Top news
+  cache: 15m
+  url: https://news.example/feeds/articles.json?limit=10
+  headers:
+    Authorization: Bearer ${NEWS_AGGREGATOR_TOKEN}
+  template: |
+    <ul class="list list-gap-10 collapsible-container" data-collapse-after="5">
+    {{ range .JSON.Array "items" }}
+      <li>
+        <a class="size-title-dynamic color-primary-if-not-visited" href="{{ .String "url" }}">{{ .String "title" }}</a>
+        <ul class="list-horizontal-text">
+          <li>{{ .String "_news_aggregator.source" }}</li>
+          <li>{{ .String "_news_aggregator.category" }}</li>
+        </ul>
+      </li>
+    {{ end }}
+    </ul>
+```
+
+Homepage and other dashboards that read RSS or JSON work the same way: a feed URL with `?access_token=` or the `Authorization` header.
 
 ## OPML Import & Export
 

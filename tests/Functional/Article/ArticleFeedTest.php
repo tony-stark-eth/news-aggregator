@@ -169,6 +169,53 @@ final class ArticleFeedTest extends WebTestCase
         self::assertResponseStatusCodeSame(404);
     }
 
+    public function testSubscribeOnTheDashboardIssuesATokenForTheCategoryFeed(): void
+    {
+        $this->client->loginUser($this->user);
+        $crawler = $this->client->request('GET', '/?category=atom-feed');
+        self::assertResponseIsSuccessful();
+        $button = $crawler->filter('[data-subscribe] [data-subscribe-create]');
+        self::assertSelectorTextContains('[data-subscribe]', 'Read category "atom-feed" in a feed reader');
+        /** @var array{feed: string, category: string} $values */
+        $values = json_decode((string) $button->attr('hx-vals'), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertSame([
+            'feed' => 'articles',
+            'category' => 'atom-feed',
+        ], $values);
+        /** @var array{'X-CSRF-Token': string} $headers */
+        $headers = json_decode((string) $button->attr('hx-headers'), true, flags: \JSON_THROW_ON_ERROR);
+
+        $crawler = $this->client->request('POST', (string) $button->attr('hx-post'), $values, server: [
+            'HTTP_HX_REQUEST' => 'true',
+            'HTTP_X_CSRF_TOKEN' => $headers['X-CSRF-Token'],
+        ]);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('[data-subscribe-issued]', 'Token "Feed: Atom Feed" created');
+        $atomUrl = (string) $crawler->filter('#subscribe-atom-url')->attr('value');
+        self::assertStringStartsWith('http://localhost/feeds/articles.atom?category=atom-feed&access_token=na_', $atomUrl);
+        self::assertStringStartsWith('http://localhost/feeds/articles.json?category=atom-feed&access_token=na_', (string) $crawler->filter('#subscribe-json-url')->attr('value'));
+
+        $this->client->getCookieJar()->clear();
+        $this->client->request('GET', $atomUrl);
+        self::assertResponseIsSuccessful();
+        self::assertSame(['Atom & feed <article>'], $this->values($this->xpath((string) $this->client->getResponse()->getContent()), '//a:entry/a:title'));
+
+        $tokens = self::getContainer()->get(ApiTokenRepositoryInterface::class);
+        parse_str((string) parse_url($atomUrl, \PHP_URL_QUERY), $query);
+        $issued = $tokens->findOneByToken(\is_string($query['access_token'] ?? null) ? $query['access_token'] : '');
+        self::assertInstanceOf(ApiToken::class, $issued);
+        $tokens->remove($issued, flush: true);
+    }
+
+    public function testTheBookmarkViewSubscribesToTheBookmarks(): void
+    {
+        $this->client->loginUser($this->user);
+        $crawler = $this->client->request('GET', '/?bookmarkedOnly=1&category=atom-feed');
+
+        self::assertSelectorTextContains('[data-subscribe]', 'Read your bookmarks');
+        self::assertSame('{"feed":"bookmarks","category":""}', $crawler->filter('[data-subscribe-create]')->attr('hx-vals'));
+    }
+
     private function xpath(string $xml): \DOMXPath
     {
         self::assertNotSame('', $xml);
