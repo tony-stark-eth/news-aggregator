@@ -2,8 +2,9 @@
     Article card (docs/ux/audit-2026-12.md, UX-08 to UX-11). Expects: article (Article entity), readArticleIds
     (optional array<int, true>), bookmarkedArticleIds (optional array<int, true>).
 
-    Anatomy: source and time line, title, summary (3 lines), up to three keywords, then a footer with the tone and
-    score chips, the reader button, the bookmark and an overflow menu (mute source or category). Unread cards have a dot and a bold title; read cards keep their
+    Anatomy: source and time line, title, summary (3 lines), up to three keywords, then a footer with the story badge
+    ("N sources", data-card-cluster, when other sources report the same story; not a link until the story page), the
+    tone and score chips, the reader button, the bookmark and an overflow menu (mute source or category). Unread cards have a dot and a bold title; read cards keep their
     contrast (app.css). assets/ts/article-reader.ts opens the reader inline or, from 1280px, in the reader pane;
     assets/ts/mercure-updates.ts and language-selector.ts find the parts by their data attributes.
 #}
@@ -59,6 +60,14 @@
         {% endif %}
 
         <div class="article-card-footer mt-2 flex items-center gap-2" data-card-footer>
+            {% set story = article.cluster %}
+            {% if story and story.sourceCount > 1 %}
+                <span class="inline-flex items-center gap-1 h-6 px-2 rounded-full border border-base-300 text-xs text-secondary whitespace-nowrap"
+                      title="{{ story.sourceCount }} sources report this story" data-card-cluster="{{ story.id }}">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" class="w-3.5 h-3.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h9a1 1 0 011 1v8a1 1 0 01-1 1H4a1 1 0 01-1-1V8a1 1 0 011-1zM7 4h9a1 1 0 011 1v8"/></svg>
+                    <span class="font-mono text-base-content">{{ story.sourceCount }}</span> sources
+                </span>
+            {% endif %}
             {% if tone %}
                 <span class="inline-flex items-center gap-1 h-6 px-2 rounded-full border text-xs font-medium whitespace-nowrap {{ tone.positive ? 'border-success text-success' : 'border-warning text-warning' }}"
                       title="Tone of the article, from −1 (tense) to +1 (upbeat)" data-card-tone>

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\User\Repository;
 
+use App\Article\Cluster\StoryClusterCondition;
+use App\Article\Cluster\StoryFilter;
 use App\Article\Entity\Article;
 use App\User\Entity\User;
 use App\User\Entity\UserArticleRead;
@@ -80,6 +82,8 @@ final class UserArticleReadRepository extends ServiceEntityRepository implements
     public function countUnreadByCategory(User $user): array
     {
         $em = $this->getEntityManager();
+        // Stories count once: an unread, unmuted earlier member stands for the story
+        $stories = StoryFilter::none()->unreadFor('user')->notMutedFor('user');
 
         // Total unread
         $totalDql = $em->createQueryBuilder()
@@ -87,6 +91,7 @@ final class UserArticleReadRepository extends ServiceEntityRepository implements
             ->from(Article::class, 'a')
             ->where('a.id NOT IN (SELECT IDENTITY(r.article) FROM ' . UserArticleRead::class . ' r WHERE r.user = :user)')
             ->andWhere(MuteRuleRepository::notMutedCondition('a', 'user'))
+            ->andWhere(StoryClusterCondition::representative('a', $stories))
             ->setParameter('user', $user)
             ->getQuery()
             ->getSingleScalarResult();
@@ -99,6 +104,7 @@ final class UserArticleReadRepository extends ServiceEntityRepository implements
             ->join('a.category', 'c')
             ->where('a.id NOT IN (SELECT IDENTITY(r2.article) FROM ' . UserArticleRead::class . ' r2 WHERE r2.user = :user)')
             ->andWhere(MuteRuleRepository::notMutedCondition('a', 'user'))
+            ->andWhere(StoryClusterCondition::representative('a', $stories->sameCategoryAsList()))
             ->setParameter('user', $user)
             ->groupBy('c.slug')
             ->getQuery()

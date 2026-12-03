@@ -21,6 +21,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'idx_article_sentiment_score', columns: ['sentiment_score'])]
 #[ORM\Index(name: 'idx_article_embedding_model', columns: ['embedding_model'])]
 #[ORM\Index(name: 'idx_article_enriched_at', columns: ['enriched_at'])]
+#[ORM\Index(name: 'idx_article_cluster', columns: ['cluster_id'])]
 class Article
 {
     #[ORM\Id]
@@ -59,6 +60,13 @@ class Article
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: true)]
     private ?Category $category = null;
+
+    /**
+     * Set by the story clusterer through bulk updates (App\Article\Cluster), so there is no setter.
+     */
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?StoryCluster $cluster = null;
 
     #[ORM\Column(length: 20, nullable: true, enumType: EnrichmentMethod::class)]
     private ?EnrichmentMethod $enrichmentMethod = null;
@@ -237,6 +245,11 @@ class Article
     public function setCategory(?Category $category): void
     {
         $this->category = $category;
+    }
+
+    public function getCluster(): ?StoryCluster
+    {
+        return $this->cluster;
     }
 
     public function getEnrichmentMethod(): ?EnrichmentMethod

@@ -1,0 +1,214 @@
+# Package 15: Story clusters, coverage comparison and daily briefing
+
+The owner approved this on 2026-12-03. It covers items 7 (story clusters and coverage view) and 8 (daily briefing) of
+section 4.3 in `docs/research/competitor-analysis-2026-12.md`, plus the sequencing note in 4.5: keep duplicates
+instead of dropping them. Kagi News showed the demand (942 HN points) and Meridian drew 2.4k stars for the idea alone.
+No self-hosted reader offers working story clusters over the user's own feeds. Today `DeduplicationService` drops a
+new item when its URL, content fingerprint or title (`similar_text` ≥ 0.85 against the last 1000 titles, any source)
+matches an existing article. So the app loses exactly the signal a story view needs: which other outlets covered the
+same event. The owner's requirement: **rule-based first, AI only as enhancement.** Clusters, the coverage view and the
+briefing must work fully without an API key.
+
+## Decisions
+
+- **Data model.** New entity `App\Article\Entity\StoryCluster`, table `story_cluster`, with these columns: `id`,
+  `first_seen_at`, `last_seen_at`, `article_count`, `source_count` (denormalised for badges and ranking),
+  `coverage_text` (JSON, AI, nullable), `coverage_source_count` (sources when the AI text was written),
+  `coverage_requested_at`. `article.cluster_id` is a nullable FK with `ON DELETE SET NULL` and an index. The `article`
+  migration is written by hand, because the `vector` column breaks `doctrine:migrations:diff`. Single articles stay
+  unclustered (`cluster_id` NULL); a cluster is created only when a second member arrives, so the table stays small.
+  Clusters live in the Article context (`App\Article\Cluster\`), because deduplication is there and a separate context
+  would create a cycle with `FetchSourceHandler`.
+- **What stays a duplicate.** The same URL (unique column), or the **same source** with the same fingerprint or a
+  title `similar_text` ≥ 0.85. That second case covers an outlet that reposts with a new URL. The title scan only
+  looks at that source's last 200 titles instead of 1000 titles from all sources. An item from **another source** that
+  matched before is now stored and attached to the story. The duplicates dropped before this change were never stored
+  and cannot come back, so clusters start at the deploy. `app:cluster-articles --since=7d` runs the rules over the
+  articles already in the database, so the views are not empty on day one (the standalone seed runs it too).
+  `AiDeduplicationService` is a placeholder that never calls a model. It is removed.
+- **Rule-based similarity.** `StoryTokenizer` builds the tokens from the title plus the rule-based keywords:
+  1. `mb_strtolower`, then split on `[^\p{L}\p{N}]+`.
+  2. Drop tokens shorter than 3 characters (numbers with 2 or more digits stay) and stop words. The stop words come
+     from one shared EN/DE/FR list, `App\Shared\Text\StopWords`, which replaces the two lists in Enrichment.
+  3. Cut each token to 6 characters as a cheap stem ("elections" becomes "electi", "Wahlen" becomes "wahlen").
+  4. Accents are not stripped: no `Normalizer`, because the standalone app's trimmed ICU data might not include it.
+
+  `StorySimilarity` scores two articles:
+  - The same fingerprint from another source counts as a match (wire copy).
+  - Otherwise the Dice coefficient `2|A∩B| / (|A|+|B|)` must be ≥ 0.5, with at least 3 shared tokens, at least 2 of
+    them from the titles (keywords alone never decide).
+
+  Candidates are articles whose `COALESCE(published_at, fetched_at)` is within 48 h of the new article. The new
+  article joins the cluster of its best match. Two limits stop slow drift into ongoing topics: a cluster takes no
+  members once its `first_seen_at` is older than 7 days, and the new article must share at least 2 title tokens with
+  the cluster's first member. If the matches lie in two clusters (two workers raced), the newer cluster is merged into
+  the older one. The thresholds are constants tuned on `tests/Fixtures/Cluster/story-pairs.php`: about 80 labelled
+  EN/DE headline pairs, including hard negatives (same person but a different event, sports results, recurring
+  columns). A test requires precision ≥ 0.95 and recall ≥ 0.6, because a wrong merge is worse than a missed one.
+- **When clustering runs.** Synchronously in Phase 1, inside `FetchSourceHandler` and before `ArticleCreated`, so a
+  story never shows up as a second card and then collapses. The cost is one DQL query per fetch: id, title, keywords,
+  fingerprint, source and cluster of at most 3000 articles from the last 48 h. These are tokenised once per handler
+  call into an in-memory set with an inverted token index, and new articles are added to the set as they are stored.
+  There are no AI calls and no new embedding calls.
+- **Embeddings refine, never required.** `StoryClusterRefiner` runs in `GenerateEmbeddingHandler` after it stores a
+  vector. It uses only vectors whose `embedding_model` is the configured one. Cosine similarity is computed in PHP from
+  the TEXT column against the candidates in the window that have such a vector, so there is no pgvector query and it
+  works the same on SQLite.
+  - Join: cosine ≥ 0.88 joins the best match's cluster, or forms one with an unclustered article. No shared tokens are
+    needed, so cross-language coverage clusters.
+  - Detach: a member that joined by title rules (not by fingerprint) leaves its cluster if its cosine is below 0.5 to
+    the first member and below 0.6 to every other member.
+
+  Without a key or without vectors, nothing happens and the rule result stands.
+- **Which card stands for a story.** `StoryClusterCondition::representative('a', ...)` is a DQL condition:
+  `a.cluster IS NULL OR NOT EXISTS` an earlier member (lower id) of the same cluster that passes the same filters as
+  the list (mute rules through `MuteRuleRepository::notMutedCondition` on the inner alias, unread, category). A muted
+  source therefore never hides a story that others cover. A story that gains a new source shows again under "Unread"
+  with the new member as its card.
+
+  The condition applies to `findPaginated` (dashboard, outgoing feeds, MCP `latest_articles`),
+  `countUnreadByCategory` and the digest selection. The source filter shows every article of that source. The reader
+  API keeps every member: a feed in a reader app should list all of its items.
+- **UI.**
+  - On the card: a badge "N sources" (`data-card-cluster`) that links to the story.
+  - Story page `/stories/{id}` (also opened in `#reader-pane`) with the coverage comparison.
+  - Opening a story card in the web app marks every visible member read. API writes (Fever, Google Reader, MCP) stay
+    per item.
+  - A new member updates the badge through Mercure (topic `story-updated`) instead of adding to the "new articles"
+    banner.
+  - New pages need entries in `NavigationExtension::activeItem()` and in the shortcuts dialog.
+- **Coverage without AI.** For each member:
+  - source, time relative to the first report ("first", "+2 h")
+  - tone chip (`sentimentScore`) and the cluster's sentiment spread (min, max, mean)
+  - headline in the display language, with the original when translated
+  - rule-based summary
+  - "same text as X" when the fingerprints are equal
+  - "stresses": keywords no other member has, as a set difference
+
+  **With AI**, `AiCoverageComparison` decorates `RuleBasedCoverageComparison` (Enrichment context, the usual pattern).
+  It makes one call per cluster and returns JSON `{overview, sources: [{article_id, stresses, omits}]}`, which passes
+  a quality gate (every id known, length limits) and is stored in `coverage_text`.
+- **Briefing extends Digest, no parallel feature.** `DigestConfig::$kind` is `digest` (as today) or `briefing`.
+  Scheduling, logs, retention, the Atom feed, notification delivery and MCP `latest_digest` are already there.
+  - **Selection.** Stories since the last run (24 h on the first run), ranked by `source_count` and then the best
+    member score. Sections are "Top stories" (2 or more sources, at most 5) and one section per category (at most 3
+    each). The total is capped by `articleLimit`.
+  - **Mute rules.** Briefings apply them, as a reading surface. Plain digests keep ignoring them, as documented.
+  - **Stored log.** `DigestLog` gets `stories` (JSON snapshot: title, sources, article ids, section, text), so the
+    archive still renders after article retention has removed the articles. It shows titles without links then.
+  - **Text.** The AI writes one paragraph per story with `[n]` citations mapped to article ids. Without AI, the text is
+    the title, "Covered by A, B, C" and the first member's rule-based summary.
+  - **Plain digests change too.** They now list one line per story with "+N sources". Otherwise the kept duplicates
+    would repeat a story. This is the one visible change to an existing feature.
+- **MCP, feeds, reader API.**
+  - New MCP read tool `get_story` (article id or story id → members, sources, times, sentiment, coverage text).
+  - `latest_articles` and `get_article` return `story_id` and `source_count`.
+  - `latest_digest` gets an optional `kind`.
+  - Outgoing feeds collapse through the representative condition and carry `na:sources`.
+  - Fever and Google Reader stay unchanged (per-feed items).
+  - Chat (`ArticleSearchTool`) keeps only the best member per story so the context is not filled with copies.
+- **Alerts.** `ArticleCreatedSubscriber` skips a rule that an earlier member of the same cluster already matched, so
+  one story raises one alert. A member that joins later through embeddings may still have alerted; that is accepted.
+- **Retention.** `app:cleanup` calls `StoryClusterRepository::pruneAfterArticleRemoval()` after
+  `ExpiredArticleRemover`. One DQL update recomputes the counts. Clusters with fewer than 2 members get their last
+  member detached and are deleted. Briefing logs follow `RETENTION_LOGS` like every `DigestLog`.
+- **Standalone app.** The schema comes from the mapping (`doctrine:schema:create`). All queries are DQL, cosine runs in
+  PHP and no ICU normalisation is used. The new pages are covered by `node-poc.mjs --crawl`. The bundle builds without
+  a key, so the rule path is what it ships.
+- **AI cost.**
+  - Clustering: 0 calls.
+  - Coverage text: only for clusters with 3 or more sources and `last_seen_at` within 24 h. It is written again only
+    when a cluster has gained 2 or more sources since the last text, at most 3 times per cluster. Daily cap
+    `COVERAGE_DAILY_LIMIT` (Settings UI, default 40).
+  - Briefing: 1 call per briefing.
+  - Estimate with about 60 sources: 20–40 calls per day.
+  - Coverage jobs go through `ai.platform.app` on `async_background`, so they never count toward the enrich queue
+    depth or push enrichment onto the paid model.
+
+## Steps
+
+1. **Clusters, rule-based** — `StoryCluster`, the hand-written migration (table, `article.cluster_id`, index),
+   `StopWords`, `StoryTokenizer`, `StorySimilarity`, `StoryClustererInterface` plus `RuleBasedStoryClusterer` in
+   Phase 1 (deduplication unchanged for now), the merge rule, the representative condition in every list above, the
+   "N sources" badge, `app:cluster-articles` (rules only) and pruning in `app:cleanup`.
+   Tests:
+   - unit tests for tokenizer and similarity, including the fixture with precision ≥ 0.95 and recall ≥ 0.6
+   - integration: two near-duplicates from two sources share a cluster; a muted lead does not hide the story; unread
+     counts count stories; pruning removes a cluster with one member left
+   - screenshot of a clustered card
+
+   Docs (README, CLAUDE.md, CHANGELOG) go with this step and with each step after it.
+
+   **Done as:** `StoryCluster` in `App\Article\Entity` (the Doctrine mapping lists that directory; the services are in
+   `App\Article\Cluster\`), with the coverage columns already, so step 5 needs no migration. Tokens use the title as
+   the feed delivered it (`title_original` after translation), so phase 1 and the backfill compare the same text.
+   Additions to the rules, all for precision (coordinator decision: a wrong merge is worse than a miss, recall comes
+   back in step 4):
+   - A lead of up to three words before the first colon is a rubric ("Ukraine-Krieg:"); one shared title word must lie
+     outside it. A few German filler words joined the stop words.
+   - Entity conflict: entity tokens come from the title as written (acronyms, camel case, numbers with two or more
+     digits, capitalised words; in a German title, detected by umlauts or common German words, not the capital at the
+     start, after a colon or full stop or in quotes, elsewhere it counts). When each title has an entity the other
+     article does not mention, the pair does not match; in German titles only when they share at most two entities.
+     No Dice bar overrides it: template negatives ("Russische Drohnen greifen Kiew/Odessa an") reach Dice 0.8.
+   - Drift: a new member must match the story's first member (same rules, any source). Matching two other members
+     was tried and dropped: CNBC's Buffett investing features matched several members and stayed in the story.
+   - `MIN_DICE` 0.4. On the fixture (96 pairs: 40 same story, 56 different, incl. 19 written hard negatives:
+     template headlines, city pairs, same team with another opponent, same company with another product): precision
+     1.0, recall 0.525; `StorySimilarityFixtureTest` guards 1.0 and 0.5. English titles that open with different
+     capitalised words ("Investor …" / "Billionaire …") no longer match; German pairs whose common nouns differ miss too.
+
+   A match in an existing story wins over a better unclustered match. The badge is not a link yet (step 3). The
+   unread list collapses too; the bookmarks keep every article. `app:cleanup` prunes through
+   `ExpiredArticleRemoverInterface::pruneStories()`, because `App\Shared` may not depend on `App\Article`. Dev
+   database, 7 days, 2688 articles: 99 stories, 271 articles in them. The Buffett story keeps 22 death reports, the
+   investing features left it; Kiev/Kharkiv and Pistorius/air defence are gone; the Huang affair splits into three
+   (English testimony, German coverage, the lawyer); Sachsen-Anhalt still gathers 8 election articles (one topic, not
+   one event); one wrong pair seen (Le Monde's Buffett obituary with a MarketWatch finance column).
+
+2. **Keep duplicates** — the deduplication described above (another source gets stored and linked, the same source
+   gets dropped), `AiDeduplicationService` removed, alerts skip matches already made for the story, the Mercure
+   `story-updated` event updates the badge, chat keeps one member per story.
+   Tests:
+   - integration: the same feed item from two sources gives two articles and one cluster; a repost by the same source
+     is still dropped; one alert per story
+   - functional test of the badge update
+3. **Coverage view and story read state** — `/stories/{id}` and the reader pane, `RuleBasedCoverageComparison`
+   (timeline, sentiment spread, headlines with originals, wire-copy marker, unique keywords), "Mark story read",
+   opening a card marks all members read, navigation and shortcut entries, `MobileLayoutTest` rows.
+   Tests:
+   - unit tests for the comparison
+   - functional tests for the page and the read cascade
+   - screenshots in desktop, mobile, light and dark
+4. **Embedding refinement** — `StoryClusterRefiner` in `GenerateEmbeddingHandler` (PHP cosine, join and detach rules,
+   only the configured model), `app:cluster-articles` also uses vectors.
+   Tests:
+   - unit tests with fixture vectors: join across languages, detach a false title match, ignore another model's vector
+   - integration test that nothing changes without vectors
+5. **AI coverage comparison** — `AiCoverageComparison` decorator plus quality gate, `app:compare-coverage` in the
+   maintenance schedule every 10 minutes (`--max-queue-depth`, marks `coverage_requested_at` before dispatching like
+   #253, daily cap), `CompareCoverageMessage` on `async_background`, the "stresses / leaves out" panel on the story
+   page, a `COVERAGE_DAILY_LIMIT` setting.
+   Tests:
+   - unit tests for the gate and the fallback when the model fails
+   - integration: no job is queued without a key; the cap holds; regeneration only after +2 sources
+6. **Daily briefing** — `DigestConfig::$kind` and `DigestLog::$stories` (migration), story-based selection with
+   sections and mute rules, AI text with citations and the rule-based text, plain digests grouped by story,
+   `/briefing` (latest briefing plus archive, "Set up daily briefing" creates a config: daily 07:00, all categories,
+   15 stories), a navigation entry.
+   Tests:
+   - integration test of section assembly with and without AI, mute rules applied, archive after article retention
+   - screenshots of the briefing and the archive
+7. **MCP, feeds and wrap-up** — `get_story`, the new fields on `latest_articles` and `get_article`, `kind` on
+   `latest_digest`, `na:sources` in the Atom and JSON feeds (`AtomSchema` still valid), `docs/mcp.md` session,
+   PITCH row, README feature audit.
+   Tests: `McpServerTest` cases for `get_story`; a feed schema test.
+
+## Out of scope
+
+- A coverage bonus in `ScoringService`: it would change the ranking of every list and the score tooltip, so it needs
+  an owner decision and gets its own issue.
+- Email delivery of the briefing (the Notifier transport stays the delivery path), audio briefings.
+- Story grouping in search results and in reader apps (virtual "stories" labels).
+- Hand edits to clusters (split or merge in the UI), story-level bookmarks.
+- Recovering the duplicates dropped before step 2.

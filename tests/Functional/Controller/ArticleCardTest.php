@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Tests\Functional\Controller;
 
 use App\Article\Entity\Article;
+use App\Article\Entity\StoryCluster;
+use App\Article\Repository\StoryClusterRepositoryInterface;
 use App\Shared\Entity\Category;
 use App\Source\Entity\Source;
 use App\User\Entity\User;
@@ -88,6 +90,27 @@ final class ArticleCardTest extends WebTestCase
         self::assertCount(0, $card->filter('[data-card-tone]'));
         self::assertCount(0, $card->filter('[data-reader-open]'));
         self::assertStringContainsString('Source', $card->filter('a.article-link.btn')->text());
+    }
+
+    public function testACardOfAStoryNamesTheNumberOfSources(): void
+    {
+        $source = $this->source();
+        $article = $this->article($source, 'Story told by three outlets', null);
+        $others = [$this->article($this->source(), 'The same story elsewhere', null), $this->article($this->source(), 'And a third time', null)];
+        $single = $this->article($source, 'A story nobody else has', null);
+        $stories = self::getContainer()->get(StoryClusterRepositoryInterface::class);
+        $cluster = new StoryCluster(new \DateTimeImmutable('-1 hour'), new \DateTimeImmutable());
+        $stories->save($cluster);
+        $stories->attach($cluster, array_map(static fn (Article $member): int => (int) $member->getId(), [$article, ...$others]));
+        $this->em->clear();
+
+        $crawler = $this->client->request('GET', '/?source=' . (int) $source->getId());
+
+        $badge = $crawler->filter(sprintf('[data-article-card][data-article-id="%d"] [data-card-cluster]', (int) $article->getId()));
+        self::assertCount(1, $badge);
+        self::assertSame((string) $cluster->getId(), $badge->attr('data-card-cluster'));
+        self::assertSame('3 sources', $this->squish($badge->text()));
+        self::assertCount(0, $crawler->filter(sprintf('[data-article-card][data-article-id="%d"] [data-card-cluster]', (int) $single->getId())));
     }
 
     public function testDashboardHasTheMoodControlTheReaderPaneAndTheNewArticlesPill(): void

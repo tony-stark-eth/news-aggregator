@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Article\Repository;
 
+use App\Article\Cluster\StoryClusterCondition;
+use App\Article\Cluster\StoryFilter;
 use App\Article\Entity\Article;
 use App\Article\ValueObject\EnrichmentThroughput;
 use App\Shared\ValueObject\EnrichmentMethod;
@@ -85,15 +87,21 @@ final class ArticleRepository extends ServiceEntityRepository implements Article
             $qb->orderBy('a.score', 'DESC');
         }
 
+        $stories = StoryFilter::none();
         if ($since instanceof \DateTimeImmutable) {
             $qb->andWhere('a.fetchedAt > :since')
                 ->setParameter('since', $since);
+            $stories = $stories->fetchedAfter('since');
         }
 
         if ($categorySlugs !== []) {
             $qb->andWhere('c.slug IN (:cats)')
                 ->setParameter('cats', $categorySlugs);
+            $stories = $stories->inCategories('cats');
         }
+
+        // One article per story
+        $qb->andWhere(StoryClusterCondition::representative('a', $stories));
 
         /** @var list<Article> */
         return $qb->getQuery()->getResult();
@@ -158,15 +166,18 @@ final class ArticleRepository extends ServiceEntityRepository implements Article
     public function findPaginated(?string $categorySlug, ?User $unreadForUser, int $page, int $limit, ?int $sourceId = null, ?User $bookmarkedForUser = null, ?int $sentimentSlider = null, ?User $mutedFor = null): array
     {
         $qb = $this->createQueryBuilder('a')
+            ->addSelect('sc')
             ->leftJoin('a.category', 'c')
             ->leftJoin('a.source', 's')
+            ->leftJoin('a.cluster', 'sc')
             ->setFirstResult(($page - 1) * $limit)
             ->setMaxResults($limit);
 
-        $this->applySentimentOrdering($qb, $sentimentSlider);
+        $stories = $this->applySentimentOrdering($qb, $sentimentSlider, StoryFilter::none());
 
         if ($categorySlug !== null && $categorySlug !== '') {
             $qb->andWhere('c.slug = :cat')->setParameter('cat', $categorySlug);
+            $stories = $stories->inCategory('cat');
         }
 
         if ($sourceId !== null) {
@@ -184,6 +195,7 @@ final class ArticleRepository extends ServiceEntityRepository implements Article
 
             $qb->andWhere($qb->expr()->not($qb->expr()->exists($sub)))
                 ->setParameter('currentUser', $unreadForUser);
+            $stories = $stories->unreadFor('currentUser');
         }
 
         if ($bookmarkedForUser instanceof User) {
@@ -199,7 +211,15 @@ final class ArticleRepository extends ServiceEntityRepository implements Article
                 ->setParameter('bookmarkUser', $bookmarkedForUser);
         }
 
-        $this->excludeMuted($qb, $mutedFor);
+        if ($mutedFor instanceof User) {
+            $this->excludeMuted($qb, $mutedFor);
+            $stories = $stories->notMutedFor('muteUser');
+        }
+
+        // One card per story; a source's own list and the bookmarks show every article
+        if ($sourceId === null && ! $bookmarkedForUser instanceof User) {
+            $qb->andWhere(StoryClusterCondition::representative('a', $stories));
+        }
 
         /** @var list<Article> */
         return $qb->getQuery()->getResult();
@@ -593,13 +613,16 @@ final class ArticleRepository extends ServiceEntityRepository implements Article
             ->execute();
     }
 
-    private function applySentimentOrdering(QueryBuilder $qb, ?int $sentimentSlider): void
+    /**
+     * Returns $stories with the sentiment filter, when the slider sets one.
+     */
+    private function applySentimentOrdering(QueryBuilder $qb, ?int $sentimentSlider, StoryFilter $stories): StoryFilter
     {
         if ($sentimentSlider === null || $sentimentSlider === 0) {
             $qb->orderBy('CASE WHEN a.publishedAt IS NOT NULL THEN a.publishedAt ELSE a.fetchedAt END', 'DESC')
                 ->addOrderBy('a.score', 'DESC');
 
-            return;
+            return $stories;
         }
 
         $sliderFactor = $sentimentSlider / 10.0;
@@ -609,9 +632,11 @@ final class ArticleRepository extends ServiceEntityRepository implements Article
             if ($sentimentSlider > 0) {
                 $qb->andWhere('a.sentimentScore IS NULL OR a.sentimentScore >= :sentimentThreshold')
                     ->setParameter('sentimentThreshold', -0.3);
+                $stories = $stories->sentimentAtLeast('sentimentThreshold');
             } else {
                 $qb->andWhere('a.sentimentScore IS NULL OR a.sentimentScore <= :sentimentThreshold')
                     ->setParameter('sentimentThreshold', 0.3);
+                $stories = $stories->sentimentAtMost('sentimentThreshold');
             }
         }
 
@@ -621,6 +646,8 @@ final class ArticleRepository extends ServiceEntityRepository implements Article
             ->orderBy('sentimentBoost', 'DESC')
             ->addOrderBy('CASE WHEN a.publishedAt IS NOT NULL THEN a.publishedAt ELSE a.fetchedAt END', 'DESC')
             ->addOrderBy('a.score', 'DESC');
+
+        return $stories;
     }
 
     private function excludeMuted(QueryBuilder $qb, ?User $mutedFor): void

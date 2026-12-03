@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Article\MessageHandler;
 
+use App\Article\Cluster\StoryArticle;
+use App\Article\Cluster\StoryCandidateSet;
+use App\Article\Cluster\StoryClustererInterface;
 use App\Article\Entity\Article;
 use App\Article\Event\ArticleCreated;
 use App\Article\Message\EnrichArticleMessage;
@@ -49,6 +52,7 @@ final readonly class FetchSourceHandler
         private ClockInterface $clock,
         private LoggerInterface $logger,
         private AiAvailabilityInterface $aiAvailability,
+        private StoryClustererInterface $clusterer,
         #[Autowire('%env(bool:FULL_TEXT_FETCH_ENABLED)%')]
         private bool $fullTextEnabled = true,
     ) {
@@ -93,6 +97,8 @@ final readonly class FetchSourceHandler
     {
         $persisted = 0;
         $newArticles = [];
+        // Loaded with the first new article, then shared by all articles of this fetch
+        $stories = $this->clusterer->recentCandidates();
 
         foreach ($items as $item) {
             $sanitizedUrl = Url::sanitize($item->url);
@@ -109,12 +115,29 @@ final readonly class FetchSourceHandler
 
             $source = $itemResult->source;
             if ($itemResult->article instanceof Article) {
+                $this->addToStory($itemResult->article, $stories);
                 $newArticles[] = $itemResult->article;
                 $persisted++;
             }
         }
 
         return new FetchResult($persisted, new ArticleCollection($newArticles), $source);
+    }
+
+    /**
+     * Before ArticleCreated, so a story never shows up as a second card first. Clustering is an extra: when it
+     * fails, the article stays single.
+     */
+    private function addToStory(Article $article, StoryCandidateSet $stories): void
+    {
+        try {
+            $this->clusterer->cluster(StoryArticle::fromArticle($article), $stories);
+        } catch (\Throwable $e) {
+            $this->logger->warning('Story clustering failed for article {id}: {error}', [
+                'id' => $article->getId(),
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     private function fingerprintOf(FeedItem $item): ?string

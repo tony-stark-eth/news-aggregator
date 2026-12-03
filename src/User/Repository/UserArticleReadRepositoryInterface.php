@@ -24,7 +24,8 @@ interface UserArticleReadRepositoryInterface
     public function remove(UserArticleRead $read, bool $flush = false): void;
 
     /**
-     * Count unread articles per category for a user, without the articles the mute rules of the user hide.
+     * Count unread stories per category for a user (a story with several unread members counts once), without the
+     * articles the mute rules of the user hide.
      *
      * @return array{total: int, categories: array<string, int>}
      */

@@ -1,0 +1,50 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Article\Repository;
+
+use App\Article\Cluster\StoryArticle;
+use App\Article\Cluster\StoryLead;
+use App\Article\Entity\StoryCluster;
+
+interface StoryClusterRepositoryInterface
+{
+    public function findById(int $id): ?StoryCluster;
+
+    /**
+     * The newest $limit articles published (or, without a date, fetched) since $since, newest first.
+     *
+     * @return list<StoryArticle>
+     */
+    public function findStoryArticles(\DateTimeImmutable $since, int $limit): array;
+
+    /**
+     * The cluster's start and its first member (lowest id).
+     */
+    public function findLead(int $clusterId): ?StoryLead;
+
+    /**
+     * Stores a new cluster, so that it has an id.
+     */
+    public function save(StoryCluster $cluster): void;
+
+    /**
+     * Puts the articles into the cluster and stores its new counts.
+     *
+     * @param list<int> $articleIds
+     */
+    public function attach(StoryCluster $cluster, array $articleIds): void;
+
+    /**
+     * Moves every member of $from into $into and deletes $from. The caller attaches again afterwards, which updates
+     * the counts of $into.
+     */
+    public function merge(StoryCluster $from, StoryCluster $into): void;
+
+    /**
+     * After articles were deleted: recomputes the counts, detaches the last member of clusters with fewer than two
+     * members left and deletes those clusters. Returns the number of deleted clusters.
+     */
+    public function pruneAfterArticleRemoval(): int;
+}

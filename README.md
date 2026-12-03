@@ -69,6 +69,7 @@ Want AI summaries, chat and alerts around the clock, for several devices? Run th
 - **Outgoing feeds** — read your enriched articles (summary, keywords, score and tone) as Atom from any feed reader or as a JSON Feed from a dashboard, all articles, one category or your bookmarks, plus your alert matches and digests as Atom, with a per-user read-only API token; **Subscribe** in the feed toolbar and on the alert and digest pages hands out the URLs of the view you are looking at
 - **Assistants (MCP)** — an MCP server at `/mcp` lets Claude Code, Claude Desktop or any other MCP client search your articles, list the latest ones (by category, unread or bookmarked), read one in full, bookmark or mark articles read, list or create your alert rules, see what your alerts caught and read the newest digest, with the same API token and mute rules as the feeds; **Connect an assistant** on `/api-tokens` shows the setup for Claude Code and Claude Desktop with a new token
 - **Reader apps (Fever and Google Reader API)** — read and sync in Reeder, Unread, Fiery Feeds, ReadKit or Read You (Fever) or in NetNewsWire, Capy Reader, FeedMe or NewsFlash (Google Reader API at `/greader`): sources and categories, with read state and bookmarks synced both ways (mark read, unread and starred in the app), the AI summary on top of each article and your mute rules applied; **Reader apps** on `/api-tokens` shows both server URLs, user name and password
+- **Story clusters** — articles of different sources about the same event become one story: the feed shows one card with an "N sources" badge, unread counts and digests count stories, all without AI
 - **Deduplication** across sources (URL, title similarity, content fingerprint)
 - **Feed discovery** — paste the address of a website into the source form; "Check feed" lists the RSS and Atom feeds it links to (or finds at common addresses such as `/feed`)
 - **OPML import and export** — bulk source management with duplicate detection
@@ -405,6 +406,14 @@ The `⋯` menu on an article card mutes its source or category in one step: the 
 Below the rules, **Hidden in the last 7 days** lists the latest 50 articles your rules hid, each with the rule that hid it, so a keyword that catches more than you meant shows up.
 
 ![Articles hidden by mute rules](docs/screenshots/mute-rules-hidden.png)
+
+## Story Clusters
+
+When several sources report the same event, the feed shows one card for the story instead of one per source, with an **N sources** badge. The rules need no AI and no API key: two articles of different sources published within 48 hours belong together when they carry the same text (wire copy) or share enough title words and keywords, unless each headline names something the other does not ("Merz meets Macron in Paris" and "Merz meets Meloni in Rome" stay apart); a story stops taking new articles after seven days, and each new one must match the first, so a story does not grow into an ongoing topic. The card stands for the first article of the story that your filters show: when you mute the first source or have read its article, the next source's article takes its place. Unread counts and digests count stories; a source's own list and your bookmarks still show every article. `app:cluster-articles --since=7d` groups articles that were stored before; `app:cleanup` removes stories that retention left with one article.
+
+The rules prefer a missed story to a wrong one. They compare words, so headlines in different languages or with very different wording stay apart; vectors will join those in a later step.
+
+![A story card with the N sources badge](docs/screenshots/story-cluster-badge.png)
 
 ## Outgoing Feeds and API Tokens
 
