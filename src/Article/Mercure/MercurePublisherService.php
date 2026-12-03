@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Article\Mercure;
 
 use App\Article\Entity\Article;
+use App\Article\Entity\StoryCluster;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Mercure\HubInterface;
 use Symfony\Component\Mercure\Update;
@@ -27,7 +28,7 @@ final readonly class MercurePublisherService implements MercurePublisherServiceI
         }
 
         $payload = $this->buildArticlePayload($article, 'created');
-        $this->publish(self::TOPIC_ARTICLES, $payload, $articleId);
+        $this->publish(self::TOPIC_ARTICLES, $payload, 'article ' . $articleId);
     }
 
     public function publishEnrichmentComplete(Article $article): void
@@ -39,7 +40,27 @@ final readonly class MercurePublisherService implements MercurePublisherServiceI
 
         $topic = self::TOPIC_ARTICLES . '/' . $articleId . '/enriched';
         $payload = $this->buildArticlePayload($article, 'enriched');
-        $this->publish($topic, $payload, $articleId);
+        $this->publish($topic, $payload, 'article ' . $articleId);
+    }
+
+    /**
+     * On the article topic, which every dashboard subscribes to; the type tells it apart from "created".
+     */
+    public function publishStoryUpdated(StoryCluster $story, array $memberIds): void
+    {
+        $storyId = $story->getId();
+        if ($storyId === null) {
+            return;
+        }
+
+        $payload = [
+            'type' => 'story-updated',
+            'clusterId' => $storyId,
+            'sourceCount' => $story->getSourceCount(),
+            'articleCount' => $story->getArticleCount(),
+            'articleIds' => $memberIds,
+        ];
+        $this->publish(self::TOPIC_ARTICLES, $payload, 'story ' . $storyId);
     }
 
     /**
@@ -65,14 +86,14 @@ final readonly class MercurePublisherService implements MercurePublisherServiceI
     /**
      * @param array<string, mixed> $payload
      */
-    private function publish(string $topic, array $payload, int $articleId): void
+    private function publish(string $topic, array $payload, string $subject): void
     {
         try {
             $json = json_encode($payload, JSON_THROW_ON_ERROR);
             $this->hub->publish(new Update($topic, $json));
         } catch (\Throwable $e) {
-            $this->logger->warning('Mercure publish failed for article {id}: {error}', [
-                'id' => $articleId,
+            $this->logger->warning('Mercure publish failed for {subject}: {error}', [
+                'subject' => $subject,
                 'error' => $e->getMessage(),
                 'topic' => $topic,
             ]);

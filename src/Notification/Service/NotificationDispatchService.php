@@ -51,6 +51,15 @@ final readonly class NotificationDispatchService implements NotificationDispatch
         $this->alertPublisher->publishAlertMatch($rule, $article);
     }
 
+    public function hasStoryMatch(AlertRule $rule, Article $article): bool
+    {
+        $ruleId = $rule->getId();
+        $articleId = $article->getId();
+
+        return $ruleId !== null && $articleId !== null
+            && $this->notificationLogRepository->existsForRuleInStory($ruleId, $articleId);
+    }
+
     public function hasTransport(): bool
     {
         return $this->notifierDsn !== '' && $this->notifierDsn !== 'null://null';

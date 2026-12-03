@@ -32,6 +32,31 @@ final class StoryClusterRepository extends ServiceEntityRepository implements St
         return $this->find($id);
     }
 
+    public function findByArticle(int $articleId): ?StoryCluster
+    {
+        /** @var StoryCluster|null */
+        return $this->createQueryBuilder('c')
+            ->where(\sprintf('c.id = (SELECT IDENTITY(a.cluster) FROM %s a WHERE a.id = :article)', Article::class))
+            ->setParameter('article', $articleId)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
+
+    public function findMemberIds(int $clusterId): array
+    {
+        /** @var list<int|string> $ids */
+        $ids = $this->getEntityManager()->createQueryBuilder()
+            ->select('a.id')
+            ->from(Article::class, 'a')
+            ->where('a.cluster = :cluster')
+            ->setParameter('cluster', $clusterId)
+            ->orderBy('a.id', 'ASC')
+            ->getQuery()
+            ->getSingleColumnResult();
+
+        return array_map(intval(...), $ids);
+    }
+
     public function findStoryArticles(\DateTimeImmutable $since, int $limit): array
     {
         /** @var list<array<string, mixed>> $rows */

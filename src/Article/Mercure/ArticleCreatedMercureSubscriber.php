@@ -4,19 +4,34 @@ declare(strict_types=1);
 
 namespace App\Article\Mercure;
 
+use App\Article\Entity\StoryCluster;
 use App\Article\Event\ArticleCreated;
+use App\Article\Repository\StoryClusterRepositoryInterface;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 
+/**
+ * A new article is announced as "created" (the dashboard counts it in the "N new" pill); an article that joined a
+ * story updates that story's badge instead, because the story's card is on the page already.
+ */
 final readonly class ArticleCreatedMercureSubscriber
 {
     public function __construct(
         private MercurePublisherServiceInterface $mercurePublisher,
+        private StoryClusterRepositoryInterface $stories,
     ) {
     }
 
     #[AsEventListener(event: ArticleCreated::class)]
     public function onArticleCreated(ArticleCreated $event): void
     {
-        $this->mercurePublisher->publishArticleCreated($event->article);
+        $articleId = $event->article->getId();
+        $story = $event->joinedStory && $articleId !== null ? $this->stories->findByArticle($articleId) : null;
+        if (! $story instanceof StoryCluster) {
+            $this->mercurePublisher->publishArticleCreated($event->article);
+
+            return;
+        }
+
+        $this->mercurePublisher->publishStoryUpdated($story, $this->stories->findMemberIds((int) $story->getId()));
     }
 }

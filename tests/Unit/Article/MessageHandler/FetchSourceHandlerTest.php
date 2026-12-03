@@ -14,7 +14,7 @@ use App\Article\Message\FetchFullTextMessage;
 use App\Article\MessageHandler\FetchSourceHandler;
 use App\Article\Repository\ArticleRepositoryInterface;
 use App\Article\Service\DeduplicationServiceInterface;
-use App\Article\ValueObject\ArticleCollection;
+use App\Article\Service\SourceDuplicates;
 use App\Article\ValueObject\ArticleFingerprint;
 use App\Article\ValueObject\EnrichmentStatus;
 use App\Article\ValueObject\FetchResult;
@@ -50,7 +50,6 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 #[UsesClass(FeedItemCollection::class)]
 #[UsesClass(FetchResult::class)]
 #[UsesClass(PersistItemResult::class)]
-#[UsesClass(ArticleCollection::class)]
 #[UsesClass(ArticleFingerprint::class)]
 #[UsesClass(ArticleCreated::class)]
 #[UsesClass(FeedFetchException::class)]
@@ -62,6 +61,7 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 #[UsesClass(Url::class)]
 #[UsesClass(StoryArticle::class)]
 #[UsesClass(StoryCandidateSet::class)]
+#[UsesClass(SourceDuplicates::class)]
 final class FetchSourceHandlerTest extends TestCase
 {
     private MockClock $clock;
@@ -90,8 +90,9 @@ final class FetchSourceHandlerTest extends TestCase
 
         $parser = $this->createStub(FeedParserServiceInterface::class);
         $parser->method('parse')->willReturn(new FeedItemCollection([
-            new FeedItem('Article 1', 'https://example.com/1', '<p>Content</p>', 'Content text here for summarization', null),
-            new FeedItem('Article 2', 'https://example.com/2', null, null, null),
+            // Titles far apart: the same source's similar titles count as one item
+            new FeedItem('Parliament passes the budget', 'https://example.com/1', '<p>Content</p>', 'Content text here for summarization', null),
+            new FeedItem('Chess final ends in a draw', 'https://example.com/2', null, null, null),
         ]));
 
         $enrichment->expects(self::exactly(2))->method('enrich');
@@ -131,7 +132,7 @@ final class FetchSourceHandlerTest extends TestCase
         ($handler)(new FetchSourceMessage(1));
 
         self::assertCount(2, $saved);
-        self::assertSame('Article 1', $saved[0]->getTitle());
+        self::assertSame('Parliament passes the budget', $saved[0]->getTitle());
         self::assertSame('<p>Content</p>', $saved[0]->getContentRaw());
         self::assertSame('Content text here for summarization', $saved[0]->getContentText());
         self::assertNotNull($saved[0]->getFingerprint());
@@ -208,10 +209,7 @@ final class FetchSourceHandlerTest extends TestCase
         ]));
 
         $dedup = $this->createStub(DeduplicationServiceInterface::class);
-        $callCount = 0;
-        $dedup->method('isDuplicate')->willReturnCallback(function () use (&$callCount): bool {
-            return ++$callCount === 1;
-        });
+        $dedup->method('forSource')->willReturn(new SourceDuplicates(['https://example.com/dup']));
 
         $articleRepository->expects(self::once())->method('save');
         $enrichment->expects(self::once())->method('enrich');
@@ -568,24 +566,69 @@ final class FetchSourceHandlerTest extends TestCase
                 null,
                 null,
             ),
+            new FeedItem('Article', 'https://example.com/second?utm_medium=rss', null, null, null),
         ]));
 
         $dedup->expects(self::once())
-            ->method('isDuplicate')
-            ->with(
-                'https://example.com/article',
-                'Article',
-                null,
-            )
-            ->willReturn(false);
+            ->method('forSource')
+            ->with(1, ['https://example.com/article', 'https://example.com/second'])
+            ->willReturn(new SourceDuplicates(['https://example.com/article', 'https://example.com/second']));
+        $articleRepository = $this->createMock(ArticleRepositoryInterface::class);
+        $articleRepository->expects(self::never())->method('save');
 
         $handler = $this->createHandler(
+            articleRepository: $articleRepository,
             fetcher: $fetcher,
             parser: $parser,
             dedup: $dedup,
         );
 
         ($handler)(new FetchSourceMessage(1));
+    }
+
+    public function testAnItemTheFeedListsTwiceIsStoredOnce(): void
+    {
+        $parser = $this->createStub(FeedParserServiceInterface::class);
+        $parser->method('parse')->willReturn(new FeedItemCollection([
+            new FeedItem('Same story', 'https://example.com/a', null, null, null),
+            new FeedItem('Same story', 'https://example.com/a?utm_source=rss', null, null, null),
+        ]));
+        $articleRepository = $this->createMock(ArticleRepositoryInterface::class);
+        $articleRepository->method('isConnectionHealthy')->willReturn(true);
+        $articleRepository->expects(self::once())->method('save');
+
+        $handler = $this->createHandler(articleRepository: $articleRepository, parser: $parser);
+        ($handler)(new FetchSourceMessage(1));
+    }
+
+    public function testAnArticleThatJoinedAStoryIsAnnouncedAsStoryMember(): void
+    {
+        $clusterer = $this->createStub(StoryClustererInterface::class);
+        $clusterer->method('recentCandidates')->willReturn(new StoryCandidateSet());
+        $clusterer->method('cluster')->willReturnCallback(
+            static fn (StoryArticle $article): ?int => $article->title === 'Chess final ends in a draw' ? 5 : null,
+        );
+        $joined = [];
+        $eventDispatcher = $this->createMock(EventDispatcherInterface::class);
+        $eventDispatcher->expects(self::exactly(2))->method('dispatch')
+            ->willReturnCallback(static function (ArticleCreated $event) use (&$joined): ArticleCreated {
+                $joined[$event->article->getTitle()] = $event->joinedStory;
+
+                return $event;
+            });
+
+        $handler = $this->createHandler(
+            articleRepository: $this->repositoryAssigningIds(),
+            parser: $this->parserOf('Parliament passes the budget', 'Chess final ends in a draw'),
+            eventDispatcher: $eventDispatcher,
+            clusterer: $clusterer,
+        );
+        ($handler)(new FetchSourceMessage(1));
+
+        self::assertSame([
+            'Parliament passes the budget' => false,
+            'Chess final ends in a draw' => true,
+        ], $joined);
     }
 
     public function testClustersEachStoredArticleBeforeArticleCreated(): void
@@ -613,13 +656,13 @@ final class FetchSourceHandlerTest extends TestCase
 
         $handler = $this->createHandler(
             articleRepository: $this->repositoryAssigningIds(),
-            parser: $this->parserOf('Story A', 'Story B'),
+            parser: $this->parserOf('Parliament passes the budget', 'Chess final ends in a draw'),
             eventDispatcher: $eventDispatcher,
             clusterer: $clusterer,
         );
         ($handler)(new FetchSourceMessage(1));
 
-        self::assertSame(['cluster Story A', 'cluster Story B', 'created Story A', 'created Story B'], $order);
+        self::assertSame(['cluster Parliament passes the budget', 'cluster Chess final ends in a draw', 'created Parliament passes the budget', 'created Chess final ends in a draw'], $order);
     }
 
     public function testFailedClusteringIsLoggedAndKeepsTheArticle(): void
@@ -633,11 +676,12 @@ final class FetchSourceHandlerTest extends TestCase
             self::callback(static fn (array $context): bool => $context['id'] === 7 && $context['error'] === 'database gone'),
         );
         $eventDispatcher = $this->createMock(EventDispatcherInterface::class);
-        $eventDispatcher->expects(self::once())->method('dispatch');
+        $eventDispatcher->expects(self::once())->method('dispatch')
+            ->with(self::callback(static fn (ArticleCreated $event): bool => ! $event->joinedStory));
 
         $handler = $this->createHandler(
             articleRepository: $this->repositoryAssigningIds(),
-            parser: $this->parserOf('Story A'),
+            parser: $this->parserOf('Parliament passes the budget'),
             eventDispatcher: $eventDispatcher,
             logger: $logger,
             clusterer: $clusterer,
@@ -703,7 +747,7 @@ final class FetchSourceHandlerTest extends TestCase
 
         if (! $dedup instanceof DeduplicationServiceInterface) {
             $dedup = $this->createStub(DeduplicationServiceInterface::class);
-            $dedup->method('isDuplicate')->willReturn(false);
+            $dedup->method('forSource')->willReturn(new SourceDuplicates([]));
         }
 
         if (! $messageBus instanceof MessageBusInterface) {

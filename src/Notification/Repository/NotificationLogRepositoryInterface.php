@@ -24,6 +24,11 @@ interface NotificationLogRepositoryInterface
 
     public function existsRecentForRule(int $ruleId, \DateTimeImmutable $since): bool;
 
+    /**
+     * Whether the rule matched another article of the story the article belongs to (false without a story).
+     */
+    public function existsForRuleInStory(int $ruleId, int $articleId): bool;
+
     public function save(NotificationLog $log, bool $flush = false): void;
 
     public function flush(): void;

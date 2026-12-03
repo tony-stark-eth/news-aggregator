@@ -65,6 +65,41 @@ final class NotificationDispatchServiceTest extends TestCase
         $this->article = new Article('Test Article', 'https://example.com/1', $source, new \DateTimeImmutable());
     }
 
+    public function testHasStoryMatchAsksTheLogForTheRuleAndArticle(): void
+    {
+        new \ReflectionProperty(AlertRule::class, 'id')->setValue($this->rule, 3);
+        new \ReflectionProperty(Article::class, 'id')->setValue($this->article, 11);
+        $this->logRepository->expects(self::exactly(2))
+            ->method('existsForRuleInStory')
+            ->with(3, 11)
+            ->willReturnOnConsecutiveCalls(true, false);
+
+        $service = $this->storyMatchService();
+
+        self::assertTrue($service->hasStoryMatch($this->rule, $this->article));
+        self::assertFalse($service->hasStoryMatch($this->rule, $this->article));
+    }
+
+    public function testHasStoryMatchIsFalseForAnUnsavedRule(): void
+    {
+        new \ReflectionProperty(Article::class, 'id')->setValue($this->article, 11);
+        $this->logRepository->expects(self::never())->method('existsForRuleInStory');
+
+        $service = $this->storyMatchService();
+
+        self::assertFalse($service->hasStoryMatch($this->rule, $this->article));
+    }
+
+    public function testHasStoryMatchIsFalseForAnUnsavedArticle(): void
+    {
+        new \ReflectionProperty(AlertRule::class, 'id')->setValue($this->rule, 3);
+        $this->logRepository->expects(self::never())->method('existsForRuleInStory');
+
+        $service = $this->storyMatchService();
+
+        self::assertFalse($service->hasStoryMatch($this->rule, $this->article));
+    }
+
     public function testDispatchWithTransportLogsSent(): void
     {
         $service = new NotificationDispatchService(
@@ -459,5 +494,15 @@ final class NotificationDispatchServiceTest extends TestCase
         $this->logRepository->method('save');
 
         $service->dispatch($this->rule, $this->article, ['bitcoin'], $evaluation);
+    }
+
+    private function storyMatchService(): NotificationDispatchService
+    {
+        return new NotificationDispatchService(
+            $this->createStub(NotifierInterface::class),
+            $this->logRepository,
+            $this->clock,
+            $this->createStub(AlertMercurePublisherInterface::class),
+        );
     }
 }
