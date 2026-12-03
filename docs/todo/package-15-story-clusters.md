@@ -54,10 +54,10 @@ briefing must work fully without an API key.
   vector. It uses only vectors whose `embedding_model` is the configured one. Cosine similarity is computed in PHP from
   the TEXT column against the candidates in the window that have such a vector, so there is no pgvector query and it
   works the same on SQLite.
-  - Join: cosine ≥ 0.88 joins the best match's cluster, or forms one with an unclustered article. No shared tokens are
+  - Join: cosine ≥ 0.88 (calibrated to 0.72 in step 4) joins the best match's cluster, or forms one with an unclustered article. No shared tokens are
     needed, so cross-language coverage clusters.
   - Detach: a member that joined by title rules (not by fingerprint) leaves its cluster if its cosine is below 0.5 to
-    the first member and below 0.6 to every other member.
+    the first member and below 0.6 to every other member (calibrated to 0.4 and 0.45 in step 4).
 
   Without a key or without vectors, nothing happens and the rule result stands.
 - **Which card stands for a story.** `StoryClusterCondition::representative('a', ...)` is a DQL condition:
@@ -264,6 +264,47 @@ briefing must work fully without an API key.
    Tests:
    - unit tests with fixture vectors: join across languages, detach a false title match, ignore another model's vector
    - integration test that nothing changes without vectors
+
+   **Done as:** `StoryClusterRefiner` (`App\Article\Cluster\`, interface `StoryClusterRefinerInterface`) runs in
+   `GenerateEmbeddingHandler` after the vector is stored (the handler passes `EmbeddingServiceInterface::getModel()`;
+   a failure is logged as a warning and the vector stays) and in `app:cluster-articles` after the rule pass (every
+   article of the window, oldest first; reports joins and detaches). First the detach check (`StoryDetachRule`), then
+   the join for an article outside a story: best candidate from another source within 48 h with a vector of the
+   model, its story at most 7 days older (`RuleBasedStoryClusterer` constants), through `attach()` (counts, `relift()`)
+   and `StoryUpdateAnnouncer` (the `story-updated` event of rule joins, now shared with
+   `ArticleCreatedMercureSubscriber`). `StoryClusterRepository::detach()` recounts, sets the time span anew from the
+   remaining members (`StoryCluster::respan()`) and relifts, or dissolves a story left with one member. A detached
+   article cannot rejoin its story: it is below `MEMBER_SIMILARITY` to every member with a vector, which is below
+   `JOIN_SIMILARITY` (a test checks the order of the constants, so no state is needed). Cosine in PHP
+   (`StoryVector`: `json_decode` of the TEXT column, about four times faster than splitting it), candidates read with
+   the DBAL query builder and mapped row by row (`StoryVectorRepository`, no pgvector operator).
+
+   Calibration on the dev data of 2026-12-03 (`nvidia/nemotron-3.5-embed-1b:free`, 1736 vectors; pgvector queries in
+   a scratch script, not committed). The model's cosines are low, so the planned 0.88 would never join:
+   - pairs from different sources inside rule clusters (239): p5 0.40, p25 0.47, median 0.57, p90 0.70, min 0.35;
+   - labelled pairs of `story-pairs.php` with vectors (32): same story (17) median 0.60, min 0.44; different (15)
+     median 0.32, max 0.65 ("Steam Next Fest is canceled" / "Itch.io announces festival after Steam cancellation");
+   - random pairs from different sources within 48 h (117,163): median 0.06, p99 0.23, p99.9 0.51;
+   - nearest article from another source of each unclustered article (1549): median 0.29, p90 0.61, p99 0.74,
+     max 0.94. Every sampled pair from 0.72 up reported the same event (about 20, for example 0.94 "Ford stellt Kölner
+     Autoproduktion nach fast 100 Jahren ein" / "Ford stellt Autoproduktion in Deutschland ein", 0.77 "Google-Suche
+     soll zum persönlichen Wissensagenten werden" / "Google reportedly plans to fundamentally shift Search with AI",
+     0.74 "Amazon Ergo: Open-Weights-Modell" / "Amazon releases its first open-weight model, Ergo"); between 0.70 and
+     0.72 one of about ten was doubtful (0.72 "US-Gericht setzt geplante Hinrichtung in Texas aus" / "the justice
+     finally authorizes the execution"), at 0.66 the first wrong one ("Ford ferme son usine de Cologne" / "Tragedy
+     with many files"). **Join: 0.72.** A dry run over the 902 vector articles of the last 48 h (rolled back) joined
+     11, all the same event.
+   - Detach: of 73 rule members with vectors, 0.5/0.6 would have removed 5, only one a false title match ("I found
+     three magic beans … Warren Buffett would approve" in the Buffett obituary story, 0.49 to the first member);
+     the others were obituaries and match reports at 0.41–0.50. Real same-story pairs reach down to 0.44 (Alicia
+     Keys / Super Bowl), so the two overlap. **Detach: below 0.40 to the first member and below 0.45 to every other**;
+     it removes nothing in the current dev data and only takes clear misfits.
+
+   Performance (the newest 100 articles, ~1250 candidates each, 31 MB of vector text): median 330 ms, p90 495 ms,
+   peak memory 14 MB without Xdebug (the production image has none); 286 / 415 ms with opcache JIT; 454 / 617 ms in
+   the dev container with Xdebug. Of a call, the transfer takes 60–140 ms, `json_decode` ~110 ms, the loops ~40 ms.
+   The first version (DQL hydration, `explode` + `floatval`) took a median of 817 ms. `app:cluster-articles` needs
+   roughly as many of these calls as the window has vector articles (7 days: ~1700, 10–15 minutes).
 5. **AI coverage comparison** — `AiCoverageComparison` decorator plus quality gate, `app:compare-coverage` in the
    maintenance schedule every 10 minutes (`--max-queue-depth`, marks `coverage_requested_at` before dispatching like
    #253, daily cap), `CompareCoverageMessage` on `async_background`, the "stresses / leaves out" panel on the story

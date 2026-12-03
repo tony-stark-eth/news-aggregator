@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Article\Mercure;
 
-use App\Article\Cluster\StoryArticle;
-use App\Article\Cluster\StoryLift;
 use App\Article\Entity\StoryCluster;
 use App\Article\Event\ArticleCreated;
 use App\Article\Repository\StoryClusterRepositoryInterface;
@@ -22,6 +20,7 @@ final readonly class ArticleCreatedMercureSubscriber
     public function __construct(
         private MercurePublisherServiceInterface $mercurePublisher,
         private StoryClusterRepositoryInterface $stories,
+        private StoryUpdateAnnouncer $announcer,
     ) {
     }
 
@@ -36,11 +35,6 @@ final readonly class ArticleCreatedMercureSubscriber
             return;
         }
 
-        $members = $this->stories->findMembers((int) $story->getId());
-        $this->mercurePublisher->publishStoryUpdated(
-            $story,
-            array_map(static fn (StoryArticle $member): int => $member->id, $members),
-            StoryLift::isLiftedBy($articleId, $story->getFirstSeenAt(), $members),
-        );
+        $this->announcer->announce($story, $articleId);
     }
 }

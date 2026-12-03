@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Chat\MessageHandler;
 
+use App\Article\Cluster\StoryClusterRefinerInterface;
+use App\Article\Cluster\StoryRefinement;
 use App\Article\Entity\Article;
 use App\Article\Repository\ArticleRepositoryInterface;
 use App\Article\ValueObject\Url;
@@ -20,6 +22,7 @@ use Psr\Log\LoggerInterface;
 #[UsesClass(GenerateEmbeddingMessage::class)]
 #[UsesClass(Article::class)]
 #[UsesClass(Url::class)]
+#[UsesClass(StoryRefinement::class)]
 final class GenerateEmbeddingHandlerTest extends TestCase
 {
     public function testHandlerStoresEmbeddingOnSuccess(): void
@@ -42,7 +45,10 @@ final class GenerateEmbeddingHandlerTest extends TestCase
                 self::callback(static fn (array $ctx): bool => $ctx['id'] === 42),
             );
 
-        $handler = new GenerateEmbeddingHandler($repository, $embeddingService, $logger);
+        $refiner = $this->createMock(StoryClusterRefinerInterface::class);
+        $refiner->expects(self::once())->method('refine')->with(42, 'embed-model')->willReturn(new StoryRefinement(joined: true));
+
+        $handler = new GenerateEmbeddingHandler($repository, $embeddingService, $refiner, $logger);
         $handler(new GenerateEmbeddingMessage(42));
 
         self::assertSame('[0.1,0.2,0.3]', $article->getEmbedding());
@@ -65,7 +71,7 @@ final class GenerateEmbeddingHandlerTest extends TestCase
                 self::callback(static fn (array $ctx): bool => $ctx['article_id'] === 99),
             );
 
-        $handler = new GenerateEmbeddingHandler($repository, $embeddingService, $logger);
+        $handler = new GenerateEmbeddingHandler($repository, $embeddingService, $this->createStub(StoryClusterRefinerInterface::class), $logger);
         $handler(new GenerateEmbeddingMessage(99));
     }
 
@@ -88,10 +94,42 @@ final class GenerateEmbeddingHandlerTest extends TestCase
                 self::callback(static fn (array $ctx): bool => $ctx['id'] === 42),
             );
 
-        $handler = new GenerateEmbeddingHandler($repository, $embeddingService, $logger);
+        $refiner = $this->createMock(StoryClusterRefinerInterface::class);
+        $refiner->expects(self::never())->method('refine');
+
+        $handler = new GenerateEmbeddingHandler($repository, $embeddingService, $refiner, $logger);
         $handler(new GenerateEmbeddingMessage(42));
 
         self::assertNull($article->getEmbedding());
+    }
+
+    public function testAFailingStoryRefinementIsLoggedAndKeepsTheVector(): void
+    {
+        $article = $this->createArticle(42, 'Title', null, null);
+        $repository = $this->createMock(ArticleRepositoryInterface::class);
+        $repository->method('findById')->willReturn($article);
+        $repository->expects(self::once())->method('save')->with($article, true);
+        $embeddingService = $this->createStub(EmbeddingServiceInterface::class);
+        $embeddingService->method('embed')->willReturn([0.5]);
+        $embeddingService->method('getModel')->willReturn('embed-model');
+        $refiner = $this->createStub(StoryClusterRefinerInterface::class);
+        $refiner->method('refine')->willThrowException(new \RuntimeException('database gone'));
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('debug');
+        $logger->expects(self::once())->method('warning')
+            ->with(
+                self::stringContains('Story refinement failed'),
+                self::callback(static fn (array $ctx): bool => $ctx === [
+                    'id' => 42,
+                    'error' => 'database gone',
+                ]),
+            );
+
+        $handler = new GenerateEmbeddingHandler($repository, $embeddingService, $refiner, $logger);
+        $handler(new GenerateEmbeddingMessage(42));
+
+        self::assertSame('[0.5]', $article->getEmbedding());
     }
 
     public function testHandlerBuildsTextWithTitleOnly(): void
@@ -108,7 +146,7 @@ final class GenerateEmbeddingHandlerTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('debug');
 
-        $handler = new GenerateEmbeddingHandler($repository, $embeddingService, $logger);
+        $handler = new GenerateEmbeddingHandler($repository, $embeddingService, $this->createStub(StoryClusterRefinerInterface::class), $logger);
         $handler(new GenerateEmbeddingMessage(1));
     }
 
@@ -126,7 +164,7 @@ final class GenerateEmbeddingHandlerTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('debug');
 
-        $handler = new GenerateEmbeddingHandler($repository, $embeddingService, $logger);
+        $handler = new GenerateEmbeddingHandler($repository, $embeddingService, $this->createStub(StoryClusterRefinerInterface::class), $logger);
         $handler(new GenerateEmbeddingMessage(1));
     }
 
@@ -144,7 +182,7 @@ final class GenerateEmbeddingHandlerTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('debug');
 
-        $handler = new GenerateEmbeddingHandler($repository, $embeddingService, $logger);
+        $handler = new GenerateEmbeddingHandler($repository, $embeddingService, $this->createStub(StoryClusterRefinerInterface::class), $logger);
         $handler(new GenerateEmbeddingMessage(1));
     }
 

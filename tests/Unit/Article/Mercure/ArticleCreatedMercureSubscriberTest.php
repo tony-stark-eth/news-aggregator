@@ -11,6 +11,7 @@ use App\Article\Entity\StoryCluster;
 use App\Article\Event\ArticleCreated;
 use App\Article\Mercure\ArticleCreatedMercureSubscriber;
 use App\Article\Mercure\MercurePublisherServiceInterface;
+use App\Article\Mercure\StoryUpdateAnnouncer;
 use App\Article\Repository\StoryClusterRepositoryInterface;
 use App\Shared\Entity\Category;
 use App\Source\Entity\Source;
@@ -21,6 +22,7 @@ use ReflectionMethod;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 
 #[CoversClass(ArticleCreatedMercureSubscriber::class)]
+#[CoversClass(StoryUpdateAnnouncer::class)]
 #[UsesClass(ArticleCreated::class)]
 #[UsesClass(StoryCluster::class)]
 #[UsesClass(StoryArticle::class)]
@@ -46,7 +48,7 @@ final class ArticleCreatedMercureSubscriberTest extends TestCase
         $stories = $this->createMock(StoryClusterRepositoryInterface::class);
         $stories->expects(self::never())->method('findByArticle');
 
-        new ArticleCreatedMercureSubscriber($mercure, $stories)->onArticleCreated(new ArticleCreated($article));
+        $this->subscriber($mercure, $stories)->onArticleCreated(new ArticleCreated($article));
     }
 
     public function testAnArticleThatJoinedAStoryUpdatesTheStory(): void
@@ -63,7 +65,7 @@ final class ArticleCreatedMercureSubscriberTest extends TestCase
             $this->member(8, 1, '2026-12-03 09:00:00'),
         ]);
 
-        new ArticleCreatedMercureSubscriber($mercure, $stories)->onArticleCreated(new ArticleCreated($this->article(8), true));
+        $this->subscriber($mercure, $stories)->onArticleCreated(new ArticleCreated($this->article(8), true));
     }
 
     public function testAnArticleFromANewSourceSaysThatItLiftedTheStory(): void
@@ -79,7 +81,7 @@ final class ArticleCreatedMercureSubscriberTest extends TestCase
             $this->member(8, 2, '2026-12-03 09:00:00'),
         ]);
 
-        new ArticleCreatedMercureSubscriber($mercure, $stories)->onArticleCreated(new ArticleCreated($this->article(8), true));
+        $this->subscriber($mercure, $stories)->onArticleCreated(new ArticleCreated($this->article(8), true));
     }
 
     public function testAStoryThatIsGoneAnnouncesTheArticle(): void
@@ -92,7 +94,7 @@ final class ArticleCreatedMercureSubscriberTest extends TestCase
         $stories = $this->createStub(StoryClusterRepositoryInterface::class);
         $stories->method('findByArticle')->willReturn(null);
 
-        new ArticleCreatedMercureSubscriber($mercure, $stories)->onArticleCreated(new ArticleCreated($article, true));
+        $this->subscriber($mercure, $stories)->onArticleCreated(new ArticleCreated($article, true));
     }
 
     public function testAnUnsavedArticleIsAnnouncedWithoutALookup(): void
@@ -104,7 +106,12 @@ final class ArticleCreatedMercureSubscriberTest extends TestCase
         $stories = $this->createMock(StoryClusterRepositoryInterface::class);
         $stories->expects(self::never())->method('findByArticle');
 
-        new ArticleCreatedMercureSubscriber($mercure, $stories)->onArticleCreated(new ArticleCreated($article, true));
+        $this->subscriber($mercure, $stories)->onArticleCreated(new ArticleCreated($article, true));
+    }
+
+    private function subscriber(MercurePublisherServiceInterface $mercure, StoryClusterRepositoryInterface $stories): ArticleCreatedMercureSubscriber
+    {
+        return new ArticleCreatedMercureSubscriber($mercure, $stories, new StoryUpdateAnnouncer($mercure, $stories));
     }
 
     private function article(?int $id): Article

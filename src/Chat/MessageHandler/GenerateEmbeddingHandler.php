@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Chat\MessageHandler;
 
+use App\Article\Cluster\StoryClusterRefinerInterface;
 use App\Article\Entity\Article;
 use App\Article\Repository\ArticleRepositoryInterface;
 use App\Chat\Message\GenerateEmbeddingMessage;
@@ -11,12 +12,17 @@ use App\Chat\Service\EmbeddingServiceInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 
+/**
+ * Stores an article's vector, then lets the stories use it (StoryClusterRefinerInterface). The vector is stored
+ * first, so a failing refinement is logged and never fails the message.
+ */
 #[AsMessageHandler]
 final readonly class GenerateEmbeddingHandler
 {
     public function __construct(
         private ArticleRepositoryInterface $articleRepository,
         private EmbeddingServiceInterface $embeddingService,
+        private StoryClusterRefinerInterface $storyRefiner,
         private LoggerInterface $logger,
     ) {
     }
@@ -43,12 +49,26 @@ final readonly class GenerateEmbeddingHandler
             return;
         }
 
-        $article->setEmbedding($this->encodeEmbedding($embedding), $this->embeddingService->getModel());
+        $model = $this->embeddingService->getModel();
+        $article->setEmbedding($this->encodeEmbedding($embedding), $model);
         $this->articleRepository->save($article, flush: true);
 
         $this->logger->debug('Stored embedding for article {id}', [
             'id' => $message->articleId,
         ]);
+        $this->refineStories($message->articleId, $model);
+    }
+
+    private function refineStories(int $articleId, string $model): void
+    {
+        try {
+            $this->storyRefiner->refine($articleId, $model);
+        } catch (\Throwable $e) {
+            $this->logger->warning('Story refinement failed for article {id}: {error}', [
+                'id' => $articleId,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     /**
