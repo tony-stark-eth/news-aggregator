@@ -173,6 +173,31 @@ briefing must work fully without an API key.
    - integration: the same feed item from two sources gives two articles and one cluster; a repost by the same source
      is still dropped; one alert per story
    - functional test of the badge update
+
+   **Done as:** `DeduplicationServiceInterface::forSource($sourceId, $urls)` returns a `SourceDuplicates` set per
+   fetch: the stored URLs among the feed's items (one `IN` query, any source, instead of an entity per item) and, on
+   first use, title (`COALESCE(title_original, title)`) and fingerprint of the source's newest 200 articles (one
+   query). The same-source fingerprint is compared within those 200, not over all of the source's articles. Items
+   stored during the fetch are remembered, so a feed that lists an item twice stores it once.
+   `ArticleRepository::findRecentTitles`/`findByFingerprint`/`findByUrl` and `AiDeduplicationService` are gone.
+   - Alerts: the check sits in `SendNotificationHandler` (before the AI evaluation) via
+     `NotificationDispatchServiceInterface::hasStoryMatch()` → `NotificationLogRepository::existsForRuleInStory()`
+     (a log row of the rule on another member, any delivery status), not in `ArticleCreatedSubscriber`: fetch
+     messages for several sources sit in the `async` queue before the first member's `SendNotificationMessage`, so at
+     event time the first match is not logged yet; the single `async` consumer handles the notifications in order.
+     An earlier member that the AI severity check rejected leaves no log row, so a later member may still alert.
+   - Mercure: `ArticleCreated::$joinedStory` (the clusterer returned a cluster when the article was stored) makes
+     `ArticleCreatedMercureSubscriber` publish `story-updated` (`clusterId`, `sourceCount`, `articleCount`,
+     `articleIds`) on `/articles` instead of `created`; no new topic, so the subscription stays as it is.
+     `assets/ts/story-badge.ts` updates the badges of the story and adds one to a visible member's card that has none.
+     A story whose card is not on the page gets no "N new" either. Covered by `StoryBadgeE2ETest` (Panther, real hub,
+     an injected card) and a `MercureProtocolTest` case that every event type of the publisher is handled.
+   - Chat: `BestStoryMembers` keeps the best-scoring member per story; `ArticleSearchTool` loads every hit and cuts
+     to the limit after that.
+
+   Dev fetch of all 18 sources: 845 items, 826 known URLs, 7 dropped as same-source duplicates, 12 new; 2 of them
+   (ZDF heute) would have been dropped before as cross-source duplicates, both were stored and clustered (one joined
+   a story of 2 sources, one formed a story with its partner).
 3. **Coverage view and story read state** — `/stories/{id}` and the reader pane, `RuleBasedCoverageComparison`
    (timeline, sentiment spread, headlines with originals, wire-copy marker, unique keywords), "Mark story read",
    opening a card marks all members read, navigation and shortcut entries, `MobileLayoutTest` rows.

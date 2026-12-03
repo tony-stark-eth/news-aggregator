@@ -13,6 +13,18 @@ interface StoryClusterRepositoryInterface
     public function findById(int $id): ?StoryCluster;
 
     /**
+     * The story the article belongs to now, or null.
+     */
+    public function findByArticle(int $articleId): ?StoryCluster;
+
+    /**
+     * The ids of the cluster's members, lowest first.
+     *
+     * @return list<int>
+     */
+    public function findMemberIds(int $clusterId): array;
+
+    /**
      * The newest $limit articles published (or, without a date, fetched) since $since, newest first.
      *
      * @return list<StoryArticle>

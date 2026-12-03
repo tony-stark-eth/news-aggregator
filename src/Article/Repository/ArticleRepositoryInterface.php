@@ -12,14 +12,21 @@ interface ArticleRepositoryInterface
 {
     public function findById(int $id): ?Article;
 
-    public function findByUrl(string $url): ?Article;
-
-    public function findByFingerprint(string $fingerprint): ?Article;
+    /**
+     * The URLs among $urls that are stored already.
+     *
+     * @param list<string> $urls
+     *
+     * @return list<string>
+     */
+    public function findExistingUrls(array $urls): array;
 
     /**
-     * @return list<array{title: string}>
+     * Title (as the feed delivered it) and fingerprint of the source's newest $limit articles, newest first.
+     *
+     * @return list<array{title: string, fingerprint: string|null}>
      */
-    public function findRecentTitles(int $limit): array;
+    public function findDuplicateKeysOfSource(int $sourceId, int $limit): array;
 
     /**
      * @param list<string> $categorySlugs

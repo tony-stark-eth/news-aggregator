@@ -107,6 +107,19 @@ final class InMemoryStoryClusterRepository implements StoryClusterRepositoryInte
         return $this->clusters[$id] ?? null;
     }
 
+    public function findByArticle(int $articleId): ?StoryCluster
+    {
+        return $this->clusters[$this->members[$articleId] ?? 0] ?? null;
+    }
+
+    public function findMemberIds(int $clusterId): array
+    {
+        $ids = array_keys($this->members, $clusterId, true);
+        sort($ids);
+
+        return $ids;
+    }
+
     public function findStoryArticles(\DateTimeImmutable $since, int $limit): array
     {
         $this->since = $since;

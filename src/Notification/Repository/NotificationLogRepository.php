@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Notification\Repository;
 
+use App\Article\Entity\Article;
 use App\Notification\Entity\NotificationLog;
 use App\Notification\ValueObject\DeliveryStatus;
 use App\User\Entity\User;
@@ -71,6 +72,21 @@ final class NotificationLogRepository extends ServiceEntityRepository implements
             ->andWhere('l.success = true')
             ->setParameter('rule', $ruleId)
             ->setParameter('since', $since)
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult() !== null;
+    }
+
+    public function existsForRuleInStory(int $ruleId, int $articleId): bool
+    {
+        return $this->createQueryBuilder('l')
+            ->select('l.id')
+            ->join('l.article', 'm')
+            ->where('l.alertRule = :rule')
+            ->andWhere('m.id <> :article')
+            ->andWhere(\sprintf('IDENTITY(m.cluster) = (SELECT IDENTITY(a.cluster) FROM %s a WHERE a.id = :article)', Article::class))
+            ->setParameter('rule', $ruleId)
+            ->setParameter('article', $articleId)
             ->setMaxResults(1)
             ->getQuery()
             ->getOneOrNullResult() !== null;

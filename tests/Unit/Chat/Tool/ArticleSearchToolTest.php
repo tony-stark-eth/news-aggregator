@@ -5,17 +5,20 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Chat\Tool;
 
 use App\Article\Entity\Article;
+use App\Article\Entity\StoryCluster;
 use App\Article\Repository\ArticleRepositoryInterface;
 use App\Chat\Repository\VectorSearchRepositoryInterface;
 use App\Chat\Service\ArticleContextFormatter;
 use App\Chat\Service\EmbeddingServiceInterface;
 use App\Chat\Tool\ArticleSearchTool;
+use App\Chat\Tool\BestStoryMembers;
 use App\Chat\Tool\SearchDependencies;
 use App\Chat\ValueObject\SearchMergeResult;
 use App\Chat\ValueObject\SearchSource;
 use App\Shared\Search\Service\ArticleSearchServiceInterface;
 use App\Source\Entity\Source;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -25,6 +28,8 @@ use Symfony\Component\Clock\MockClock;
 #[CoversClass(SearchDependencies::class)]
 #[CoversClass(SearchMergeResult::class)]
 #[CoversClass(SearchSource::class)]
+#[UsesClass(BestStoryMembers::class)]
+#[UsesClass(StoryCluster::class)]
 final class ArticleSearchToolTest extends TestCase
 {
     private EmbeddingServiceInterface&MockObject $embedding;
@@ -286,11 +291,32 @@ final class ArticleSearchToolTest extends TestCase
 
         $this->articleRepository->expects(self::once())
             ->method('findByIds')
-            ->with([1, 2, 3])
-            ->willReturn(array_slice($articles, 0, 3));
+            ->with([1, 2, 3, 4, 5])
+            ->willReturn($articles);
 
         $results = $this->tool->search('test', null, 3);
-        self::assertCount(3, $results);
+        self::assertSame([1, 2, 3], array_column($results, 'id'));
+    }
+
+    public function testSearchKeepsTheBestArticlePerStory(): void
+    {
+        $this->embedding->expects(self::once())->method('embed')->willReturn(null);
+        $this->keywordSearch->expects(self::once())->method('search')->willReturn([1, 2, 3]);
+
+        $story = new StoryCluster(new \DateTimeImmutable('2026-04-09'), new \DateTimeImmutable('2026-04-09'));
+        new \ReflectionProperty(StoryCluster::class, 'id')->setValue($story, 70);
+        $articles = [];
+        foreach ([1, 2, 3] as $id) {
+            $articles[] = $this->createArticle($id, "Article {$id}", "https://example.com/{$id}");
+        }
+
+        new \ReflectionProperty(Article::class, 'cluster')->setValue($articles[0], $story);
+        new \ReflectionProperty(Article::class, 'cluster')->setValue($articles[1], $story);
+        $this->articleRepository->expects(self::once())->method('findByIds')->willReturn($articles);
+
+        $results = $this->tool->search('test', null, 2);
+
+        self::assertSame([1, 3], array_column($results, 'id'));
     }
 
     public function testSearchOutputFormat(): void

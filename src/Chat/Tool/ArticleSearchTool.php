@@ -129,10 +129,11 @@ final readonly class ArticleSearchTool implements ArticleSearchToolInterface
      */
     private function loadAndFormat(SearchMergeResult $mergeResult, int $limit): array
     {
-        $topIds = \array_slice(array_keys($mergeResult->scores), 0, $limit);
-        $articles = $this->deps->articleRepository->findByIds($topIds);
+        // Every hit, not only the top $limit: a story's copies are dropped before the limit applies
+        $articles = $this->deps->articleRepository->findByIds(array_keys($mergeResult->scores));
+        $best = BestStoryMembers::pick($articles, $mergeResult->scores, $limit);
 
-        return $this->deps->formatter->format($articles, $mergeResult->scores, $mergeResult->sources);
+        return $this->deps->formatter->format($best, $mergeResult->scores, $mergeResult->sources);
     }
 
     /**

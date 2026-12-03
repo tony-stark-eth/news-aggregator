@@ -13,7 +13,6 @@ use App\Article\Message\EnrichArticleMessage;
 use App\Article\Message\FetchFullTextMessage;
 use App\Article\Repository\ArticleRepositoryInterface;
 use App\Article\Service\DeduplicationServiceInterface;
-use App\Article\ValueObject\ArticleCollection;
 use App\Article\ValueObject\ArticleFingerprint;
 use App\Article\ValueObject\EnrichmentStatus;
 use App\Article\ValueObject\FetchResult;
@@ -75,7 +74,7 @@ final readonly class FetchSourceHandler
             if ($result->source instanceof Source) {
                 $result->source->recordSuccess($now);
                 $this->articleRepository->flush();
-                $this->dispatchArticleEvents($result->newArticles);
+                $this->dispatchArticleEvents($result->created);
                 $this->logger->info('Fetched {source}: {count} new articles from {total} items', [
                     'source' => $result->source->getName(),
                     'count' => $result->persistedCount,
@@ -95,48 +94,62 @@ final readonly class FetchSourceHandler
 
     private function processItems(FeedItemCollection $items, Source $source, int $sourceId, \DateTimeImmutable $now): FetchResult
     {
-        $persisted = 0;
-        $newArticles = [];
+        $created = [];
         // Loaded with the first new article, then shared by all articles of this fetch
         $stories = $this->clusterer->recentCandidates();
+        $duplicates = $this->deduplication->forSource($sourceId, $this->urlsOf($items));
 
         foreach ($items as $item) {
             $sanitizedUrl = Url::sanitize($item->url);
             $fingerprint = $this->fingerprintOf($item);
 
-            if ($this->deduplication->isDuplicate($sanitizedUrl, $item->title, $fingerprint)) {
+            if ($duplicates->isDuplicate($sanitizedUrl, $item->title, $fingerprint)) {
                 continue;
             }
 
+            $duplicates->remember($sanitizedUrl, $item->title, $fingerprint);
             $itemResult = $this->persistItem($item, $sanitizedUrl, $source, $sourceId, $now, $fingerprint);
             if (! $itemResult instanceof PersistItemResult) {
-                return new FetchResult($persisted, new ArticleCollection($newArticles), null);
+                return new FetchResult(\count($created), $created, null);
             }
 
             $source = $itemResult->source;
             if ($itemResult->article instanceof Article) {
-                $this->addToStory($itemResult->article, $stories);
-                $newArticles[] = $itemResult->article;
-                $persisted++;
+                $created[] = new ArticleCreated($itemResult->article, $this->addToStory($itemResult->article, $stories));
             }
         }
 
-        return new FetchResult($persisted, new ArticleCollection($newArticles), $source);
+        return new FetchResult(\count($created), $created, $source);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function urlsOf(FeedItemCollection $items): array
+    {
+        $urls = [];
+        foreach ($items as $item) {
+            $urls[] = Url::sanitize($item->url);
+        }
+
+        return $urls;
     }
 
     /**
      * Before ArticleCreated, so a story never shows up as a second card first. Clustering is an extra: when it
-     * fails, the article stays single.
+     * fails, the article stays single. Returns whether the article joined a story.
      */
-    private function addToStory(Article $article, StoryCandidateSet $stories): void
+    private function addToStory(Article $article, StoryCandidateSet $stories): bool
     {
         try {
-            $this->clusterer->cluster(StoryArticle::fromArticle($article), $stories);
+            return $this->clusterer->cluster(StoryArticle::fromArticle($article), $stories) !== null;
         } catch (\Throwable $e) {
             $this->logger->warning('Story clustering failed for article {id}: {error}', [
                 'id' => $article->getId(),
                 'error' => $e->getMessage(),
             ]);
+
+            return false;
         }
     }
 
@@ -223,10 +236,13 @@ final readonly class FetchSourceHandler
         }
     }
 
-    private function dispatchArticleEvents(ArticleCollection $articles): void
+    /**
+     * @param list<ArticleCreated> $events
+     */
+    private function dispatchArticleEvents(array $events): void
     {
-        foreach ($articles as $article) {
-            $this->eventDispatcher->dispatch(new ArticleCreated($article));
+        foreach ($events as $event) {
+            $this->eventDispatcher->dispatch($event);
         }
     }
 }

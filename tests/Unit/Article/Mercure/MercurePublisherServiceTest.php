@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Article\Mercure;
 
 use App\Article\Entity\Article;
+use App\Article\Entity\StoryCluster;
 use App\Article\Mercure\MercurePublisherService;
 use App\Article\ValueObject\EnrichmentStatus;
 use App\Shared\Entity\Category;
@@ -130,7 +131,7 @@ final class MercurePublisherServiceTest extends TestCase
             ->method('warning')
             ->with(
                 self::stringContains('Mercure publish failed'),
-                self::callback(static fn (array $ctx): bool => $ctx['id'] === 3
+                self::callback(static fn (array $ctx): bool => $ctx['subject'] === 'article 3'
                     && $ctx['error'] === 'Connection refused'
                     && $ctx['topic'] === '/articles'),
             );
@@ -154,11 +155,74 @@ final class MercurePublisherServiceTest extends TestCase
             ->method('warning')
             ->with(
                 self::anything(),
-                self::callback(static fn (array $ctx): bool => $ctx['topic'] === '/articles/5/enriched'),
+                self::callback(static fn (array $ctx): bool => $ctx['topic'] === '/articles/5/enriched' && $ctx['subject'] === 'article 5'),
             );
 
         $service = new MercurePublisherService($hub, $logger);
         $service->publishEnrichmentComplete($article);
+    }
+
+    public function testPublishStoryUpdatedSendsCountsAndMembersOnTheArticleTopic(): void
+    {
+        $story = $this->createStory(7, 3, 2);
+
+        $hub = $this->createMock(HubInterface::class);
+        $hub->expects(self::once())
+            ->method('publish')
+            ->with(self::callback(static function (Update $update): bool {
+                self::assertSame(['/articles'], $update->getTopics());
+                self::assertSame([
+                    'type' => 'story-updated',
+                    'clusterId' => 7,
+                    'sourceCount' => 2,
+                    'articleCount' => 3,
+                    'articleIds' => [4, 9, 12],
+                ], self::decodePayload($update));
+
+                return true;
+            }));
+
+        $service = new MercurePublisherService($hub, new NullLogger());
+        $service->publishStoryUpdated($story, [4, 9, 12]);
+    }
+
+    public function testPublishStoryUpdatedSkipsAnUnsavedStory(): void
+    {
+        $hub = $this->createMock(HubInterface::class);
+        $hub->expects(self::never())->method('publish');
+
+        $service = new MercurePublisherService($hub, new NullLogger());
+        $service->publishStoryUpdated(new StoryCluster(new \DateTimeImmutable(), new \DateTimeImmutable()), [1, 2]);
+    }
+
+    public function testPublishStoryUpdatedLogsAFailureWithTheStory(): void
+    {
+        $hub = $this->createStub(HubInterface::class);
+        $hub->method('publish')->willThrowException(new \RuntimeException('Connection refused'));
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())
+            ->method('warning')
+            ->with(
+                'Mercure publish failed for {subject}: {error}',
+                self::callback(static fn (array $ctx): bool => $ctx === [
+                    'subject' => 'story 7',
+                    'error' => 'Connection refused',
+                    'topic' => '/articles',
+                ]),
+            );
+
+        $service = new MercurePublisherService($hub, $logger);
+        $service->publishStoryUpdated($this->createStory(7, 2, 2), [1, 2]);
+    }
+
+    private function createStory(int $id, int $articles, int $sources): StoryCluster
+    {
+        $story = new StoryCluster(new \DateTimeImmutable('-1 hour'), new \DateTimeImmutable());
+        new \ReflectionProperty(StoryCluster::class, 'id')->setValue($story, $id);
+        $story->updateCounts($articles, $sources);
+
+        return $story;
     }
 
     /**

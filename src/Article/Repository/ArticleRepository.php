@@ -37,29 +37,29 @@ final class ArticleRepository extends ServiceEntityRepository implements Article
         return $this->find($id);
     }
 
-    public function findByUrl(string $url): ?Article
+    public function findExistingUrls(array $urls): array
     {
-        return $this->findOneBy([
-            'url' => $url,
-        ]);
-    }
+        if ($urls === []) {
+            return [];
+        }
 
-    public function findByFingerprint(string $fingerprint): ?Article
-    {
-        return $this->findOneBy([
-            'fingerprint' => $fingerprint,
-        ]);
-    }
-
-    /**
-     * @return list<array{title: string}>
-     */
-    public function findRecentTitles(int $limit): array
-    {
-        /** @var list<array{title: string}> */
+        /** @var list<string> */
         return $this->createQueryBuilder('a')
-            ->select('a.title')
-            ->orderBy('a.fetchedAt', 'DESC')
+            ->select('a.url')
+            ->where('a.url IN (:urls)')
+            ->setParameter('urls', $urls, ArrayParameterType::STRING)
+            ->getQuery()
+            ->getSingleColumnResult();
+    }
+
+    public function findDuplicateKeysOfSource(int $sourceId, int $limit): array
+    {
+        /** @var list<array{title: string, fingerprint: string|null}> */
+        return $this->createQueryBuilder('a')
+            ->select('COALESCE(a.titleOriginal, a.title) AS title', 'a.fingerprint')
+            ->where('a.source = :source')
+            ->setParameter('source', $sourceId)
+            ->orderBy('a.id', 'DESC')
             ->setMaxResults($limit)
             ->getQuery()
             ->getArrayResult();

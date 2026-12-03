@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 use App\Article\Mercure\MercurePublisherService;
 use App\Article\Mercure\MercurePublisherServiceInterface;
-use App\Article\Service\AiDeduplicationService;
-use App\Article\Service\DeduplicationService;
-use App\Article\Service\DeduplicationServiceInterface;
 use App\Chat\Mercure\ChatStreamPublisher;
 use App\Chat\Mercure\ChatStreamPublisherInterface;
 use App\Chat\Service\ArticleChatService;
@@ -107,11 +104,6 @@ return static function (ContainerConfigurator $container): void {
     );
 
     $services->alias(
-        DeduplicationServiceInterface::class,
-        AiDeduplicationService::class,
-    );
-
-    $services->alias(
         TranslationServiceInterface::class,
         AiTranslationService::class,
     );
@@ -209,10 +201,6 @@ return static function (ContainerConfigurator $container): void {
 
     $services->set(AiBatchTranslationService::class)
         ->arg('$translationFallback', service(AiTranslationService::class))
-        ->arg('$platform', service('ai.platform.openrouter.failover'));
-
-    $services->set(AiDeduplicationService::class)
-        ->arg('$ruleBasedFallback', service(DeduplicationService::class))
         ->arg('$platform', service('ai.platform.openrouter.failover'));
 
     $services->set(AiAlertEvaluationService::class)

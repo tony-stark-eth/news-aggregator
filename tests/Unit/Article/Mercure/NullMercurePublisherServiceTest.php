@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Article\Mercure;
 
 use App\Article\Entity\Article;
+use App\Article\Entity\StoryCluster;
 use App\Article\Mercure\NullMercurePublisherService;
 use App\Shared\Entity\Category;
 use App\Source\Entity\Source;
@@ -35,6 +36,15 @@ final class NullMercurePublisherServiceTest extends TestCase
         $service = new NullMercurePublisherService();
 
         $service->publishEnrichmentComplete($article);
+
+        $this->expectNotToPerformAssertions();
+    }
+
+    public function testPublishStoryUpdatedCompletesWithoutSideEffects(): void
+    {
+        $service = new NullMercurePublisherService();
+
+        $service->publishStoryUpdated(new StoryCluster(new \DateTimeImmutable(), new \DateTimeImmutable()), [1, 2]);
 
         $this->expectNotToPerformAssertions();
     }

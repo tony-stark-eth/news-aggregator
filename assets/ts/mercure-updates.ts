@@ -1,3 +1,5 @@
+import { type StoryUpdate, updateStoryBadges } from './story-badge';
+
 const TOPIC_ARTICLES = '/articles';
 
 interface ArticlePayload {
@@ -13,6 +15,9 @@ interface ArticlePayload {
     keywords: string[] | null;
     translations: Record<string, { title: string; summary: string | null }> | null;
 }
+
+/** Events on the article topics (App\Article\Mercure\MercurePublisherService) */
+type ArticleEvent = ArticlePayload | StoryUpdate;
 
 let newArticleCount = 0;
 
@@ -39,12 +44,15 @@ function subscribeToArticles(hubUrl: string): void {
 
     eventSource.onmessage = (event: MessageEvent): void => {
         try {
-            const data = JSON.parse(event.data) as ArticlePayload;
+            const data = JSON.parse(event.data) as ArticleEvent;
 
             if (data.type === 'created') {
                 handleArticleCreated();
             } else if (data.type === 'enriched') {
                 handleEnrichmentComplete(data);
+            } else if (data.type === 'story-updated') {
+                // A new member of a story: its card is on the page, so no "N new" (package 15)
+                updateStoryBadges(data);
             }
         } catch {
             // Silently ignore unparseable messages

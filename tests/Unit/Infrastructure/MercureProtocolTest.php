@@ -44,6 +44,21 @@ final class MercureProtocolTest extends TestCase
     }
 
     /**
+     * An event type the dashboard does not know is dropped without a trace (story badges, package 15).
+     */
+    public function testTheDashboardHandlesEveryArticleEventType(): void
+    {
+        $publisher = $this->read('src/Article/Mercure/MercurePublisherService.php');
+        preg_match_all("/(?:'type' => |buildArticlePayload\\(\\\$article, )'([a-z-]+)'/", $publisher, $matches);
+        self::assertSame(['created', 'enriched', 'story-updated'], $matches[1]);
+
+        $dashboard = $this->read('assets/ts/mercure-updates.ts');
+        foreach ($matches[1] as $type) {
+            self::assertStringContainsString(\sprintf("data.type === '%s'", $type), $dashboard);
+        }
+    }
+
+    /**
      * @return iterable<string, array{string}>
      */
     public static function provideSubscriberSources(): iterable

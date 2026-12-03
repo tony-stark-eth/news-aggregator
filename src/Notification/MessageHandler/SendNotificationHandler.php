@@ -36,6 +36,16 @@ final readonly class SendNotificationHandler
             return;
         }
 
+        if ($this->dispatchService->hasStoryMatch($rule, $article)) {
+            $this->logger->info('Alert "{rule}" skipped: another article of the story matched it already', [
+                'rule' => $rule->getName(),
+                'rule_id' => $rule->getId(),
+                'article_id' => $article->getId(),
+            ]);
+
+            return;
+        }
+
         $evaluation = null;
         if ($rule->requiresAiEvaluation()) {
             $evaluation = $this->aiEvaluationService->evaluate($article, $rule);

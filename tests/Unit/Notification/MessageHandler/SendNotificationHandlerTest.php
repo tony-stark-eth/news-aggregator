@@ -119,6 +119,40 @@ final class SendNotificationHandlerTest extends TestCase
         ($this->handler)($message);
     }
 
+    public function testSkipsARuleTheStoryMatchedAlready(): void
+    {
+        new \ReflectionProperty(AlertRule::class, 'id')->setValue($this->rule, 4);
+        new \ReflectionProperty(Article::class, 'id')->setValue($this->article, 9);
+        $this->alertRuleRepository->method('findById')->willReturn($this->rule);
+        $this->articleRepository->method('findById')->willReturn($this->article);
+        $this->dispatchService->expects(self::once())
+            ->method('hasStoryMatch')
+            ->with($this->rule, $this->article)
+            ->willReturn(true);
+        $this->dispatchService->expects(self::never())->method('dispatch');
+        $this->aiEvaluationService->expects(self::never())->method('evaluate');
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())
+            ->method('info')
+            ->with(
+                'Alert "{rule}" skipped: another article of the story matched it already',
+                [
+                    'rule' => 'Test Rule',
+                    'rule_id' => 4,
+                    'article_id' => 9,
+                ],
+            );
+
+        $handler = new SendNotificationHandler(
+            $this->alertRuleRepository,
+            $this->articleRepository,
+            $this->dispatchService,
+            $this->aiEvaluationService,
+            $logger,
+        );
+        $handler(new SendNotificationMessage(4, 9, ['bitcoin']));
+    }
+
     public function testAiEvaluationPassedToDispatch(): void
     {
         $user = new User('admin@example.com', 'hashed');
