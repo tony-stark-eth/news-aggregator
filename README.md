@@ -64,7 +64,7 @@ Want AI summaries, chat and alerts around the clock, for several devices? Run th
 - **Score explanation tooltip** — hover to see scoring breakdown
 - **Article bookmarks** — save for later, persist per-user, filter dashboard
 - **Mute rules** — hide articles by keyword, source or category from feed, search and unread counts; mute a source or category from the article card (with Undo) and see what your rules hid in the last 7 days
-- **Outgoing feeds** — read your enriched articles (summary, keywords, score and tone) as Atom from any feed reader or as a JSON Feed from a dashboard, all articles, one category or your bookmarks, with a per-user read-only API token; **Subscribe** in the feed toolbar hands out the URLs of the view you are looking at
+- **Outgoing feeds** — read your enriched articles (summary, keywords, score and tone) as Atom from any feed reader or as a JSON Feed from a dashboard, all articles, one category or your bookmarks, plus your alert matches and digests as Atom, with a per-user read-only API token; **Subscribe** in the feed toolbar and on the alert and digest pages hands out the URLs of the view you are looking at
 - **Deduplication** across sources (URL, title similarity, content fingerprint)
 - **Feed discovery** — paste the address of a website into the source form; "Check feed" lists the RSS and Atom feeds it links to (or finds at common addresses such as `/feed`)
 - **OPML import and export** — bulk source management with duplicate detection
@@ -404,6 +404,8 @@ Below the rules, **Hidden in the last 7 days** lists the latest 50 articles your
 
 `/api-tokens` (sidebar: System → API tokens) issues read-only tokens. A token is shown once; only its SHA-256 hash is stored, and revoking it stops every reader that uses it. With a token, `GET /feeds/articles.json` returns your articles as a [JSON Feed 1.1](https://www.jsonfeed.org/version/1.1/), in the dashboard's order and with your mute rules applied. Each item carries the summary, the keywords as `tags` and an `_news_aggregator` object with source, category, score and sentiment. Feed readers get the same items as Atom 1.0 from `/feeds/articles.atom` (summary, category and keywords as `atom:category`, source, score and sentiment in the `na:` namespace). `/feeds/bookmarks.atom` and `/feeds/bookmarks.json` carry your bookmarks.
 
+Two more Atom feeds follow your alerts and digests. `/feeds/alerts.atom` has one entry per match of your alert rules, titled "rule: article" and linking to the article, with the AI's explanation as the summary when the rule asked a model (rule, urgency, match type and severity in the `na:` namespace); every match is listed, whether or not a notifier delivered it. `/feeds/digests.atom` has one entry per generated digest with its full text as HTML, linking to the digest's page. Both take `?limit=`; mute rules do not apply to them, as everywhere in alerts and digests.
+
 ```bash
 curl -H "Authorization: Bearer na_…" "https://news.example/feeds/articles.json?category=tech&limit=10"
 # Feed readers that cannot send headers: https://news.example/feeds/articles.atom?access_token=na_…
@@ -415,10 +417,12 @@ curl -H "Authorization: Bearer na_…" "https://news.example/feeds/articles.json
 
 ### Subscribe from the feed
 
-**Subscribe** in the feed toolbar offers the view you are looking at: all articles, the selected category or, with **Bookmarked**, your bookmarks (the unread and source filters have no feed). **Create a token and show the URLs** issues a token named after the view ("Feed: Tech") and shows its Atom and JSON URLs once, ready to copy. Existing tokens cannot fill in a URL, because only their hash is stored; revoke unused ones on `/api-tokens`.
+**Subscribe** in the feed toolbar offers the view you are looking at: all articles, the selected category or, with **Bookmarked**, your bookmarks (the unread and source filters have no feed). **Create a token and show the URLs** issues a token named after the view ("Feed: Tech") and shows its Atom and JSON URLs once, ready to copy. Existing tokens cannot fill in a URL, because only their hash is stored; revoke unused ones on `/api-tokens`. The alert rules and digest pages have the same **Subscribe** button for their Atom feed.
 
 | ![Subscribe menu](docs/screenshots/feed-subscribe.png) | <img src="docs/screenshots/feed-subscribe-mobile.png" alt="Subscribe menu on a phone" width="220"> |
 |---|---|
+
+![Subscribe to alert matches](docs/screenshots/alert-feed-subscribe.png)
 
 ### Dashboards: Glance
 

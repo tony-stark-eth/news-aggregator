@@ -143,6 +143,30 @@ final class SubscribeFeedControllerTest extends TestCase
         self::assertSame('https://news.example/app_feed_articles?format=atom&access_token=' . $this->issuedToken(), $this->renders[0]['atomUrl']);
     }
 
+    public function testAlertMatchesAndDigestsGetOnlyAnAtomUrl(): void
+    {
+        $this->signIn();
+        $this->expectSaves(2);
+
+        ($this->controller)($this->request('token', [
+            'feed' => 'alerts',
+            'category' => 'tech',
+        ]));
+        ($this->controller)($this->request('token', [
+            'feed' => 'digests',
+        ]));
+
+        self::assertSame('Feed: Alert matches', $this->saved[0]->getName());
+        self::assertSame('Alert matches', $this->renders[0]['view']);
+        self::assertSame('https://news.example/app_feed_alerts?access_token=' . $this->issuedToken(), $this->renders[0]['atomUrl']);
+        self::assertNull($this->renders[0]['jsonUrl']);
+        self::assertSame('Feed: Digests', $this->saved[1]->getName());
+        $digestUrl = $this->renders[1]['atomUrl'] ?? null;
+        self::assertIsString($digestUrl);
+        self::assertMatchesRegularExpression('#^https://news\.example/app_feed_digests\?access_token=na_[0-9a-f]{40}$#', $digestUrl);
+        self::assertNull($this->renders[1]['jsonUrl']);
+    }
+
     public function testAForgedRequestOrAnUnknownCategoryIssuesNothing(): void
     {
         $this->signIn();

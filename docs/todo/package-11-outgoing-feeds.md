@@ -33,7 +33,11 @@ as Glance or Homepage, without leaving their tools. Per-user API tokens are the 
   ("Feed: Tech") and shows its Atom and JSON URLs once. README: "Subscribe from the feed" and a Glance snippet
   (`rss` widget for Atom, `custom-api` for the JSON Feed).
 
-## Step 4: alerts and digests, wrap-up
+## Step 4: alerts and digests, wrap-up (done)
 
 - `/feeds/alerts.atom` (alert matches) and `/feeds/digests.atom` (generated digests).
 - `PITCH.md`: comparison row for outgoing feeds; "Where it lags" unchanged otherwise.
+- Done: `AlertFeedController` and `DigestFeedController` (Atom only; the token user's rules and digest configurations,
+  newest first, `?limit=`), `AlertAtomFeedBuilder` and `DigestAtomFeedBuilder` on the shared
+  `App\Shared\Feed\AtomDocument`; the Subscribe menu became `api_token/_subscribe_menu.html.twig` and also sits on
+  `/alerts` and `/digests` (`feed=alerts|digests`, no JSON URL).
