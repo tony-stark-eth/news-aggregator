@@ -66,8 +66,11 @@ summaries and read and starred state in sync. FreshRSS, Miniflux, CommaFeed and 
    the user sees (mute rules apply, unknown ids are skipped) and applies `r` before `a`; `kept-unread` in `a` means
    unread, in `r` nothing. `mark-all-as-read` ignores mute rules like Fever's feed and group marks; a label matches
    the category name. The bookmark repository got `flush()` for the one flush per batch.
-4. **Docs and checks** — `docs/reader-apps.md` (setup per app, what syncs), `PITCH.md` row, screenshots of the
+4. **Docs and checks** (done) — `docs/reader-apps.md` (setup per app, what syncs), `PITCH.md` row, screenshots of the
    section and of one real client if one can be run here (Read You or NewsFlash under Linux).
+   Done as: `docs/reader-apps.md` (sign-in, app table, what syncs, curl checks), PITCH row and "Where it lags".
+   No real client screenshot: none runs here without installing a desktop app on the host; the functional tests
+   replay NetNewsWire's and Read You's requests instead. Package 14 complete.
 
 ## Out of scope
 
