@@ -22,8 +22,24 @@ jobs:
     name: Bundle + php-wasm smoke test
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      app: ${{ steps.changes.outputs.app }}
     steps:
       - uses: actions/checkout@v6
+
+      # The desktop builds (job app) cost three runners: only for PRs that touch the standalone app itself
+      - name: Does the PR touch the standalone app?
+        id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" != pull_request ] \
+            || gh pr diff "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --name-only \
+              | grep -qE '^(desktop/standalone/|\.github/workflows/standalone\.yml$)'; then
+            echo app=true >> "$GITHUB_OUTPUT"
+          else
+            echo app=false >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: docker/setup-buildx-action@v4
 
@@ -72,3 +88,95 @@ jobs:
       - name: Build the shell
         working-directory: desktop/standalone
         run: bun scripts/build-web.ts
+
+      # tauri/dist: shell, php-wasm (Asyncify for WebKitGTK and WKWebView, JSPI for WebView2) and the app bundle; the
+      # same on every platform, so it is built once here
+      - name: Stage the Tauri app
+        if: steps.changes.outputs.app == 'true'
+        working-directory: desktop/standalone
+        run: bash scripts/stage-tauri.sh asyncify jspi
+
+      - uses: actions/upload-artifact@v4
+        if: steps.changes.outputs.app == 'true'
+        with:
+          name: standalone-dist
+          path: desktop/standalone/tauri/dist
+          retention-days: 3
+          if-no-files-found: error
+
+  app:
+    name: App (${{ matrix.os }})
+    needs: smoke
+    if: needs.smoke.outputs.app == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # 22.04: the oldest glibc still on GitHub runners, so the .deb and the AppImage run on older systems too
+          - os: ubuntu-22.04
+            bundles: deb,appimage
+            artifacts: |
+              desktop/standalone/tauri/src-tauri/target/release/bundle/deb/*.deb
+              desktop/standalone/tauri/src-tauri/target/release/bundle/appimage/*.AppImage
+          - os: windows-latest
+            bundles: msi,nsis
+            artifacts: |
+              desktop/standalone/tauri/src-tauri/target/release/bundle/msi/*.msi
+              desktop/standalone/tauri/src-tauri/target/release/bundle/nsis/*.exe
+          # Apple silicon only; unsigned (docs/todo/package-12-standalone-releases.md)
+          - os: macos-latest
+            bundles: app,dmg
+            artifacts: |
+              desktop/standalone/tauri/src-tauri/target/release/bundle/dmg/*.dmg
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop/standalone/tauri
+    env:
+      # linuxdeploy (AppImage): no FUSE needed, and its strip fails on newer libraries
+      APPIMAGE_EXTRACT_AND_RUN: 1
+      NO_STRIP: true
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: standalone-dist
+          path: desktop/standalone/tauri/dist
+
+      # WebKitGTK and WKWebView have no JSPI; php-wasm's loader falls back to Asyncify, so JSPI only ships on Windows
+      - name: Drop the JSPI build
+        if: runner.os != 'Windows'
+        run: rm -r dist/php-wasm/jspi
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential curl wget file libwebkit2gtk-4.1-dev libxdo-dev \
+            libssl-dev libayatana-appindicator3-dev librsvg2-dev xvfb dbus-x11
+
+      - uses: oven-sh/setup-bun@v2
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/standalone/tauri/src-tauri
+
+      - run: bun install --frozen-lockfile
+
+      - name: Build the bundles
+        run: bunx tauri build --bundles ${{ matrix.bundles }}
+
+      - name: Start the app (login page within 3 minutes)
+        run: bash ci-smoke.sh src-tauri/target/release/news-aggregator-standalone
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: standalone-${{ matrix.os }}
+          path: ${{ matrix.artifacts }}
+          retention-days: 14
+          if-no-files-found: error
