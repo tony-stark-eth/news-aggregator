@@ -1,0 +1,18 @@
+{#
+    Answer of SubscribeFeedController, swapped into [data-subscribe-result] of the dashboard's Subscribe menu
+    (dashboard/_filter_bar.html.twig). The token inside the URLs is shown only this once.
+#}
+<div class="flex flex-col gap-2" data-subscribe-issued>
+    <p class="text-sm">Token "{{ name }}" created. Copy a URL now; it is shown only this once.</p>
+    {% for feed in [
+        {id: 'subscribe-atom-url', label: 'Atom, for feed readers', url: atomUrl},
+        {id: 'subscribe-json-url', label: 'JSON Feed, for dashboards', url: jsonUrl},
+    ] %}
+        <label for="{{ feed.id }}" class="text-xs font-medium">{{ feed.label }}</label>
+        <div class="join w-full">
+            <input id="{{ feed.id }}" type="text" readonly value="{{ feed.url }}"
+                   class="input input-bordered input-sm join-item w-full min-w-0 h-11 lg:h-8 font-mono text-xs" data-subscribe-url>
+            <button type="button" class="btn btn-sm join-item h-11 lg:h-8 min-h-0" data-copy="{{ feed.id }}">Copy</button>
+        </div>
+    {% endfor %}
+</div>

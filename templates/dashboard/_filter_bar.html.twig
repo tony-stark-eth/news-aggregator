@@ -36,3 +36,31 @@
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" class="w-4 h-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2 13l4 4L16 7M10 17l1 1 10-10"/></svg>
     <span class="hidden sm:inline">Mark all read</span>
 </button>
+{#
+    Subscribe (package 11 step 3): the feed of this view, all articles, the category or the bookmarks. Unread and source
+    filters have no feed. The button issues a token for it (SubscribeFeedController) and shows the URLs once.
+    assets/ts/subscribe-menu.ts closes the menu on an outside click and Escape.
+#}
+{% set subscribe_view = bookmarked ? 'your bookmarks' : (currentCategory ? 'category "' ~ currentCategory ~ '"' : 'all your articles') %}
+{# Last in the row below sm, so the right-aligned menu stays inside the screen #}
+<details class="dropdown dropdown-end order-6 sm:order-3" data-subscribe>
+    <summary class="list-none [&::-webkit-details-marker]:hidden inline-flex items-center justify-center gap-1.5 h-11 min-w-11 lg:h-8 px-3 rounded-lg border border-base-300 bg-base-100 text-sm text-base-content whitespace-nowrap cursor-pointer hover:bg-base-300"
+             aria-label="Subscribe to this view" data-subscribe-button>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" class="w-4 h-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 11a8 8 0 018 8M5 5a14 14 0 0114 14"/><circle cx="6" cy="18" r="1.25" fill="currentColor"/></svg>
+        <span class="hidden sm:inline">Subscribe</span>
+    </summary>
+    <div class="dropdown-content z-40 mt-2 w-[min(24rem,calc(100vw-2rem))] p-4 rounded-box bg-base-100 border border-base-300 shadow-lg flex flex-col gap-3">
+        <p class="text-sm font-medium">Read {{ subscribe_view }} in a feed reader or a dashboard</p>
+        <p class="text-xs text-secondary">The Atom and JSON feeds apply your mute rules{{ (unreadOnly or currentSource|default(null)) ? '; the unread and source filters have no feed' : '' }}. A feed needs an API token in its URL.</p>
+        <div data-subscribe-result>
+            <button type="button" class="btn btn-primary btn-sm h-11 lg:h-8 min-h-0"
+                    hx-post="{{ path('app_api_tokens_subscribe') }}"
+                    hx-vals='{{ {feed: bookmarked ? 'bookmarks' : 'articles', category: bookmarked ? '' : (currentCategory ?? '')}|json_encode|e('html_attr') }}'
+                    hx-headers='{"X-CSRF-Token": "{{ csrf_token('subscribe_feed') }}"}'
+                    hx-target="closest [data-subscribe-result]"
+                    hx-swap="innerHTML"
+                    data-subscribe-create>Create a token and show the URLs</button>
+        </div>
+        <a href="{{ path('app_api_tokens') }}" class="link text-xs">Manage API tokens</a>
+    </div>
+</details>
