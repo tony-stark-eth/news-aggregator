@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\User\Entity;
 
+use App\Article\Entity\Article;
 use App\Shared\Entity\Category;
 use App\Source\Entity\Source;
 use App\User\Entity\MuteRule;
@@ -98,6 +99,57 @@ final class MuteRuleTest extends TestCase
     {
         self::assertSame('ab', MuteRule::normalizeKeyword('AB'));
         self::assertSame(str_repeat('ä', 100), MuteRule::normalizeKeyword(str_repeat('Ä', 100)));
+    }
+
+    public function testAKeywordMatchesTitleOrSummaryInAnyCase(): void
+    {
+        $rule = MuteRule::forKeyword($this->user, 'élection', $this->now);
+
+        self::assertTrue($rule->matches($this->article('Après l’ÉLECTION', null)));
+        self::assertTrue($rule->matches($this->article('Quiet day', 'Une RÉÉLECTION serrée')));
+        self::assertFalse($rule->matches($this->article('Quiet day', null)));
+        self::assertFalse($rule->matches($this->article('Quiet day', 'Nothing here')));
+    }
+
+    public function testASourceOrCategoryRuleMatchesByIdentity(): void
+    {
+        $sourceRule = MuteRule::forSource($this->user, $this->source(7), $this->now);
+        $categoryRule = MuteRule::forCategory($this->user, $this->category(3), $this->now);
+        $article = $this->article('Election day', null, $this->source(7), $this->category(3));
+        $other = $this->article('Election day', null, $this->source(8), $this->category(4));
+        $uncategorized = $this->article('Election day', null, $this->source(8));
+
+        self::assertTrue($sourceRule->matches($article));
+        self::assertFalse($sourceRule->matches($other));
+        self::assertTrue($categoryRule->matches($article));
+        self::assertFalse($categoryRule->matches($other));
+        self::assertFalse($categoryRule->matches($uncategorized));
+    }
+
+    public function testTheFirstMatchingRuleIsNamed(): void
+    {
+        $keyword = MuteRule::forKeyword($this->user, 'sport', $this->now);
+        $source = MuteRule::forSource($this->user, $this->source(7), $this->now);
+        $category = MuteRule::forCategory($this->user, $this->category(3), $this->now);
+        $article = $this->article('Election day', null, $this->source(7), $this->category(3));
+
+        self::assertSame($source, MuteRule::firstMatching([$keyword, $source, $category], $article));
+        self::assertSame($category, MuteRule::firstMatching([$keyword, $category, $source], $article));
+        self::assertNull(MuteRule::firstMatching([$keyword], $article));
+        self::assertNull(MuteRule::firstMatching([], $article));
+    }
+
+    private function article(string $title, ?string $summary, ?Source $source = null, ?Category $category = null): Article
+    {
+        $article = new Article($title, 'https://example.com/' . md5($title), $source ?? $this->source(9), $this->now);
+        if ($summary !== null) {
+            $article->setSummary($summary);
+        }
+        if ($category instanceof Category) {
+            $article->setCategory($category);
+        }
+
+        return $article;
     }
 
     private function source(int $id): Source

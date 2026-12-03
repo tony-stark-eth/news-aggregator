@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\User\Entity;
 
+use App\Article\Entity\Article;
 use App\Shared\Entity\Category;
 use App\Source\Entity\Source;
 use App\User\ValueObject\MuteRuleKind;
@@ -95,6 +96,39 @@ class MuteRule
         }
 
         return $normalized;
+    }
+
+    /**
+     * The first rule that hides the article, for the "Hidden recently" list on the rules page. The same test as
+     * MuteRuleRepository::mutedCondition(), in PHP.
+     *
+     * @param list<MuteRule> $rules
+     */
+    public static function firstMatching(array $rules, Article $article): ?self
+    {
+        foreach ($rules as $rule) {
+            if ($rule->matches($article)) {
+                return $rule;
+            }
+        }
+
+        return null;
+    }
+
+    public function matches(Article $article): bool
+    {
+        if ($this->source instanceof Source) {
+            return $this->source->getId() === $article->getSource()->getId();
+        }
+
+        if ($this->category instanceof Category) {
+            return $this->category->getId() === $article->getCategory()?->getId();
+        }
+
+        $keyword = (string) $this->keyword;
+
+        return str_contains(mb_strtolower($article->getTitle()), $keyword)
+            || str_contains(mb_strtolower($article->getSummary() ?? ''), $keyword);
     }
 
     public function getId(): ?int

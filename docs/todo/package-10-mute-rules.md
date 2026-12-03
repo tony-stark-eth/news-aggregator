@@ -26,10 +26,12 @@ reach alerts, digests and chat.
   hides every card on the page that matches it (not only the clicked one) and Undo brings them back; focus moves to Undo
   and back to the first restored card.
 
-## Step 3: muted view
+## Step 3: muted view (done)
 
 - A "Muted" entry on the rules page lists the articles that the rules hide in the last days, with the rule that hid
   each, so a too broad keyword shows up.
+- Done as the section "Hidden in the last 7 days" below the rules (latest 50, by fetch time). The query is
+  `MuteRuleRepository::mutedCondition()`; `MuteRule::firstMatching()` names the rule in PHP.
 
 ## Step 4: wrap-up
 

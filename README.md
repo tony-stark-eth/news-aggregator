@@ -358,6 +358,10 @@ The `⋯` menu on an article card mutes its source or category in one step: the 
 
 ![Muting from the article card](docs/screenshots/mute-from-card-toast.png)
 
+Below the rules, **Hidden in the last 7 days** lists the latest 50 articles your rules hid, each with the rule that hid it, so a keyword that catches more than you meant shows up.
+
+![Articles hidden by mute rules](docs/screenshots/mute-rules-hidden.png)
+
 ## OPML Import & Export
 
 Manage sources in bulk via standard OPML files. Import feeds from other readers (Miniflux, FreshRSS, Feedly exports): every outline with an `xmlUrl` becomes a source, a top-level folder becomes a category (created when missing), feeds outside a folder go to "Uncategorized", and feeds already added or listed twice are skipped. **Check file** is a dry run: it lists every feed with its category and result (new, already added, listed twice) and the categories it would create, and saves nothing. **Import** then adds the new feeds and queues their first fetch. Export your current sources as OPML to back up or migrate to another reader.

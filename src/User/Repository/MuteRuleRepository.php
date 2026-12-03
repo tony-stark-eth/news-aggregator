@@ -25,10 +25,19 @@ final class MuteRuleRepository extends ServiceEntityRepository implements MuteRu
      */
     public static function notMutedCondition(string $articleAlias, string $userParameter): string
     {
+        return 'NOT ' . self::mutedCondition($articleAlias, $userParameter);
+    }
+
+    /**
+     * The opposite of notMutedCondition(): the articles that a rule of the user hides. MuteRule::matches() is the
+     * same test in PHP.
+     */
+    public static function mutedCondition(string $articleAlias, string $userParameter): string
+    {
         $rule = 'mr_' . $articleAlias;
 
         return \sprintf(
-            'NOT EXISTS (SELECT 1 FROM %1$s %2$s WHERE %2$s.user = :%3$s AND ('
+            'EXISTS (SELECT 1 FROM %1$s %2$s WHERE %2$s.user = :%3$s AND ('
             . 'IDENTITY(%2$s.source) = IDENTITY(%4$s.source)'
             . ' OR IDENTITY(%2$s.category) = IDENTITY(%4$s.category)'
             . " OR (%2\$s.keyword IS NOT NULL AND (LOWER(%4\$s.title) LIKE CONCAT('%%', %2\$s.keyword, '%%')"
