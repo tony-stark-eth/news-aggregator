@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![PHP 8.5](https://img.shields.io/badge/PHP-8.5-blue.svg)](https://php.net)
 
-Self-hosted, AI-enhanced RSS/Atom news aggregator built with Symfony 8 + FrankenPHP.
+Self-hosted, AI-enhanced RSS/Atom news aggregator built with Symfony 8 + FrankenPHP. Run it on your server with Docker, **or without any server as an app on Android and the desktop**: the whole application runs as PHP in WebAssembly with SQLite inside a [Tauri 2](https://tauri.app) app ([standalone app](#no-server-needed-the-standalone-app-preview)).
 
 ![News Aggregator: self-hosted, AI-enhanced RSS and Atom reader](docs/social-preview.png)
 
@@ -20,8 +20,23 @@ Self-hosted, AI-enhanced RSS/Atom news aggregator built with Symfony 8 + Franken
 |---|---|
 | Keyboard shortcuts (`?`) | Installable app: read pages stay available offline |
 
+## No server needed: the standalone app (preview)
+
+No web server, no Docker, no database to set up: the standalone app carries the complete News Aggregator. PHP 8.5 is compiled to WebAssembly and runs inside the app with SQLite; the app fetches your feeds itself, keeps articles, search index, bookmarks and your sign-in on the device, and works offline with what it has fetched.
+
+| <img src="docs/screenshots/standalone-android-arm64-fetch.png" alt="Standalone app on Android, feed fetched on the phone" width="220"> | ![Standalone app on Linux, no server running](docs/screenshots/standalone-tauri-dashboard.png) |
+|---|---|
+| Android (arm64): fetched on the phone, no server | Linux desktop app, no server |
+
+- **Android:** download the APK from the pre-release [Standalone Android app, arm64 preview](https://github.com/tony-stark-eth/news-aggregator/releases/tag/apk-preview-2026-12-03), allow installs from that source, sign in with `demo@localhost` / `standalone-demo`. 58 MB, arm64 phones.
+- **Linux desktop:** build it from source with Docker, no Rust on the host (`desktop/standalone/tauri/`, see [Desktop app](#desktop-app-experimental)); ready-made downloads for Linux, Windows and macOS follow.
+- **Preview, not a release yet:** the APK is signed with a debug key (no updates over it), enrichment is rule-based only (the app has no setting for an AI key yet), and alert matches only go to the notification log (no push). Measurements and limits: [`docs/desktop.md`](docs/desktop.md); details below in [Desktop app](#desktop-app-experimental).
+
+Want AI summaries, chat and alerts around the clock, for several devices? Run the server version below; the apps and the browser then share one account.
+
 ## Features
 
+- **Standalone app without a server (preview)** — the whole aggregator as PHP in WebAssembly with SQLite in a Tauri 2 app for Android and the desktop; fetches feeds on the device, works offline
 - **RSS/Atom feed aggregation** from configurable sources
 - **AI-powered categorization & summarization** via OpenRouter free models (with rule-based fallback)
 - **Keyword extraction** — AI-extracted entities (people, orgs, places) displayed as tags, searchable
@@ -50,7 +65,7 @@ Self-hosted, AI-enhanced RSS/Atom news aggregator built with Symfony 8 + Franken
 - **Installable app (PWA)** — install from the browser, shortcuts to Unread, Saved, Ask and Search; pages and articles read before stay readable when the server cannot be reached
 - **htmx** — declarative partial page updates, no-reload filtering, inline actions
 - **Mobile layout** — bottom tab bar, tables as cards, 44px touch targets; light and dark theme following the system
-- **Desktop and Android app (experimental)** — a Tauri shell for a server, and a standalone build that runs the whole app in WebAssembly without a server
+- **Desktop shell for a server (experimental)** — a Tauri 2 window for your server with native alert notifications
 - **Health check endpoint** (`/health`) — container orchestration, no auth required
 - **Settings UI** — sections for account (theme, reading language), reading, AI & privacy (models in use, what is sent to OpenRouter), notifications and system; runtime configuration of display languages, fetch interval, retention periods
 - **Model failover** — free OpenRouter models in a chain; a rate-limited model pauses instead of ending the chain; an optional paid model takes over when the enrichment queue is deep
@@ -78,6 +93,8 @@ Self-hosted, AI-enhanced RSS/Atom news aggregator built with Symfony 8 + Franken
 - (Optional) OpenRouter API key for AI features
 
 ## Quick Start
+
+No server at hand? Install the [standalone app](#no-server-needed-the-standalone-app-preview) instead.
 
 ### Option A: Run the published image
 
