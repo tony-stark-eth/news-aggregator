@@ -76,6 +76,8 @@ final readonly class EmbeddingService implements EmbeddingServiceInterface
         }
 
         if (\count($embedding) !== self::DIMENSIONS) {
+            $this->breaker->recordDimensionMismatch($this->getModel(), \count($embedding));
+
             return $this->recordFailure(\sprintf(
                 'The model returned %d dimensions, the article.embedding column stores %d',
                 \count($embedding),

@@ -155,6 +155,46 @@ final class EmbeddingBreakerTest extends TestCase
         new EmbeddingBreaker($cache, $this->clock, $this->createStub(LoggerInterface::class))->recordFailure(self::MODEL);
     }
 
+    public function testNoDimensionMismatchByDefault(): void
+    {
+        self::assertNull($this->breaker()->dimensionMismatch(self::MODEL));
+    }
+
+    public function testDimensionMismatchIsKeptPerModelUnderAHashedKey(): void
+    {
+        $breaker = $this->breaker();
+
+        $breaker->recordDimensionMismatch(self::MODEL, 768);
+
+        self::assertSame(768, $breaker->dimensionMismatch(self::MODEL));
+        self::assertNull($breaker->dimensionMismatch('other/model'));
+
+        $item = $this->cache->getItem('embedding_dimensions_' . hash('xxh128', self::MODEL));
+        self::assertTrue($item->isHit());
+        self::assertSame(768, $item->get());
+    }
+
+    public function testSuccessForgetsTheDimensionMismatch(): void
+    {
+        $breaker = $this->breaker();
+        $breaker->recordDimensionMismatch(self::MODEL, 768);
+        $breaker->recordDimensionMismatch('other/model', 1024);
+
+        $breaker->recordSuccess(self::MODEL);
+
+        self::assertNull($breaker->dimensionMismatch(self::MODEL));
+        self::assertSame(1024, $breaker->dimensionMismatch('other/model'));
+    }
+
+    public function testAStoredValueThatIsNoNumberCountsAsNoMismatch(): void
+    {
+        $item = $this->cache->getItem('embedding_dimensions_' . hash('xxh128', self::MODEL));
+        $item->set('768');
+        $this->cache->save($item);
+
+        self::assertNull($this->breaker()->dimensionMismatch(self::MODEL));
+    }
+
     private function recordFailures(EmbeddingBreaker $breaker, int $times): void
     {
         for ($i = 0; $i < $times; $i++) {

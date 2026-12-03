@@ -219,6 +219,7 @@ final class EmbeddingServiceTest extends TestCase
             $breaker->method('isPaused')->willReturn(false);
             $breaker->expects(self::once())->method('recordFailure')->with(self::MODEL);
             $breaker->expects(self::never())->method('recordSuccess');
+            $breaker->expects(self::once())->method('recordDimensionMismatch')->with(self::MODEL, $count);
 
             $logger = $this->createMock(LoggerInterface::class);
             $logger->expects(self::once())->method('warning')
