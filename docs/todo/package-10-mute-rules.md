@@ -33,7 +33,7 @@ reach alerts, digests and chat.
 - Done as the section "Hidden in the last 7 days" below the rules (latest 50, by fetch time). The query is
   `MuteRuleRepository::mutedCondition()`; `MuteRule::firstMatching()` names the rule in PHP.
 
-## Step 4: wrap-up
+## Step 4: wrap-up (done)
 
 - `PITCH.md` "Where it lags" and the comparison: PWA, keyboard navigation, own LLM endpoint and mute rules have
   shipped.
