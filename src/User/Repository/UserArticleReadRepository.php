@@ -37,6 +37,15 @@ final class UserArticleReadRepository extends ServiceEntityRepository implements
         }
     }
 
+    public function remove(UserArticleRead $read, bool $flush = false): void
+    {
+        $this->getEntityManager()->remove($read);
+
+        if ($flush) {
+            $this->getEntityManager()->flush();
+        }
+    }
+
     /**
      * @param list<int> $articleIds
      *

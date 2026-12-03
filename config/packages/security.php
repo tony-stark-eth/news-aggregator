@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use App\ReaderApi\Fever\FeverKeyExtractor;
+use App\ReaderApi\Fever\FeverKeyHandler;
+use App\ReaderApi\Fever\FeverUnauthorized;
 use App\User\Entity\User;
 use App\User\Security\ApiTokenHandler;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
@@ -49,6 +52,19 @@ return static function (ContainerConfigurator $container): void {
                     'token_extractors' => ['header'],
                 ],
             ],
+            // Reader apps (Fever API): the key is a POST field, and a wrong one is answered with HTTP 200 and auth 0,
+            // as Fever clients expect
+            'fever' => [
+                'pattern' => '^/fever(/|$)',
+                'stateless' => true,
+                'provider' => 'app_user_provider',
+                'entry_point' => FeverUnauthorized::class,
+                'access_token' => [
+                    'token_handler' => FeverKeyHandler::class,
+                    'token_extractors' => [FeverKeyExtractor::class],
+                    'failure_handler' => FeverUnauthorized::class,
+                ],
+            ],
             'main' => [
                 'lazy' => true,
                 'provider' => 'app_user_provider',
@@ -70,6 +86,12 @@ return static function (ContainerConfigurator $container): void {
             ],
             [
                 'path' => '^/login',
+                'roles' => 'PUBLIC_ACCESS',
+            ],
+            // FeverController answers a request without a valid key itself (HTTP 200, auth 0) and checks ROLE_ADMIN:
+            // an entry point's response to a denial always ends as a 403
+            [
+                'path' => '^/fever(/|$)',
                 'roles' => 'PUBLIC_ACCESS',
             ],
             [

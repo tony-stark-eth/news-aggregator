@@ -80,4 +80,24 @@ final class ApiTokenTest extends TestCase
         self::assertTrue($apiToken->recordUse($later));
         self::assertSame($later, $apiToken->getLastUsedAt());
     }
+
+    public function testATokenForReaderAppsKeepsTheFeverKeyOfEmailAndToken(): void
+    {
+        $user = new User('Reader.App@Example.com', 'x');
+
+        $issued = ApiToken::issueForReaderApps($user, 'Reader app', $this->now);
+
+        self::assertMatchesRegularExpression('/^na_[0-9a-f]{40}$/', $issued->token);
+        self::assertSame(md5('Reader.App@Example.com:' . $issued->token), $issued->apiToken->getFeverKey(), 'the email as shown, not lower-cased');
+        self::assertSame(ApiToken::hash($issued->token), $issued->apiToken->getTokenHash());
+        self::assertSame('Reader app', $issued->apiToken->getName());
+        self::assertSame($user, $issued->apiToken->getUser());
+        self::assertSame($this->now, $issued->apiToken->getCreatedAt());
+    }
+
+    public function testAnOrdinaryTokenHasNoFeverKey(): void
+    {
+        self::assertNull(ApiToken::issue($this->user, 'Glance', $this->now)->apiToken->getFeverKey());
+        self::assertSame(md5('reader@example.com:na_secret'), ApiToken::feverKey('reader@example.com', 'na_secret'));
+    }
 }

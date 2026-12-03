@@ -45,6 +45,13 @@ final class ApiTokenRepository extends ServiceEntityRepository implements ApiTok
         ]);
     }
 
+    public function findOneByFeverKey(#[\SensitiveParameter] string $feverKey): ?ApiToken
+    {
+        return $this->findOneBy([
+            'feverKey' => $feverKey,
+        ]);
+    }
+
     public function save(ApiToken $apiToken, bool $flush = false): void
     {
         $this->getEntityManager()->persist($apiToken);
