@@ -89,7 +89,7 @@ final class ReaderArticleRepository extends ServiceEntityRepository implements R
     }
 
     /**
-     * @return array{string, array<string, int>} the SQL condition on article `a` and its parameter
+     * @return array{string, array<string, int|string>} the SQL condition on article `a` and its parameter
      */
     private function scope(ReadBefore $scope): array
     {
@@ -102,6 +102,12 @@ final class ReaderArticleRepository extends ServiceEntityRepository implements R
         if ($scope->categoryId !== null) {
             return [' AND a.source_id IN (SELECT s.id FROM source s WHERE s.category_id = :scope)', [
                 'scope' => $scope->categoryId,
+            ]];
+        }
+
+        if ($scope->categoryName !== null) {
+            return [' AND a.source_id IN (SELECT s.id FROM source s JOIN category c ON c.id = s.category_id WHERE c.name = :scope)', [
+                'scope' => $scope->categoryName,
             ]];
         }
 

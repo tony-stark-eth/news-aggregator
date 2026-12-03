@@ -59,6 +59,11 @@ final class UserArticleBookmarkRepository extends ServiceEntityRepository implem
         }
     }
 
+    public function flush(): void
+    {
+        $this->getEntityManager()->flush();
+    }
+
     /**
      * @param list<int> $articleIds
      *
