@@ -28,10 +28,17 @@ No web server, no Docker, no database to set up: the standalone app carries the 
 |---|---|
 | Android (arm64): fetched on the phone, no server | Linux desktop app, no server |
 
-- **Android:** download the APK from the pre-release [Standalone Android app, arm64 preview](https://github.com/tony-stark-eth/news-aggregator/releases/tag/apk-preview-2026-12-03), allow installs from that source, sign in with `demo@localhost` / `standalone-demo`. 58 MB, arm64 phones.
-- **Linux desktop:** build it from source with Docker, no Rust on the host (`desktop/standalone/tauri/`, see [Desktop app](#desktop-app-experimental)); ready-made downloads for Linux, Windows and macOS follow.
-- **Updates:** from the first release on, the desktop app checks on start for a newer signed release and asks before it installs it (Windows, macOS, the Linux AppImage; a `.deb` updates with the next `.deb`). On Android, [Obtainium](https://github.com/ImranR98/Obtainium) can watch this repository's `app-v*` releases.
-- **Preview, not a release yet:** the APK is signed with a debug key (no updates over it), enrichment is rule-based only (the app has no setting for an AI key yet), and alert matches only go to the notification log (no push). Measurements and limits: [`docs/desktop.md`](docs/desktop.md); details below in [Desktop app](#desktop-app-experimental).
+**Download** from the newest [`app-v*` release](https://github.com/tony-stark-eth/news-aggregator/releases?q=app-v&expanded=true) (first one: [`app-v0.2.0`](https://github.com/tony-stark-eth/news-aggregator/releases/tag/app-v0.2.0)) and sign in with `demo@localhost` / `standalone-demo`:
+
+| Platform | File | Notes |
+|---|---|---|
+| Android (arm64) | `…_arm64.apk`, about 50 MB | Allow installs from your browser or file manager. [Obtainium](https://github.com/ImranR98/Obtainium) can watch this repository's `app-v*` releases and install updates. |
+| Windows (x64) | `…_x64-setup.exe` or `…_x64_en-US.msi`, about 45 MB | Not signed for Windows: SmartScreen shows "Windows protected your PC", click **More info** → **Run anyway**. |
+| macOS (Apple silicon) | `…_aarch64.dmg`, about 38 MB | Not signed for macOS: the first time, right-click the app → **Open** → **Open** (or `xattr -dr com.apple.quarantine "/Applications/News Aggregator Standalone.app"`). |
+| Linux (x86_64) | `…_amd64.AppImage` (updates itself) or `…_amd64.deb` | `chmod +x` the AppImage and start it; the `.deb` installs with `sudo apt install ./…deb`. |
+
+- **Updates:** the desktop app checks on start for a newer release and asks before it installs it. Releases and updates are signed (updater key, Android release key), so an update installs only if it comes from this project. The Linux `.deb` updates with the next `.deb`.
+- **Preview:** enrichment is rule-based only (the app has no setting for an AI key yet), and alert matches only go to the notification log (no push). The earlier [debug-signed APK](https://github.com/tony-stark-eth/news-aggregator/releases/tag/apk-preview-2026-12-03) cannot update to a release: uninstall it first. Building from source: [Desktop app](#desktop-app-experimental); measurements and limits: [`docs/desktop.md`](docs/desktop.md).
 
 Want AI summaries, chat and alerts around the clock, for several devices? Run the server version below; the apps and the browser then share one account.
 

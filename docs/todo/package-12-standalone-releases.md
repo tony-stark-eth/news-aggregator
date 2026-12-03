@@ -38,7 +38,7 @@ Release APK certificate SHA-256: `95:D4:A6:61:F4:69:99:EB:57:DB:56:F8:BF:15:68:C
 - `latest.json` for the updater goes to a fixed release `app-updates` (`gh release upload --clobber`), because
   `releases/latest` points at the server release.
 
-## Step 3: updater in the desktop app (in PR)
+## Step 3: updater in the desktop app (done, #345; the update itself is checked with the second release)
 
 - `tauri-plugin-updater` (+ dialog/process): on start, check
   `https://github.com/tony-stark-eth/news-aggregator/releases/download/app-updates/latest.json`, ask, install,
@@ -46,7 +46,7 @@ Release APK certificate SHA-256: `95:D4:A6:61:F4:69:99:EB:57:DB:56:F8:BF:15:68:C
 - Android has no Tauri updater: README instructions for Obtainium (reads the GitHub releases).
 - Acceptance: an older build updates itself to a newer test release.
 
-## Step 4: README and the first release
+## Step 4: README and the first release (in PR; `app-v0.2.0` tagged 2026-12-03)
 
 - README "No server needed": download links per platform, how to open an unsigned app on Windows and macOS,
   Obtainium for Android; `docs/desktop.md` updated.

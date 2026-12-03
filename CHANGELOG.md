@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- First release of the standalone app, `app-v0.2.0`: downloads for Android, Windows, macOS and Linux in the README, with how to open the unsigned Windows and macOS builds (package 12 step 4)
+
 - The standalone desktop app checks on start for a newer release (`latest.json` on the release `app-updates`, verified with the updater public key), asks and installs it, then restarts (`tauri-plugin-updater`, `src/updates.rs`); the manifest also names the installer per type, so an MSI installation gets the MSI (package 12 step 3)
 
 - Releases of the standalone app: a tag `app-v<x.y.z>` builds the desktop bundles with updater signatures and an arm64 APK signed with the release key, publishes them as a GitHub pre-release and puts `latest.json` on the fixed release `app-updates`; `workflow_dispatch` with `sign=true` is a dry run (package 12 step 2)
