@@ -6,6 +6,7 @@ use CmsIg\Seal\Integration\Symfony\SealBundle;
 use Doctrine\Bundle\DoctrineBundle\DoctrineBundle;
 use Doctrine\Bundle\MigrationsBundle\DoctrineMigrationsBundle;
 use Symfony\AI\AiBundle\AiBundle;
+use Symfony\AI\McpBundle\McpBundle;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
 use Symfony\Bundle\MakerBundle\MakerBundle;
 use Symfony\Bundle\MercureBundle\MercureBundle;
@@ -46,6 +47,9 @@ return [
         'dev' => true,
     ],
     MercureBundle::class => [
+        'all' => true,
+    ],
+    McpBundle::class => [
         'all' => true,
     ],
 ];

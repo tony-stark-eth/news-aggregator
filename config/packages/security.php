@@ -39,6 +39,16 @@ return static function (ContainerConfigurator $container): void {
                     'token_extractors' => ['header', 'query_string'],
                 ],
             ],
+            // MCP server for assistants (docs/todo/package-13-mcp-server.md): the same tokens, header only
+            'mcp' => [
+                'pattern' => '^/mcp(/|$)',
+                'stateless' => true,
+                'provider' => 'app_user_provider',
+                'access_token' => [
+                    'token_handler' => ApiTokenHandler::class,
+                    'token_extractors' => ['header'],
+                ],
+            ],
             'main' => [
                 'lazy' => true,
                 'provider' => 'app_user_provider',

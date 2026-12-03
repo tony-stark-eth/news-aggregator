@@ -116,6 +116,7 @@ src/
 │   ├── Store/       # ConversationMessageStore (DBAL-backed multi-turn persistence)
 │   ├── Tool/        # ArticleSearchTool (hybrid semantic + keyword search, #[AsTool])
 │   └── ValueObject/ # ChatResponse, ChatSources (an answer's article ids in the assistant message metadata, read back by ChatHistoryController)
+├── Mcp/             # MCP server for assistants (/mcp, symfony/mcp-bundle): McpArticle (compact JSON), Tool/ArticleTools (#[McpTool] read tools)
 ├── User/            # Auth (symfony/security-bundle), per-user read state (UserArticleRead), bookmarks (UserArticleBookmark), mute rules (MuteRule), API tokens (ApiToken)
 │   ├── Controller/  # ToggleBookmarkController, MarkAllReadController
 │   └── Repository/  # UserRepositoryInterface, UserArticleReadRepositoryInterface, UserArticleBookmarkRepositoryInterface
@@ -165,6 +166,10 @@ src/
 ## Outgoing feeds and API tokens
 
 `ApiToken` (table `api_token`) keeps only the SHA-256 hash (`ApiToken::hash()`) and a 10-character hint of a token (`na_` + 40 hex, shown once: `CreateApiTokenController` leaves it in the session key `ApiTokensController::ISSUED_SESSION_KEY`, not in a flash, because flashes show as toasts on every page). The firewall `feeds` (`^/feeds/`, before `main` in `config/packages/security.php`) is stateless and uses Symfony's `access_token` authenticator (header, then `?access_token=`) with `ApiTokenHandler`, which records the last use at most every five minutes. Feed controllers read the user with `ControllerHelper::getUser()` and pass it as `mutedFor`. `ArticleFeedController` serves `/feeds/{articles,bookmarks}.{json,atom}`, `AlertFeedController` `/feeds/alerts.atom` (the user's alert matches) and `DigestFeedController` `/feeds/digests.atom` (their digests, Markdown as HTML content); `JsonFeedBuilder` writes JSON Feed 1.1, `AtomFeedBuilder`, `AlertAtomFeedBuilder` and `DigestAtomFeedBuilder` Atom 1.0 through `App\Shared\Feed\AtomDocument` (entry ids `tag:<host>,2026:<kind>/<id>`, extension namespace `na:`). The **Subscribe** menu (`api_token/_subscribe_menu.html.twig`, `[data-subscribe]`; in `dashboard/_filter_bar.html.twig`, so it follows the filters, and on `/alerts` and `/digests`; `assets/ts/subscribe-menu.ts`) posts to `SubscribeFeedController`, which issues a token named after the view and renders `api_token/_subscribe.html.twig` with the URLs (Atom only for `feed=alerts|digests`); an existing token cannot fill in a URL (hash only). Tests check Atom output with `App\Tests\Support\AtomSchema` (RFC 4287 RELAX NG in `tests/Support/Schema/atom.rng`, plus the two Schematron rules libxml2 skips). Plan: `docs/todo/package-11-outgoing-feeds.md`.
+
+## MCP server
+
+`symfony/mcp-bundle` (config `config/packages/mcp.php`, routes `config/routes/mcp.php`; PSR-17 factories from `nyholm/psr7` in `config/packages/http_discovery.php`) serves `/mcp` over streamable HTTP; its registry holds only `App\Mcp\`. The firewall `mcp` (`^/mcp(/|$)`, stateless) reuses `ApiTokenHandler` with the header extractor only; `allowed_hosts` is `false` because every request needs a token. Tools are methods with `#[McpTool]` (name, description, `ToolAnnotations`) and `#[Schema]` on parameters; they read the user with `Security::getUser()`, return `TextContent` with compact JSON and throw `ToolCallException` for errors the assistant should see (`isError`). Lists pass the user as `mutedFor`. MCP sessions live in files under the cache directory. `tests/Functional/Mcp/McpServerTest.php` speaks the protocol (initialize, `notifications/initialized`, tools/list, tools/call) with `disableReboot()`, so a service replaced in the container stays for the conversation. Plan: `docs/todo/package-13-mcp-server.md`.
 
 ## Key Environment Variables
 
