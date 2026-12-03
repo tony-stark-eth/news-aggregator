@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Unit\ReaderApi\Fever;
+namespace App\Tests\Unit\ReaderApi;
 
 use App\Article\Entity\Article;
-use App\ReaderApi\Fever\FeverItemHtml;
+use App\ReaderApi\ItemHtml;
 use App\Shared\Entity\Category;
 use App\Shared\ValueObject\EnrichmentMethod;
 use App\Source\Entity\Source;
@@ -14,15 +14,15 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizer;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
 
-#[CoversClass(FeverItemHtml::class)]
-final class FeverItemHtmlTest extends TestCase
+#[CoversClass(ItemHtml::class)]
+final class ItemHtmlTest extends TestCase
 {
-    private FeverItemHtml $html;
+    private ItemHtml $html;
 
     protected function setUp(): void
     {
         // The configuration of html_sanitizer.sanitizer.app.fulltext_sanitizer
-        $this->html = new FeverItemHtml(new HtmlSanitizer(
+        $this->html = new ItemHtml(new HtmlSanitizer(
             new HtmlSanitizerConfig()->allowSafeElements()->dropElement('script')->dropElement('iframe')->withMaxInputLength(1_000_000),
         ));
     }

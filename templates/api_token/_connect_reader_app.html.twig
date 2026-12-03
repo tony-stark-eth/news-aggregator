@@ -3,7 +3,8 @@
     (a new API token) is shown only this once.
 #}
 {% set fields = [
-    {id: 'connect-reader-app-url', label: 'Server', value: url, key: 'url'},
+    {id: 'connect-reader-app-url', label: 'Fever server', value: url, key: 'url'},
+    {id: 'connect-reader-app-greader-url', label: 'Google Reader server', value: googleReaderUrl, key: 'greader-url'},
     {id: 'connect-reader-app-user', label: 'User name', value: userName, key: 'user'},
     {id: 'connect-reader-app-password', label: 'Password', value: password, key: 'password'},
 ] %}
@@ -17,5 +18,5 @@
             <button type="button" class="btn btn-sm join-item h-11 lg:h-8 min-h-0" data-copy="{{ field.id }}">Copy</button>
         </div>
     {% endfor %}
-    <p class="text-xs text-secondary mt-1">Choose "Fever" as the account type. Reeder, Unread, Fiery Feeds, ReadKit and Read You speak it.</p>
+    <p class="text-xs text-secondary mt-1">Reeder, Unread, Fiery Feeds, ReadKit and Read You: choose "Fever" and the Fever server. NetNewsWire, Capy Reader, FeedMe, NewsFlash and Read You: choose "FreshRSS" or "Google Reader API" and the Google Reader server.</p>
 </div>

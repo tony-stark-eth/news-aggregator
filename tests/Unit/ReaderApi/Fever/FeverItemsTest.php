@@ -7,8 +7,8 @@ namespace App\Tests\Unit\ReaderApi\Fever;
 use App\Article\Entity\Article;
 use App\Article\Repository\ArticleRepositoryInterface;
 use App\ReaderApi\Fever\FeverCall;
-use App\ReaderApi\Fever\FeverItemHtml;
 use App\ReaderApi\Fever\FeverItems;
+use App\ReaderApi\ItemHtml;
 use App\ReaderApi\Repository\ReaderArticleRepositoryInterface;
 use App\Shared\Entity\Category;
 use App\Source\Entity\Source;
@@ -55,7 +55,7 @@ final class FeverItemsTest extends TestCase
             $this->articles,
             $this->reads,
             $this->bookmarks,
-            new FeverItemHtml(new HtmlSanitizer(new HtmlSanitizerConfig()->allowSafeElements())),
+            new ItemHtml(new HtmlSanitizer(new HtmlSanitizerConfig()->allowSafeElements())),
         );
     }
 

@@ -162,12 +162,14 @@ final class ApiTokensPageTest extends WebTestCase
             $fields[$input->getAttribute('data-connect-reader-app-field')] = $input->getAttribute('value');
         }
 
-        self::assertSame(['url', 'user', 'password'], array_keys($fields));
+        self::assertSame(['url', 'greader-url', 'user', 'password'], array_keys($fields));
         self::assertMatchesRegularExpression('#^https?://[^/]+/fever/$#', $fields['url']);
+        self::assertMatchesRegularExpression('#^https?://[^/]+/greader$#', $fields['greader-url']);
         self::assertSame($user->getEmail(), $fields['user']);
         self::assertMatchesRegularExpression('/^na_[0-9a-f]{40}$/', $fields['password']);
         self::assertSelectorTextContains('[data-connect-reader-app-issued]', 'Reeder');
-        self::assertCount(3, $crawler->filter('[data-connect-reader-app-issued] button[data-copy]'));
+        self::assertSelectorTextContains('[data-connect-reader-app-issued]', 'NetNewsWire');
+        self::assertCount(4, $crawler->filter('[data-connect-reader-app-issued] button[data-copy]'));
 
         $client->getCookieJar()->clear();
         $client->request('POST', '/fever/?api', [
@@ -177,6 +179,13 @@ final class ApiTokensPageTest extends WebTestCase
         /** @var array{auth?: int} $answer */
         $answer = json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
         self::assertSame(1, $answer['auth'] ?? null);
+
+        $client->request('POST', $fields['greader-url'] . '/accounts/ClientLogin', [
+            'Email' => $fields['user'],
+            'Passwd' => $fields['password'],
+        ]);
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString('Auth=' . $fields['password'] . "\n", (string) $client->getResponse()->getContent());
 
         foreach ($tokens->findByUser($user) as $apiToken) {
             if ($apiToken->getFeverKey() !== null) {

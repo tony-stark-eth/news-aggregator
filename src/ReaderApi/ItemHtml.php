@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\ReaderApi\Fever;
+namespace App\ReaderApi;
 
 use App\Article\Entity\Article;
 use App\Shared\ValueObject\EnrichmentMethod;
@@ -14,7 +14,7 @@ use Symfony\Component\HtmlSanitizer\HtmlSanitizerInterface;
  * else the feed's own content, else its plain text. All of it passes the sanitizer the reader view's full text passed,
  * because the feed's content is stored as the feed sent it.
  */
-final readonly class FeverItemHtml
+final readonly class ItemHtml
 {
     public function __construct(
         #[Autowire(service: 'html_sanitizer.sanitizer.app.fulltext_sanitizer')]

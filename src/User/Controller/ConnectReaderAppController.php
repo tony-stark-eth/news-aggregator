@@ -16,12 +16,15 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
- * "Reader apps" on /api-tokens (docs/todo/package-14-reader-apps.md, step 1): issues a token for reader apps (with its
- * Fever key) and answers htmx with server URL, user name and password, shown once like "Connect an assistant".
+ * "Reader apps" on /api-tokens (docs/todo/package-14-reader-apps.md): issues a token for reader apps (with its Fever
+ * key) and answers htmx with the Fever and Google Reader server URLs, user name and password, shown once like
+ * "Connect an assistant".
  */
 final readonly class ConnectReaderAppController
 {
     public const string TOKEN_NAME = 'Reader app';
+
+    public const string GOOGLE_READER_PATH = '/greader';
 
     public function __construct(
         private ControllerHelper $controller,
@@ -50,6 +53,7 @@ final readonly class ConnectReaderAppController
         $response = $this->controller->render('api_token/_connect_reader_app.html.twig', [
             'name' => $issued->apiToken->getName(),
             'url' => $this->urlGenerator->generate('app_fever', [], UrlGeneratorInterface::ABSOLUTE_URL),
+            'googleReaderUrl' => $request->getUriForPath(self::GOOGLE_READER_PATH),
             'userName' => $user->getEmail(),
             'password' => $issued->token,
         ]);

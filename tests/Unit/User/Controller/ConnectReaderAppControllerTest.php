@@ -115,6 +115,7 @@ final class ConnectReaderAppControllerTest extends TestCase
         self::assertSame([
             'name' => 'Reader app',
             'url' => 'https://news.example/app_fever',
+            'googleReaderUrl' => 'https://news.example/greader',
             'userName' => 'Reader@Example.com',
             'password' => $password,
         ], $render);
@@ -125,11 +126,15 @@ final class ConnectReaderAppControllerTest extends TestCase
         $this->signIn();
         $this->expectOneSave();
 
-        ($this->controller)(new Request(request: [
+        ($this->controller)(Request::create('https://news.example/base/api-tokens/connect-reader-app', 'POST', [
             '_token' => 'token',
+        ], server: [
+            'SCRIPT_FILENAME' => '/app/public/base/index.php',
+            'SCRIPT_NAME' => '/base/index.php',
         ]));
 
         self::assertSame('Reader app', $this->renders[0]['name']);
+        self::assertSame('https://news.example/base/greader', $this->renders[0]['googleReaderUrl'], 'the Google Reader URL keeps the base path');
     }
 
     private function signIn(): void
@@ -150,7 +155,7 @@ final class ConnectReaderAppControllerTest extends TestCase
 
     private function request(string $csrf): Request
     {
-        $request = new Request();
+        $request = Request::create('https://news.example/api-tokens/connect-reader-app', 'POST');
         $request->headers->set('HX-Request', 'true');
         $request->headers->set('X-CSRF-Token', $csrf);
 
