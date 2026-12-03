@@ -44,7 +44,7 @@ final class NullMercurePublisherServiceTest extends TestCase
     {
         $service = new NullMercurePublisherService();
 
-        $service->publishStoryUpdated(new StoryCluster(new \DateTimeImmutable(), new \DateTimeImmutable()), [1, 2]);
+        $service->publishStoryUpdated(new StoryCluster(new \DateTimeImmutable(), new \DateTimeImmutable()), [1, 2], false);
 
         $this->expectNotToPerformAssertions();
     }

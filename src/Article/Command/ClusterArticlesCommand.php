@@ -7,6 +7,7 @@ namespace App\Article\Command;
 use App\Article\Cluster\StoryArticle;
 use App\Article\Cluster\StoryCandidateSet;
 use App\Article\Cluster\StoryClustererInterface;
+use App\Article\Entity\StoryCluster;
 use App\Article\Repository\StoryClusterRepositoryInterface;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -19,6 +20,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 /**
  * Runs the story rules over articles already stored, oldest first, as if they arrived one by one: so the story views
  * are not empty right after the deploy. Articles that already belong to a story keep it; running it twice is safe.
+ * Every story in that time gets its lift (StoryLift) recomputed, so stories formed before the lift existed get one too.
  */
 #[AsCommand(
     name: 'app:cluster-articles',
@@ -70,8 +72,34 @@ final class ClusterArticlesCommand extends Command
         }
 
         unset($stories[0]);
-        $io->success(\sprintf('%d articles checked, %d joined a story. %d stories in that time.', \count($articles), $joined, \count($stories)));
+        $lifted = $this->relift(array_keys($stories));
+        $io->success(\sprintf(
+            '%d articles checked, %d joined a story. %d stories in that time, %d lifted by a new source.',
+            \count($articles),
+            $joined,
+            \count($stories),
+            $lifted,
+        ));
 
         return Command::SUCCESS;
+    }
+
+    /**
+     * @param list<int> $clusterIds
+     *
+     * @return int the number of lifted stories
+     */
+    private function relift(array $clusterIds): int
+    {
+        $lifted = 0;
+        foreach ($clusterIds as $clusterId) {
+            $story = $this->repository->findById($clusterId);
+            if ($story instanceof StoryCluster) {
+                $this->repository->relift($story);
+                $lifted += $story->getLiftedAt() instanceof \DateTimeImmutable ? 1 : 0;
+            }
+        }
+
+        return $lifted;
     }
 }

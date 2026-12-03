@@ -19,7 +19,7 @@ final readonly class NullMercurePublisherService implements MercurePublisherServ
         // No-op: Mercure not configured
     }
 
-    public function publishStoryUpdated(StoryCluster $story, array $memberIds): void
+    public function publishStoryUpdated(StoryCluster $story, array $memberIds, bool $lifted): void
     {
         // No-op: Mercure not configured
     }

@@ -27,6 +27,17 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 final class ArticleRepository extends ServiceEntityRepository implements ArticleRepositoryInterface
 {
+    /**
+     * When the article was reported: published, or fetched without a date.
+     */
+    private const string REPORTED_AT = 'COALESCE(a.publishedAt, a.fetchedAt)';
+
+    /**
+     * Where a card sorts newest first: the story's lift (alias sc, the joined cluster) when it is later than the
+     * article's own time. A NULL lift fails the comparison and falls to the article's time (PostgreSQL and SQLite).
+     */
+    private const string LISTED_AT = 'CASE WHEN sc.liftedAt > ' . self::REPORTED_AT . ' THEN sc.liftedAt ELSE ' . self::REPORTED_AT . ' END';
+
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, Article::class);
@@ -189,7 +200,9 @@ final class ArticleRepository extends ServiceEntityRepository implements Article
             ->setFirstResult(($page - 1) * $limit)
             ->setMaxResults($limit);
 
-        $stories = $this->applySentimentOrdering($qb, $sentimentSlider, StoryFilter::none());
+        // One card per story; a source's own list and the bookmarks show every article
+        $oneCardPerStory = $sourceId === null && ! $bookmarkedForUser instanceof User;
+        $stories = $this->applySentimentOrdering($qb, $sentimentSlider, StoryFilter::none(), $oneCardPerStory);
 
         if ($categorySlug !== null && $categorySlug !== '') {
             $qb->andWhere('c.slug = :cat')->setParameter('cat', $categorySlug);
@@ -232,8 +245,7 @@ final class ArticleRepository extends ServiceEntityRepository implements Article
             $stories = $stories->notMutedFor('muteUser');
         }
 
-        // One card per story; a source's own list and the bookmarks show every article
-        if ($sourceId === null && ! $bookmarkedForUser instanceof User) {
+        if ($oneCardPerStory) {
             $qb->andWhere(StoryClusterCondition::representative('a', $stories));
         }
 
@@ -630,13 +642,17 @@ final class ArticleRepository extends ServiceEntityRepository implements Article
     }
 
     /**
-     * Returns $stories with the sentiment filter, when the slider sets one.
+     * Returns $stories with the sentiment filter, when the slider sets one. Newest first (no slider), a story's card
+     * sorts by the time a new source lifted it (StoryLift) when that is later than its own; the slider's order is
+     * unchanged. The id breaks ties, so pages do not overlap.
      */
-    private function applySentimentOrdering(QueryBuilder $qb, ?int $sentimentSlider, StoryFilter $stories): StoryFilter
+    private function applySentimentOrdering(QueryBuilder $qb, ?int $sentimentSlider, StoryFilter $stories, bool $oneCardPerStory): StoryFilter
     {
         if ($sentimentSlider === null || $sentimentSlider === 0) {
-            $qb->orderBy('CASE WHEN a.publishedAt IS NOT NULL THEN a.publishedAt ELSE a.fetchedAt END', 'DESC')
-                ->addOrderBy('a.score', 'DESC');
+            $qb->addSelect(($oneCardPerStory ? self::LISTED_AT : self::REPORTED_AT) . ' AS HIDDEN listedAt')
+                ->orderBy('listedAt', 'DESC')
+                ->addOrderBy('a.score', 'DESC')
+                ->addOrderBy('a.id', 'DESC');
 
             return $stories;
         }
@@ -661,7 +677,8 @@ final class ArticleRepository extends ServiceEntityRepository implements Article
             ->setParameter('sliderFactor', $sliderFactor)
             ->orderBy('sentimentBoost', 'DESC')
             ->addOrderBy('CASE WHEN a.publishedAt IS NOT NULL THEN a.publishedAt ELSE a.fetchedAt END', 'DESC')
-            ->addOrderBy('a.score', 'DESC');
+            ->addOrderBy('a.score', 'DESC')
+            ->addOrderBy('a.id', 'DESC');
 
         return $stories;
     }

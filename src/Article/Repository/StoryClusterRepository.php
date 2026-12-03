@@ -6,6 +6,7 @@ namespace App\Article\Repository;
 
 use App\Article\Cluster\StoryArticle;
 use App\Article\Cluster\StoryLead;
+use App\Article\Cluster\StoryLift;
 use App\Article\Entity\Article;
 use App\Article\Entity\StoryCluster;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
@@ -55,6 +56,19 @@ final class StoryClusterRepository extends ServiceEntityRepository implements St
             ->getSingleColumnResult();
 
         return array_map(intval(...), $ids);
+    }
+
+    public function findMembers(int $clusterId): array
+    {
+        /** @var list<array<string, mixed>> $rows */
+        $rows = $this->storyArticleQuery()
+            ->where('a.cluster = :cluster')
+            ->setParameter('cluster', $clusterId)
+            ->orderBy('a.id', 'ASC')
+            ->getQuery()
+            ->getArrayResult();
+
+        return array_map($this->storyArticle(...), $rows);
     }
 
     public function findStoryArticles(\DateTimeImmutable $since, int $limit): array
@@ -120,6 +134,12 @@ final class StoryClusterRepository extends ServiceEntityRepository implements St
             ->getSingleResult();
 
         $cluster->updateCounts((int) $counts['articles'], (int) $counts['sources']);
+        $this->relift($cluster);
+    }
+
+    public function relift(StoryCluster $cluster): void
+    {
+        $cluster->liftTo(StoryLift::liftedAt($cluster->getFirstSeenAt(), $this->findMembers((int) $cluster->getId())));
         $this->getEntityManager()->flush();
     }
 

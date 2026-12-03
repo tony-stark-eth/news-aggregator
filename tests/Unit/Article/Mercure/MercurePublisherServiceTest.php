@@ -177,13 +177,14 @@ final class MercurePublisherServiceTest extends TestCase
                     'sourceCount' => 2,
                     'articleCount' => 3,
                     'articleIds' => [4, 9, 12],
+                    'lifted' => true,
                 ], self::decodePayload($update));
 
                 return true;
             }));
 
         $service = new MercurePublisherService($hub, new NullLogger());
-        $service->publishStoryUpdated($story, [4, 9, 12]);
+        $service->publishStoryUpdated($story, [4, 9, 12], true);
     }
 
     public function testPublishStoryUpdatedSkipsAnUnsavedStory(): void
@@ -192,7 +193,7 @@ final class MercurePublisherServiceTest extends TestCase
         $hub->expects(self::never())->method('publish');
 
         $service = new MercurePublisherService($hub, new NullLogger());
-        $service->publishStoryUpdated(new StoryCluster(new \DateTimeImmutable(), new \DateTimeImmutable()), [1, 2]);
+        $service->publishStoryUpdated(new StoryCluster(new \DateTimeImmutable(), new \DateTimeImmutable()), [1, 2], false);
     }
 
     public function testPublishStoryUpdatedLogsAFailureWithTheStory(): void
@@ -213,7 +214,7 @@ final class MercurePublisherServiceTest extends TestCase
             );
 
         $service = new MercurePublisherService($hub, $logger);
-        $service->publishStoryUpdated($this->createStory(7, 2, 2), [1, 2]);
+        $service->publishStoryUpdated($this->createStory(7, 2, 2), [1, 2], false);
     }
 
     private function createStory(int $id, int $articles, int $sources): StoryCluster

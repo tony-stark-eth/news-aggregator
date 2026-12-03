@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Article\Mercure;
 
+use App\Article\Cluster\StoryArticle;
+use App\Article\Cluster\StoryLift;
 use App\Article\Entity\Article;
 use App\Article\Entity\StoryCluster;
 use App\Article\Event\ArticleCreated;
@@ -21,6 +23,8 @@ use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 #[CoversClass(ArticleCreatedMercureSubscriber::class)]
 #[UsesClass(ArticleCreated::class)]
 #[UsesClass(StoryCluster::class)]
+#[UsesClass(StoryArticle::class)]
+#[UsesClass(StoryLift::class)]
 final class ArticleCreatedMercureSubscriberTest extends TestCase
 {
     public function testSubscribesToArticleCreatedEvent(): void
@@ -51,10 +55,29 @@ final class ArticleCreatedMercureSubscriberTest extends TestCase
 
         $mercure = $this->createMock(MercurePublisherServiceInterface::class);
         $mercure->expects(self::never())->method('publishArticleCreated');
-        $mercure->expects(self::once())->method('publishStoryUpdated')->with($story, [3, 8]);
+        $mercure->expects(self::once())->method('publishStoryUpdated')->with($story, [3, 8], false);
         $stories = $this->createMock(StoryClusterRepositoryInterface::class);
         $stories->expects(self::once())->method('findByArticle')->with(8)->willReturn($story);
-        $stories->expects(self::once())->method('findMemberIds')->with(4)->willReturn([3, 8]);
+        $stories->expects(self::once())->method('findMembers')->with(4)->willReturn([
+            $this->member(3, 1, '2026-12-03 08:00:00'),
+            $this->member(8, 1, '2026-12-03 09:00:00'),
+        ]);
+
+        new ArticleCreatedMercureSubscriber($mercure, $stories)->onArticleCreated(new ArticleCreated($this->article(8), true));
+    }
+
+    public function testAnArticleFromANewSourceSaysThatItLiftedTheStory(): void
+    {
+        $story = $this->story(4);
+
+        $mercure = $this->createMock(MercurePublisherServiceInterface::class);
+        $mercure->expects(self::once())->method('publishStoryUpdated')->with($story, [3, 8], true);
+        $stories = $this->createStub(StoryClusterRepositoryInterface::class);
+        $stories->method('findByArticle')->willReturn($story);
+        $stories->method('findMembers')->willReturn([
+            $this->member(3, 1, '2026-12-03 08:00:00'),
+            $this->member(8, 2, '2026-12-03 09:00:00'),
+        ]);
 
         new ArticleCreatedMercureSubscriber($mercure, $stories)->onArticleCreated(new ArticleCreated($this->article(8), true));
     }
@@ -94,9 +117,14 @@ final class ArticleCreatedMercureSubscriberTest extends TestCase
         return $article;
     }
 
+    private function member(int $id, int $sourceId, string $seenAt): StoryArticle
+    {
+        return new StoryArticle($id, $sourceId, 'Title', [], null, new \DateTimeImmutable($seenAt), 4);
+    }
+
     private function story(int $id): StoryCluster
     {
-        $story = new StoryCluster(new \DateTimeImmutable(), new \DateTimeImmutable());
+        $story = new StoryCluster(new \DateTimeImmutable('2026-12-03 08:00:00'), new \DateTimeImmutable('2026-12-03 09:00:00'));
         new \ReflectionProperty(StoryCluster::class, 'id')->setValue($story, $id);
 
         return $story;

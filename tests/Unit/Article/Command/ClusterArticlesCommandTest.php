@@ -8,6 +8,7 @@ use App\Article\Cluster\StoryArticle;
 use App\Article\Cluster\StoryCandidateSet;
 use App\Article\Cluster\StoryClustererInterface;
 use App\Article\Command\ClusterArticlesCommand;
+use App\Article\Entity\StoryCluster;
 use App\Article\Repository\StoryClusterRepositoryInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -20,6 +21,7 @@ use Symfony\Component\Console\Tester\CommandTester;
 #[CoversClass(ClusterArticlesCommand::class)]
 #[UsesClass(StoryArticle::class)]
 #[UsesClass(StoryCandidateSet::class)]
+#[UsesClass(StoryCluster::class)]
 final class ClusterArticlesCommandTest extends TestCase
 {
     public function testRunsTheRulesOverStoredArticlesOldestFirst(): void
@@ -31,6 +33,10 @@ final class ClusterArticlesCommandTest extends TestCase
         $repository->expects(self::once())->method('findStoryArticles')
             ->with(self::equalTo(new \DateTimeImmutable('2026-11-26 12:00:00')), 100_000)
             ->willReturn([$newest, $oldest, $clustered]);
+        $story = new StoryCluster(new \DateTimeImmutable('2026-12-02 10:00:00'), new \DateTimeImmutable('2026-12-03 10:00:00'));
+        $repository->expects(self::once())->method('findById')->with(9)->willReturn($story);
+        $repository->expects(self::once())->method('relift')->with($story)
+            ->willReturnCallback(static fn (StoryCluster $cluster) => $cluster->liftTo(new \DateTimeImmutable('2026-12-03 10:00:00')));
 
         $seen = [];
         $clusterer = $this->createMock(StoryClustererInterface::class);
@@ -53,7 +59,7 @@ final class ClusterArticlesCommandTest extends TestCase
 
         self::assertSame(Command::SUCCESS, $tester->execute([]));
         self::assertSame([2, 3, 1], $seen);
-        self::assertStringContainsString('3 articles checked, 1 joined a story. 1 stories in that time.', $tester->getDisplay());
+        self::assertStringContainsString('3 articles checked, 1 joined a story. 1 stories in that time, 1 lifted by a new source.', $this->display($tester));
     }
 
     public function testTakesHours(): void
@@ -69,6 +75,33 @@ final class ClusterArticlesCommandTest extends TestCase
             '--since' => '48h',
         ]));
         self::assertStringContainsString('0 articles checked, 0 joined a story. 0 stories', $tester->getDisplay());
+    }
+
+    public function testCountsTheLiftedStoriesAndSkipsGoneOnes(): void
+    {
+        $articles = [$this->article(1, '2026-12-02 10:00:00', 4), $this->article(2, '2026-12-02 11:00:00', 5), $this->article(3, '2026-12-02 12:00:00', 6)];
+        $repository = $this->createMock(StoryClusterRepositoryInterface::class);
+        $repository->method('findStoryArticles')->willReturn($articles);
+        $lifted = new StoryCluster(new \DateTimeImmutable('2026-12-02 10:00:00'), new \DateTimeImmutable('2026-12-02 10:00:00'));
+        $unlifted = new StoryCluster(new \DateTimeImmutable('2026-12-02 11:00:00'), new \DateTimeImmutable('2026-12-02 11:00:00'));
+        $repository->expects(self::exactly(3))->method('findById')
+            ->willReturnCallback(static fn (int $id): ?StoryCluster => [
+                4 => $lifted,
+                5 => $unlifted,
+            ][$id] ?? null);
+        $repository->expects(self::exactly(2))->method('relift')
+            ->willReturnCallback(static fn (StoryCluster $story) => $story === $lifted ? $story->liftTo(new \DateTimeImmutable('2026-12-02 12:00:00')) : null);
+        $clusterer = $this->createStub(StoryClustererInterface::class);
+        $clusterer->method('cluster')->willReturnCallback(static function (StoryArticle $article, StoryCandidateSet $candidates): ?int {
+            $candidates->assign([$article->id], (int) $article->clusterId);
+
+            return $article->clusterId;
+        });
+
+        $tester = new CommandTester(new ClusterArticlesCommand($repository, $clusterer, new MockClock('2026-12-03 12:00:00')));
+
+        self::assertSame(Command::SUCCESS, $tester->execute([]));
+        self::assertStringContainsString('3 articles checked, 0 joined a story. 3 stories in that time, 1 lifted by a new source.', $this->display($tester));
     }
 
     /**
@@ -94,6 +127,14 @@ final class ClusterArticlesCommandTest extends TestCase
             '--since' => $since,
         ]));
         self::assertStringContainsString('--since takes a number of days or hours', $tester->getDisplay());
+    }
+
+    /**
+     * The output without SymfonyStyle's line breaks.
+     */
+    private function display(CommandTester $tester): string
+    {
+        return (string) preg_replace('/\s+/', ' ', $tester->getDisplay());
     }
 
     private function article(int $id, string $seenAt, ?int $clusterId = null): StoryArticle

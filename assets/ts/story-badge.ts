@@ -2,6 +2,7 @@
  * The "N sources" badge of a story's cards (components/_article_card.html.twig, [data-card-cluster]). When an article
  * joins a story, MercurePublisherService sends a "story-updated" event on the article topic; mercure-updates.ts hands
  * it here instead of counting the article in the "N new" pill, because the story's card is on the page already.
+ * Only when the event says the story was lifted does mercure-updates.ts count it, once per story.
  */
 export interface StoryUpdate {
     type: 'story-updated';
@@ -9,6 +10,8 @@ export interface StoryUpdate {
     sourceCount: number;
     articleCount: number;
     articleIds: number[];
+    /** A new source lifted the story to the top of the newest-first list (StoryLift, PHP) */
+    lifted: boolean;
 }
 
 const LINK_CLASS = 'group inline-flex items-center min-h-11 lg:min-h-0 rounded-full';
