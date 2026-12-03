@@ -1,18 +1,44 @@
 {% extends 'base.html.twig' %}
 {% block title %}Pipeline Status{% endblock %}
 {% block body %}
-    <div class="flex items-center gap-3 mb-6">
-        <a href="{{ path('app_settings') }}" class="btn btn-ghost btn-sm h-11 lg:h-8">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>
-        </a>
-        <h1 class="text-2xl font-bold">Pipeline Status</h1>
-    </div>
+    <h1 class="text-2xl font-bold mb-6">Pipeline Status</h1>
 
+    {#
+        Status first (UX-24): one light and one sentence per pipeline (PipelineOverview). A section is open when
+        its light is yellow or red; a link to a closed one opens it (assets/ts/collapse-anchor.ts).
+    #}
+    {% set dots = {ok: 'bg-success', busy: 'bg-info', warn: 'bg-warning', fail: 'bg-error'} %}
+    {% set levels = {} %}
+    {% for state in overview.states %}
+        {% set levels = levels|merge({(state.key): state.level.value}) %}
+    {% endfor %}
     <div class="grid grid-cols-1 gap-6 max-w-4xl min-w-0">
+        <section class="card bg-base-100 shadow-sm" data-pipeline-overview data-level="{{ overview.level.value }}" aria-labelledby="pipeline-overview-title">
+            <div class="card-body gap-4">
+                <h2 id="pipeline-overview-title" class="flex items-center gap-3 text-lg font-semibold">
+                    <span class="h-3 w-3 shrink-0 rounded-full {{ dots[overview.level.value] }}" aria-hidden="true"></span>
+                    {{ overview.headline }}
+                </h2>
+                <ul class="divide-y divide-base-300">
+                    {% for state in overview.states %}
+                        <li data-pipeline-state="{{ state.key }}" data-level="{{ state.level.value }}">
+                            <a href="#pipeline-{{ state.key }}" class="flex items-start gap-3 py-2.5 min-h-11 rounded-btn hover:bg-base-200 px-2 -mx-2">
+                                <span class="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full {{ dots[state.level.value] }}" aria-hidden="true"></span>
+                                <span class="sr-only">{{ state.level.value }}:</span>
+                                <span class="flex min-w-0 flex-col sm:flex-row sm:gap-3">
+                                    <span class="sm:w-36 shrink-0 font-medium">{{ state.title }}</span>
+                                    <span data-pipeline-sentence>{{ state.sentence }}</span>
+                                </span>
+                            </a>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </section>
 
         {# ── Feed Fetch Pipeline ── #}
-        <div class="collapse collapse-arrow bg-base-100 shadow-sm" tabindex="0">
-            <input type="checkbox" checked />
+        <div id="pipeline-feeds" class="collapse collapse-arrow bg-base-100 shadow-sm scroll-mt-20" data-pipeline-section>
+            <input type="checkbox" aria-label="Show details"{{ levels.feeds in ['warn', 'fail'] ? ' checked' }} />
             <div class="collapse-title text-lg font-semibold flex flex-wrap items-center gap-2 pr-10">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-info" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 5c7.18 0 13 5.82 13 13M6 11c4 0 7 3 7 7m-6-1a1 1 0 110-2 1 1 0 010 2z" /></svg>
                 Feed Fetch Pipeline
@@ -95,8 +121,8 @@
         </div>
 
         {# ── Full-Text Fetch Pipeline ── #}
-        <div class="collapse collapse-arrow bg-base-100 shadow-sm" tabindex="0">
-            <input type="checkbox" checked />
+        <div id="pipeline-fulltext" class="collapse collapse-arrow bg-base-100 shadow-sm scroll-mt-20" data-pipeline-section>
+            <input type="checkbox" aria-label="Show details"{{ levels.fulltext in ['warn', 'fail'] ? ' checked' }} />
             <div class="collapse-title text-lg font-semibold flex flex-wrap items-center gap-2 pr-10">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-info" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
                 Full-Text Fetch Pipeline
@@ -130,8 +156,8 @@
         </div>
 
         {# ── AI Enrichment Pipeline ── #}
-        <div class="collapse collapse-arrow bg-base-100 shadow-sm" tabindex="0">
-            <input type="checkbox" checked />
+        <div id="pipeline-enrichment" class="collapse collapse-arrow bg-base-100 shadow-sm scroll-mt-20" data-pipeline-section>
+            <input type="checkbox" aria-label="Show details"{{ levels.enrichment in ['warn', 'fail'] ? ' checked' }} />
             <div class="collapse-title text-lg font-semibold flex flex-wrap items-center gap-2 pr-10">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-info" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
                 AI Enrichment Pipeline
@@ -208,8 +234,8 @@
         </div>
 
         {# ── Embedding Pipeline ── #}
-        <div class="collapse collapse-arrow bg-base-100 shadow-sm" tabindex="0">
-            <input type="checkbox" checked />
+        <div id="pipeline-embeddings" class="collapse collapse-arrow bg-base-100 shadow-sm scroll-mt-20" data-pipeline-section>
+            <input type="checkbox" aria-label="Show details"{{ levels.embeddings in ['warn', 'fail'] ? ' checked' }} />
             <div class="collapse-title text-lg font-semibold flex flex-wrap items-center gap-2 pr-10">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-info" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4" /></svg>
                 Embedding Pipeline
@@ -257,8 +283,8 @@
         </div>
 
         {# ── Sentiment Pipeline ── #}
-        <div class="collapse collapse-arrow bg-base-100 shadow-sm" tabindex="0">
-            <input type="checkbox" checked />
+        <div id="pipeline-sentiment" class="collapse collapse-arrow bg-base-100 shadow-sm scroll-mt-20" data-pipeline-section>
+            <input type="checkbox" aria-label="Show details"{{ levels.sentiment in ['warn', 'fail'] ? ' checked' }} />
             <div class="collapse-title text-lg font-semibold flex flex-wrap items-center gap-2 pr-10">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-warning" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                 Sentiment Pipeline

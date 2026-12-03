@@ -266,6 +266,9 @@ AI features use [OpenRouter](https://openrouter.ai) free models via `symfony/ai-
 - **No API key required** — the system falls back to rule-based categorization/summarization.
 - **Primary model**: `openrouter/free` — auto-routes to the best available free model.
 - **Failover chain**: If `openrouter/free` is unavailable, `ModelFailoverPlatform` tries minimax, glm, gpt-oss, qwen, and nemotron in sequence. A model that a provider rate-limits is skipped for a minute (or the `Retry-After` time); when the account's free-model quota is used up, every free model is skipped (an hour for the daily quota) and the paid fallback model, if set, still answers.
+- **Pipeline status**: the Pipeline Status page (`/settings/pipelines`) opens with one light and one sentence per pipeline (feeds, full text, AI enrichment, embeddings, sentiment); sections with a yellow or red light are open, the others open from their line.
+
+  ![Status overview on the pipeline page](docs/screenshots/pipelines-status-first.png)
 - **Throughput**: the Pipeline Status page (`/settings/pipelines`) shows the last 24 hours: articles enriched, articles per hour, and the median and 90th-percentile wait from the fetch to the end of the AI enrichment (`article.enriched_at`).
 - **Quality gates**: AI responses are validated for structure and confidence (>= 0.7). Low-confidence results fall back to rule-based output.
 - **Keyword-first alerts**: For `both`-type rules, AI is only invoked on keyword matches — typically 10-20 AI calls per day.
