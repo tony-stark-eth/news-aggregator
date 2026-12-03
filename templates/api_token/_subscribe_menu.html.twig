@@ -1,0 +1,27 @@
+{#
+    Subscribe menu (package 11, steps 3 and 4): on the dashboard (dashboard/_filter_bar.html.twig) and the alert and
+    digest pages. The button issues a token for the feed (SubscribeFeedController, form values `subscribe_vals`) and
+    shows its URLs once. assets/ts/subscribe-menu.ts closes the menu on an outside click and Escape.
+    Variables: subscribe_class, subscribe_heading, subscribe_note, subscribe_vals, subscribe_label (aria-label).
+#}
+<details class="dropdown dropdown-end {{ subscribe_class|default('') }}" data-subscribe>
+    <summary class="list-none [&::-webkit-details-marker]:hidden inline-flex items-center justify-center gap-1.5 h-11 min-w-11 lg:h-8 px-3 rounded-lg border border-base-300 bg-base-100 text-sm text-base-content whitespace-nowrap cursor-pointer hover:bg-base-300"
+             aria-label="{{ subscribe_label }}" data-subscribe-button>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" class="w-4 h-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 11a8 8 0 018 8M5 5a14 14 0 0114 14"/><circle cx="6" cy="18" r="1.25" fill="currentColor"/></svg>
+        <span class="hidden sm:inline">Subscribe</span>
+    </summary>
+    <div class="dropdown-content z-40 mt-2 w-[min(24rem,calc(100vw-2rem))] p-4 rounded-box bg-base-100 border border-base-300 shadow-lg flex flex-col gap-3">
+        <p class="text-sm font-medium">{{ subscribe_heading }}</p>
+        <p class="text-xs text-secondary">{{ subscribe_note }}</p>
+        <div data-subscribe-result>
+            <button type="button" class="btn btn-primary btn-sm h-11 lg:h-8 min-h-0"
+                    hx-post="{{ path('app_api_tokens_subscribe') }}"
+                    hx-vals='{{ subscribe_vals|json_encode|e('html_attr') }}'
+                    hx-headers='{"X-CSRF-Token": "{{ csrf_token('subscribe_feed') }}"}'
+                    hx-target="closest [data-subscribe-result]"
+                    hx-swap="innerHTML"
+                    data-subscribe-create>Create a token and show the URLs</button>
+        </div>
+        <a href="{{ path('app_api_tokens') }}" class="link text-xs">Manage API tokens</a>
+    </div>
+</details>

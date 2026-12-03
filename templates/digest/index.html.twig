@@ -3,7 +3,15 @@
 {% block body %}
     <div class="flex flex-wrap justify-between items-center gap-3 mb-6">
         <h1 class="text-2xl font-bold">Digest Configuration</h1>
-        <a href="{{ path('app_digests_new') }}" class="btn btn-primary btn-sm h-11 lg:h-8">New Digest Config</a>
+        <div class="flex items-center gap-2">
+            {% include 'api_token/_subscribe_menu.html.twig' with {
+                subscribe_heading: 'Read your digests in a feed reader',
+                subscribe_note: 'One Atom entry per generated digest, with its full text. A feed needs an API token in its URL.',
+                subscribe_vals: {feed: 'digests'},
+                subscribe_label: 'Subscribe to digests',
+            } only %}
+            <a href="{{ path('app_digests_new') }}" class="btn btn-primary btn-sm h-11 lg:h-8">New Digest Config</a>
+        </div>
     </div>
 
     {% if configs is empty %}

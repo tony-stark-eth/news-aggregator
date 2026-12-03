@@ -6,6 +6,7 @@ namespace App\Notification\Repository;
 
 use App\Notification\Entity\NotificationLog;
 use App\Notification\ValueObject\DeliveryStatus;
+use App\User\Entity\User;
 
 interface NotificationLogRepositoryInterface
 {
@@ -13,6 +14,13 @@ interface NotificationLogRepositoryInterface
      * @return list<NotificationLog>
      */
     public function findRecent(int $limit, ?int $alertRuleId = null, ?DeliveryStatus $status = null): array;
+
+    /**
+     * Matches of the user's alert rules, newest first, with rule, article and source loaded.
+     *
+     * @return list<NotificationLog>
+     */
+    public function findRecentForUser(User $user, int $limit): array;
 
     public function existsRecentForRule(int $ruleId, \DateTimeImmutable $since): bool;
 

@@ -18,12 +18,21 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
- * "Subscribe" in the dashboard toolbar (docs/todo/package-11-outgoing-feeds.md, step 3): issues a token named after
- * the current view (all articles, one category or the bookmarks) and answers htmx with the Atom and JSON URLs of
- * that view, shown once. Tokens are stored as hashes, so an existing one cannot fill in a URL.
+ * "Subscribe" in the dashboard toolbar and on the alert and digest pages (docs/todo/package-11-outgoing-feeds.md,
+ * steps 3 and 4): issues a token named after the view (all articles, one category, the bookmarks, alert matches or
+ * digests) and answers htmx with the feed URLs of that view, shown once. Tokens are stored as hashes, so an existing
+ * one cannot fill in a URL.
  */
 final readonly class SubscribeFeedController
 {
+    /**
+     * Feeds without a JSON variant: form value => [route, view name].
+     */
+    private const array ATOM_ONLY = [
+        'alerts' => ['app_feed_alerts', 'Alert matches'],
+        'digests' => ['app_feed_digests', 'Digests'],
+    ];
+
     public function __construct(
         private ControllerHelper $controller,
         private ApiTokenRepositoryInterface $apiTokenRepository,
@@ -46,8 +55,21 @@ final readonly class SubscribeFeedController
             return new Response('Invalid CSRF token.', Response::HTTP_FORBIDDEN);
         }
 
-        $bookmarks = $request->request->getString('feed') === 'bookmarks';
-        $slug = $bookmarks ? '' : $request->request->getString('category');
+        $feed = $request->request->getString('feed');
+        $atomOnly = self::ATOM_ONLY[$feed] ?? null;
+        if ($atomOnly !== null) {
+            return $this->issue($user, $atomOnly[1], $atomOnly[0], [], formats: false);
+        }
+
+        return $this->subscribeToArticles($user, $feed === 'bookmarks', $request->request->getString('category'));
+    }
+
+    /**
+     * All articles, one category or the bookmarks: Atom and JSON.
+     */
+    private function subscribeToArticles(User $user, bool $bookmarks, string $slug): Response
+    {
+        $slug = $bookmarks ? '' : $slug;
         $category = $slug === '' ? null : $this->categoryRepository->findBySlug($slug);
         if ($slug !== '' && ! $category instanceof Category) {
             return new Response(\sprintf('Unknown category "%s".', $slug), Response::HTTP_NOT_FOUND);
@@ -58,24 +80,32 @@ final readonly class SubscribeFeedController
             $category instanceof Category => $category->getName(),
             default => 'All articles',
         };
+
+        return $this->issue($user, $view, $bookmarks ? 'app_feed_bookmarks' : 'app_feed_articles', $category instanceof Category ? [
+            'category' => $category->getSlug(),
+        ] : [], formats: true);
+    }
+
+    /**
+     * Issues the token and renders the feed URLs with it. A route with a `{format}` parameter serves Atom and JSON;
+     * the alert and digest feeds are Atom only.
+     *
+     * @param array<string, string> $query
+     */
+    private function issue(User $user, string $view, string $route, array $query, bool $formats): Response
+    {
         $issued = ApiToken::issue($user, 'Feed: ' . $view, $this->clock->now());
         $this->apiTokenRepository->save($issued->apiToken, flush: true);
-
         $query = [
+            ...$query,
             'access_token' => $issued->token,
         ];
-        if ($category instanceof Category) {
-            $query = [
-                'category' => $category->getSlug(),
-                ...$query,
-            ];
-        }
 
         $response = $this->controller->render('api_token/_subscribe.html.twig', [
             'view' => $view,
             'name' => $issued->apiToken->getName(),
-            'atomUrl' => $this->feedUrl($bookmarks, 'atom', $query),
-            'jsonUrl' => $this->feedUrl($bookmarks, 'json', $query),
+            'atomUrl' => $this->feedUrl($route, $formats ? 'atom' : null, $query),
+            'jsonUrl' => $formats ? $this->feedUrl($route, 'json', $query) : null,
         ]);
         $response->headers->set('Cache-Control', 'no-store');
 
@@ -85,9 +115,9 @@ final readonly class SubscribeFeedController
     /**
      * @param array<string, string> $query
      */
-    private function feedUrl(bool $bookmarks, string $format, array $query): string
+    private function feedUrl(string $route, ?string $format, array $query): string
     {
-        return $this->urlGenerator->generate($bookmarks ? 'app_feed_bookmarks' : 'app_feed_articles', [
+        return $this->urlGenerator->generate($route, $format === null ? $query : [
             'format' => $format,
             ...$query,
         ], UrlGeneratorInterface::ABSOLUTE_URL);

@@ -6,6 +6,7 @@ namespace App\Notification\Repository;
 
 use App\Notification\Entity\NotificationLog;
 use App\Notification\ValueObject\DeliveryStatus;
+use App\User\Entity\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -40,6 +41,26 @@ final class NotificationLogRepository extends ServiceEntityRepository implements
 
         /** @var list<NotificationLog> */
         return $qb->getQuery()->getResult();
+    }
+
+    /**
+     * @return list<NotificationLog>
+     */
+    public function findRecentForUser(User $user, int $limit): array
+    {
+        /** @var list<NotificationLog> */
+        return $this->createQueryBuilder('l')
+            ->addSelect('r', 'a', 's')
+            ->innerJoin('l.alertRule', 'r')
+            ->innerJoin('l.article', 'a')
+            ->innerJoin('a.source', 's')
+            ->andWhere('r.user = :user')
+            ->setParameter('user', $user)
+            ->orderBy('l.sentAt', 'DESC')
+            ->addOrderBy('l.id', 'DESC')
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult();
     }
 
     public function existsRecentForRule(int $ruleId, \DateTimeImmutable $since): bool

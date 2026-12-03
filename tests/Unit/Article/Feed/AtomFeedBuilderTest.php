@@ -8,12 +8,14 @@ use App\Article\Entity\Article;
 use App\Article\Feed\AtomFeedBuilder;
 use App\Article\ValueObject\EnrichmentStatus;
 use App\Shared\Entity\Category;
+use App\Shared\Feed\AtomDocument;
 use App\Source\Entity\Source;
 use App\Tests\Support\AtomSchema;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(AtomFeedBuilder::class)]
+#[CoversClass(AtomDocument::class)]
 final class AtomFeedBuilderTest extends TestCase
 {
     private const string FEED_URL = 'https://news.example/feeds/articles.atom';
@@ -41,7 +43,7 @@ final class AtomFeedBuilderTest extends TestCase
         self::assertSame('application/atom+xml', $this->value($xpath, '/a:feed/a:link[@rel="self"]/@type'));
         self::assertSame('https://news.example/', $this->value($xpath, '/a:feed/a:link[@rel="alternate"]/@href'));
         self::assertSame('News Aggregator', $this->value($xpath, '/a:feed/a:generator'));
-        self::assertSame(AtomFeedBuilder::EXTENSION_NAMESPACE, $this->value($xpath, '/a:feed/a:generator/@uri'));
+        self::assertSame(AtomDocument::EXTENSION_NAMESPACE, $this->value($xpath, '/a:feed/a:generator/@uri'));
 
         self::assertSame('tag:news.example,2026:article/42', $this->value($xpath, '//a:entry/a:id'));
         self::assertSame('Chip news', $this->value($xpath, '//a:entry/a:title'));
@@ -57,7 +59,7 @@ final class AtomFeedBuilderTest extends TestCase
         self::assertSame('Heise', $this->value($xpath, '//a:entry/na:source'));
         self::assertSame('0.877', $this->value($xpath, '//a:entry/na:score'));
         self::assertSame('-0.46', $this->value($xpath, '//a:entry/na:sentiment'));
-        self::assertStringContainsString('<feed xmlns="http://www.w3.org/2005/Atom" xmlns:na="' . AtomFeedBuilder::EXTENSION_NAMESPACE . '">' . "\n  <id>", $xml);
+        self::assertStringContainsString('<feed xmlns="http://www.w3.org/2005/Atom" xmlns:na="' . AtomDocument::EXTENSION_NAMESPACE . '">' . "\n  <id>", $xml);
         self::assertStringContainsString('<na:score>0.877</na:score>', $xml);
         self::assertSame(1, substr_count($xml, 'xmlns:na='));
     }
@@ -136,8 +138,8 @@ final class AtomFeedBuilderTest extends TestCase
         $document = new \DOMDocument();
         self::assertTrue($document->loadXML($xml));
         $xpath = new \DOMXPath($document);
-        $xpath->registerNamespace('a', AtomFeedBuilder::NAMESPACE);
-        $xpath->registerNamespace('na', AtomFeedBuilder::EXTENSION_NAMESPACE);
+        $xpath->registerNamespace('a', AtomDocument::NAMESPACE);
+        $xpath->registerNamespace('na', AtomDocument::EXTENSION_NAMESPACE);
 
         return $xpath;
     }
