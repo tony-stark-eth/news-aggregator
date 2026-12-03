@@ -176,7 +176,7 @@ final readonly class FetchSourceHandler
         // The status only moves forward: null → pending → complete
         $article->setEnrichmentStatus(EnrichmentStatus::Pending);
         if (! $this->needsPhaseTwo()) {
-            $article->setEnrichmentStatus(EnrichmentStatus::Complete);
+            $article->completeEnrichment($this->clock->now());
         }
 
         if ($this->fullTextEnabled) {

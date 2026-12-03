@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Throughput on the Pipeline Status page (package 9 step 2, #112): articles enriched in the last 24 hours, per hour, and the median and 90th-percentile wait from the fetch to the end of the AI enrichment. Articles remember when their enrichment completed (`article.enriched_at`, migration `Version20261203100000`).
 - Dependabot watches the Cargo crates of both Tauri apps and the Bun packages (Tailwind build, shell start page, php-wasm runtime), monthly and grouped.
 - `docs/desktop.md`: findings of the Tauri spike (package 8d): the thin shell and the standalone app compared, certificates, notifications, upkeep, update path, security notes, and the recommendation to keep Tauri instead of a Perry rewrite.
 - An aarch64 build of the standalone Android app (package 8c step 14): `--build-arg TARGETS=aarch64` builds an arm64-only APK of 58 MB, and `APK=<path> tauri/android-emulator.sh` runs it in the x86_64 emulator through ARM translation. The app bundle no longer carries the language detector's array data (29 MB, Loupe reads only the blob set): 8 MB less download and 29 MB less memory on every platform.

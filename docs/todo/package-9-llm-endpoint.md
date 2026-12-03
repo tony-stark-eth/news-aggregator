@@ -32,11 +32,17 @@ Done:
 
 ## Step 2: throughput baseline (part of #112)
 
-- Show on the pipeline status page, from the stored timestamps: articles enriched per hour over the last 24 hours,
-  and the median time from "fetched" to "enriched".
-- Record the duration of each AI call per category in `ModelQualityTracker`, or next to it. `app:ai-model-stats`
-  and `/stats/ai` show the median per model.
-- Acceptance: the numbers come from real data of the dev stack and are written into #112.
+Done:
+
+- `article.enriched_at` is set when the enrichment completes (`Article::completeEnrichment()`).
+- The Pipeline Status page shows the last 24 hours: articles enriched, articles per hour, and the median and 90th
+  percentile of the wait from the fetch to the end of the AI enrichment.
+- Rule-based articles complete while they are fetched, so they count for throughput but not for the wait.
+- The numbers are portable (DQL plus PHP), so the page also works in the standalone app on SQLite.
+
+Moved to a later step: the duration of each AI call per model. Enrichment, chat and embeddings record quality in
+seven places, and each one would have to pass a duration. That fits better with step 3, where the endpoint and its
+models change anyway.
 
 ## Step 3: OpenAI-compatible endpoint
 

@@ -11,6 +11,7 @@ use App\Article\Repository\ArticleRepositoryInterface;
 use App\Article\ValueObject\EnrichmentStatus;
 use App\Enrichment\Service\ArticleEnrichmentServiceInterface;
 use App\Source\Service\FeedItem;
+use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 
@@ -22,6 +23,7 @@ final readonly class EnrichArticleHandler
         private ArticleEnrichmentServiceInterface $enrichment,
         private MercurePublisherServiceInterface $mercurePublisher,
         private LoggerInterface $logger,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -51,7 +53,7 @@ final readonly class EnrichArticleHandler
 
         $this->enrichment->enrich($article, $item, $article->getSource());
 
-        $article->setEnrichmentStatus(EnrichmentStatus::Complete);
+        $article->completeEnrichment($this->clock->now());
         $this->articleRepository->flush();
 
         $this->mercurePublisher->publishEnrichmentComplete($article);
