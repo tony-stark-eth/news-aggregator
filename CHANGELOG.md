@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Releases of the standalone app: a tag `app-v<x.y.z>` builds the desktop bundles with updater signatures and an arm64 APK signed with the release key, publishes them as a GitHub pre-release and puts `latest.json` on the fixed release `app-updates`; `workflow_dispatch` with `sign=true` is a dry run (package 12 step 2)
+
 - CI builds of the standalone app for Linux (`.deb`, AppImage), Windows (`.msi`, NSIS) and macOS (`.dmg`), each started once on the runner (`desktop/standalone/tauri/ci-smoke.sh`); the bundles are workflow artifacts on PRs that touch `desktop/standalone/` (package 12 step 1)
 
 - README: the standalone app (Android and desktop, PHP in WebAssembly with SQLite in Tauri 2, no server) is named in the introduction, gets its own section before the feature list with the APK download and its limits, and leads the feature list.

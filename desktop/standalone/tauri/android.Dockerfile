@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1
 # Android build of the standalone app and an emulator image to measure it (package 8c). Context: desktop/standalone/tauri
-# after `scripts/stage-tauri.sh asyncify jspi` (Android's WebView picks JSPI when it is new enough).
+# after `scripts/stage-tauri.sh asyncify jspi` (Android's WebView picks JSPI when it is new enough). The output holds
+# a debug-signed APK and the aligned unsigned one, which the release workflow signs with the release key.
 #   docker build -f android.Dockerfile --target apk --output type=local,dest=build/android .
 #   docker build -f android.Dockerfile --target emulator -t news-aggregator-standalone-emulator .
 FROM rust:1-bookworm AS sdk
@@ -52,6 +53,7 @@ RUN --mount=type=cache,target=/home/builder/.cargo/registry,uid=10001 \
     && $ANDROID_HOME/build-tools/36.0.0/zipalign -f 4 "$APK" /tmp/aligned.apk \
     && $ANDROID_HOME/build-tools/36.0.0/apksigner sign --ks /tmp/debug.keystore --ks-pass pass:android \
         --out /out/news-aggregator-standalone.apk /tmp/aligned.apk \
+    && cp /tmp/aligned.apk /out/news-aggregator-standalone-unsigned.apk \
     && ls -la /out
 
 FROM scratch AS apk
