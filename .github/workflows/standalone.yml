@@ -291,10 +291,12 @@ jobs:
           gh release create "$GITHUB_REF_NAME" release/assets/* --prerelease --latest=false \
             --title "Standalone app ${GITHUB_REF_NAME#app-v}" --notes-file release/NOTES.md
 
-      # releases/latest is the server's release, so the updater reads a fixed release that keeps only latest.json
-      - name: Point the updater at this release
+      # releases/latest is the server's release, so the updater and the README's download links read a fixed
+      # release: latest.json and the installers without the version in their names
+      - name: Point the updater and the download links at this release
         run: |
           gh release view app-updates >/dev/null 2>&1 || gh release create app-updates --prerelease --latest=false \
-            --title "Standalone app: update manifest" \
-            --notes "latest.json for the standalone app's updater; it points at the newest app-v* release."
-          gh release upload app-updates release/latest.json --clobber
+            --title "Standalone app: latest downloads" --notes "placeholder"
+          gh release edit app-updates --title "Standalone app: latest downloads" \
+            --notes "The newest standalone app (now ${GITHUB_REF_NAME}) under fixed names, linked from the README, and latest.json for the app's updater. Release notes: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${GITHUB_REF_NAME}"
+          gh release upload app-updates release/latest.json release/latest/* --clobber
