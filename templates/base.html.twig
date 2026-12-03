@@ -44,6 +44,8 @@
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] btn btn-sm btn-primary">Skip to content</a>
     {% include 'components/_flash_messages.html.twig' %}
     {% if app.user %}
+        {# Muting from an article card answers here (mute_rule/_toast.html.twig); above the tab bar below lg #}
+        <div id="mute-toast" class="toast toast-bottom toast-center z-50 w-full max-w-lg mb-[calc(4rem+env(safe-area-inset-bottom))] lg:mb-0 pointer-events-none" aria-live="polite"></div>
         {% include 'components/_shortcuts_dialog.html.twig' %}
     {% endif %}
 

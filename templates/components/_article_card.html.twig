@@ -3,7 +3,7 @@
     (optional array<int, true>), bookmarkedArticleIds (optional array<int, true>).
 
     Anatomy: source and time line, title, summary (3 lines), up to three keywords, then a footer with the tone and
-    score chips, the reader button and the bookmark. Unread cards have a dot and a bold title; read cards keep their
+    score chips, the reader button, the bookmark and an overflow menu (mute source or category). Unread cards have a dot and a bold title; read cards keep their
     contrast (app.css). assets/ts/article-reader.ts opens the reader inline or, from 1280px, in the reader pane;
     assets/ts/mercure-updates.ts and language-selector.ts find the parts by their data attributes.
 #}
@@ -16,6 +16,8 @@
 <article class="card bg-base-100 border border-base-300 {{ is_read ? 'article-read' : 'article-unread' }}"
     data-article-card
     data-article-id="{{ article.id }}"
+    data-mute-source="source:{{ article.source.id }}"
+    {% if article.category %}data-mute-category="category:{{ article.category.id }}"{% endif %}
     data-enrichment-status="{{ article.enrichmentStatus ? article.enrichmentStatus.value : 'complete' }}"
     data-searchable="{{ article.title|lower }} {{ article.summary|default('')|lower }}"
     data-title-default="{{ article.title|e('html_attr') }}"
@@ -84,6 +86,34 @@
                        class="btn btn-ghost btn-sm h-11 lg:h-8 min-h-0 px-3 article-link" data-article-id="{{ article.id }}">Source <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" class="w-3.5 h-3.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8 4H5a1 1 0 00-1 1v10a1 1 0 001 1h10a1 1 0 001-1v-3M11 4h5v5M16 4l-7 7"/></svg><span class="sr-only">(opens in a new tab)</span></a>
                 {% endif %}
                 {% include 'components/_bookmark_button.html.twig' with { article: article, isBookmarked: is_bookmarked } %}
+                {% if app.user %}
+                    {# Overflow menu; assets/ts/mute-from-card.ts closes it and hides the muted cards #}
+                    {% set mute_token = csrf_token('mute_article') %}
+                    <details class="dropdown dropdown-end" data-card-menu>
+                        <summary class="btn btn-ghost btn-sm btn-square h-11 w-11 lg:h-8 lg:w-8 min-h-0 list-none [&::-webkit-details-marker]:hidden text-secondary"
+                                 aria-label="More actions" title="More actions">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-5 h-5" aria-hidden="true"><circle cx="4" cy="10" r="1.5"/><circle cx="10" cy="10" r="1.5"/><circle cx="16" cy="10" r="1.5"/></svg>
+                        </summary>
+                        <ul class="dropdown-content menu z-30 mt-1 w-64 max-w-[calc(100vw-2rem)] p-1 rounded-box bg-base-100 border border-base-300 shadow-lg">
+                            <li>
+                                <button type="button" class="min-h-11 lg:min-h-0"
+                                        hx-post="{{ path('app_article_mute', {id: article.id, kind: 'source'}) }}"
+                                        hx-headers='{"X-CSRF-Token": "{{ mute_token }}"}'
+                                        hx-target="#mute-toast" hx-swap="innerHTML"
+                                        data-mute-action="source"><span class="truncate">Mute source “{{ article.source.name }}”</span></button>
+                            </li>
+                            {% if article.category %}
+                                <li>
+                                    <button type="button" class="min-h-11 lg:min-h-0"
+                                            hx-post="{{ path('app_article_mute', {id: article.id, kind: 'category'}) }}"
+                                            hx-headers='{"X-CSRF-Token": "{{ mute_token }}"}'
+                                            hx-target="#mute-toast" hx-swap="innerHTML"
+                                            data-mute-action="category"><span class="truncate">Mute category “{{ article.category.name }}”</span></button>
+                                </li>
+                            {% endif %}
+                        </ul>
+                    </details>
+                {% endif %}
             </div>
         </div>
 

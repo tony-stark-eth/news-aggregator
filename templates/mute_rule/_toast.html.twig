@@ -1,0 +1,21 @@
+{#
+    Answer to muting from an article card (MuteFromArticleController), swapped into #mute-toast in base.html.twig.
+    assets/ts/mute-from-card.ts hides the cards that data-mute-target matches and shows them again after Undo.
+#}
+<div class="alert {{ created ? 'alert-success' : 'alert-info' }} pointer-events-auto flex flex-wrap items-center gap-2 py-2 shadow-lg"
+     role="status" data-mute-toast{% if created %} data-mute-target="{{ rule.target }}"{% endif %}>
+    <span class="min-w-0 break-words">{{ message }}</span>
+    <span class="ml-auto flex items-center gap-1">
+        {% if created %}
+            <button type="button" class="btn btn-sm h-11 lg:h-8 min-h-0"
+                    hx-post="{{ path('app_mute_rules_delete', {id: rule.id}) }}"
+                    hx-headers='{"X-CSRF-Token": "{{ csrf_token('delete_mute_rule') }}"}'
+                    hx-swap="none"
+                    data-mute-undo>Undo</button>
+        {% endif %}
+        <a href="{{ path('app_mute_rules') }}" class="btn btn-ghost btn-sm h-11 lg:h-8 min-h-0">Mute rules</a>
+        <button type="button" class="btn btn-ghost btn-sm btn-square h-11 w-11 lg:h-8 lg:w-8 min-h-0" aria-label="Dismiss" data-mute-dismiss>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" class="w-4 h-4" aria-hidden="true"><path stroke-linecap="round" d="M5 5l10 10M15 5L5 15"/></svg>
+        </button>
+    </span>
+</div>
