@@ -176,8 +176,13 @@ for service in php worker enrichment-worker fulltext-worker; do
 done
 
 step "Settings reach the workers and their warnings reach the container log"
-# .env.example has no OpenRouter key; the enrichment worker says so at start
-compose logs --no-color enrichment-worker | grep -q 'OPENROUTER_API_KEY is empty' \
-    || fail "the enrichment worker did not log the missing API key"
+# .env.example has no OpenRouter key; the enrichment worker says so when it starts consuming, which can be some
+# seconds after its container reports healthy (the entrypoint warms the cache and runs migrations first)
+warned=no
+for _ in $(seq 1 30); do
+    compose logs --no-color enrichment-worker | grep -q 'OPENROUTER_API_KEY is empty' && warned=yes && break
+    sleep 2
+done
+[ "$warned" = yes ] || fail "the enrichment worker did not log the missing API key within 60 seconds"
 
 printf '\nProduction smoke test passed.\n'
