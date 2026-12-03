@@ -82,8 +82,9 @@ Checked on 2026-12-01; details, sources and the claims that could not be confirm
 | AI summaries | Add-on (miniflux-ai) | Third-party extensions | Ask AI, Daily Briefing (Premium Archive) | Yes | Yes (Pro) | Pro+ | **Yes, free models** |
 | Translation | No | No | n/c | Yes | Yes | n/c | **Yes, every display language** |
 | Rule-based fallback for every AI feature | – | – | No | No | No | No | **Yes** |
-| Own or local LLM endpoint | – | Via extension | Yes (self-hosted) | No (cloud providers) | Own API key | No | **No (OpenRouter only, planned)** |
+| Own or local LLM endpoint | – | Via extension | Yes (self-hosted) | No (cloud providers) | Own API key | No | **Yes, any OpenAI-compatible endpoint (`AI_BASE_URL`)** |
 | Deduplication | Requested (#797) | Requested (#948) | Story clustering | n/c | Duplicate filters (unconfirmed) | Pro+ | **URL, title, fingerprint; no cluster view** |
+| Mute and filter rules | Regex include/exclude filters | Yes | n/c | n/c | Filters (Pro) | Mute filters (Pro+) | **Keyword, source or category, per user; undo from the card** |
 | Alerts with a context prompt | No | No | No | No | Rules | AI Feeds (Pro+) | **Keyword first, AI confirms** |
 | Sentiment control | No | No | No | No | No | No | **Slider, AI + rule-based** |
 | Briefing or digest | No | No | Daily Briefing | n/c | Email digests | n/c | **Configurable AI digests** |
@@ -96,7 +97,7 @@ Checked on 2026-12-01; details, sources and the claims that could not be confirm
 
 **No longer unique:** free AI enrichment in a self-hosted reader. At least eight open-source projects now ship AI summaries, translation or chat (Oksskolten, zenfeed, Glean, feeds.fun, MrRSS, Krss, self-hosted NewsBlur, FreshRSS extensions), and Readwise Reader, Inoreader and Feedly sell AI summaries.
 
-**Where it lags:** no local or OpenAI-compatible LLM endpoint, no PWA or client sync API, no keyboard navigation, no mute rules, and an install heavier than the single-binary readers. The ranked list of what to build next is in section 4.3 of the analysis.
+**Where it lags:** no client sync API (Fever, Google Reader), no MCP server, mute rules without regular expressions or AI-judged rules, and an install heavier than the single-binary readers. Shipped since the comparison: an own or local OpenAI-compatible LLM endpoint, a PWA, keyboard navigation and mute rules. The ranked list of what to build next is in section 4.3 of the analysis.
 
 ## Architecture
 
@@ -137,7 +138,7 @@ Checked on 2026-12-01; details, sources and the claims that could not be confirm
 
 ## Status
 
-In daily use on a home server. 137 merged PRs and 119 closed issues as of December 2026. Current work: the gaps listed in "Where it lags", in the order of the analysis's shortlist.
+In daily use on a home server. More than 180 merged PRs and 125 closed issues as of December 2026. Current work: the remaining gaps in "Where it lags", in the order of the analysis's shortlist.
 
 ## License
 
