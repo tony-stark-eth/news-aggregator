@@ -336,3 +336,14 @@ SQLite; `scripts/node-poc.mjs` drives it in Node; `web/` runs it in a Web Worker
   dashboard opens signed in (state restored, boot 2.8 s; `standalone-android-arm64-*.png`). Memory under
   translation (renderer 725–772 MB, app 264–277 MB PSS) says nothing about a real device.
 - Open: a real arm64 device (install with `adb install`, needs the user); the inset colour follows the system theme.
+
+## 8c step 15 (2026-12-03): CSRF in the browser shell
+
+- The browser shell's service worker never sees `Origin` or `Sec-Fetch-Site` (the browser adds them after the
+  worker), so Symfony's stateless CSRF check refused htmx posts there (Mark all read: 403, step 7).
+- `web/sw.ts` now rebuilds both for unsafe methods from what it can prove about the initiator: the client of a
+  fetch or XHR (`event.clientId`), else the referrer of a navigation (a form post). A cross-site initiator gets
+  its own origin and `cross-site`, an unknown one gets neither, so the check still fails for them.
+- Chromium, browser shell: Mark all read answers 200 and the feed shows 0 unread
+  (`standalone-browser-mark-all-read.png`). The Tauri app (Linux, Android) never had the gap: its scheme handler
+  gets the web view's own headers.
