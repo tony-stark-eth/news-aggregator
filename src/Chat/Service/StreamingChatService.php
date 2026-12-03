@@ -8,6 +8,7 @@ use App\Chat\Mercure\ChatStreamPublisherInterface;
 use App\Chat\Store\ConversationMessageStoreInterface;
 use App\Chat\Tool\ArticleSearchToolInterface;
 use App\Chat\ValueObject\AnswerCollector;
+use App\Chat\ValueObject\ChatSources;
 use App\Chat\ValueObject\StreamContext;
 use App\Shared\AI\Service\ModelQualityTrackerInterface;
 use App\Shared\AI\ValueObject\ModelQualityCategory;
@@ -29,6 +30,7 @@ final readonly class StreamingChatService implements StreamingChatServiceInterfa
         private LoggerInterface $logger,
         private ChatStreamPublisherInterface $publisher,
         private SettingsServiceInterface $settingsService,
+        private ChatMarkdownRendererInterface $markdown,
     ) {
     }
 
@@ -108,7 +110,7 @@ final readonly class StreamingChatService implements StreamingChatServiceInterfa
                 $this->qualityTracker->recordAcceptance($model, ModelQualityCategory::Chat);
                 $this->persistConversation($ctx, $collector->getText());
 
-                $this->publisher->publishDone($ctx->conversationId, $ctx->articles);
+                $this->publisher->publishDone($ctx->conversationId, $ctx->articles, $this->markdown->render($collector->getText()));
 
                 return;
             } catch (\Throwable $e) {
@@ -140,7 +142,9 @@ final readonly class StreamingChatService implements StreamingChatServiceInterfa
     private function persistConversation(StreamContext $ctx, string $answer): void
     {
         $ctx->history->add(Message::ofUser($ctx->userMessage));
-        $ctx->history->add(Message::ofAssistant($answer));
+        $assistant = Message::ofAssistant($answer);
+        $assistant->getMetadata()->add(ChatSources::METADATA_KEY, ChatSources::fromArticles($ctx->articles));
+        $ctx->history->add($assistant);
         $this->store->save($ctx->history);
     }
 

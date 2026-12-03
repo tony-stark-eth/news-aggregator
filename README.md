@@ -53,7 +53,7 @@ Want AI summaries, chat and alerts around the clock, for several devices? Run th
 - **Smart alerts** with keyword and AI-based evaluation
 - **Alert rule fixtures** — define alert strategies in YAML files, load via CLI
 - **Periodic digests** with AI-generated editorial summaries; schedule presets with a plain-language preview
-- **Chat assistant (Ask)** — ask questions about your articles; the answer cites the articles it found with hybrid semantic (pgvector) and keyword search, streams while it works, and conversations stay in a history
+- **Chat assistant (Ask)** — ask questions about your articles; the answer cites the articles it found with hybrid semantic (pgvector) and keyword search, streams while it works and shows formatted text (lists, emphasis, links); conversations stay in a history that reopens with their sources
 - **Full-text search** via SEAL + Loupe (zero infrastructure, SQLite-based) with auto-reindexing
 - **Inline article filter** — client-side search-as-you-type on the dashboard
 - **Sentiment scoring** — AI-extracted sentiment (-1.0 to +1.0) at zero extra cost, with rule-based keyword fallback
@@ -376,9 +376,11 @@ Articles are indexed via SEAL + Loupe (SQLite-based, zero infrastructure). Searc
 
 ## Chat Assistant (Ask)
 
-**/chat** (sidebar: Read → Chat; tab bar: Ask) answers questions about your articles: "What happened with chip exports this week?", "Compare how two sources report the election". The assistant (`symfony/ai-agent`) calls a search tool up to five times per question; the tool combines semantic search over the article embeddings (pgvector) with the keyword index, so it still finds articles when embeddings are off. The answer cites the articles it used, which appear as sources below it, and status lines ("Searching articles…") stream in over Mercure while it works. **History** reopens earlier conversations; **New Conversation** starts over. The tone follows the [Mood](#mood-sentiment) setting. Chat runs on the same models as the enrichment, including an [own endpoint](#own-model); mute rules do not apply to it.
+**/chat** (sidebar: Read → Chat; tab bar: Ask) answers questions about your articles: "What happened with chip exports this week?", "Compare how two sources report the election". The assistant (`symfony/ai-agent`) calls a search tool up to five times per question; the tool combines semantic search over the article embeddings (pgvector) with the keyword index, so it still finds articles when embeddings are off. The answer cites the articles it used, which appear as sources below it, and status lines ("Searching articles…") stream in over Mercure while it works. Answers are written in Markdown and shown formatted (paragraphs, lists, bold and italic, links that open in a new tab); raw HTML in an answer is shown as text and images become links. **History** reopens earlier conversations with their answers and sources; **New Conversation** starts over. The tone follows the [Mood](#mood-sentiment) setting. Chat runs on the same models as the enrichment, including an [own endpoint](#own-model); mute rules do not apply to it.
 
 ![Chat answer citing an article](docs/screenshots/readme-chat.png)
+
+![A conversation reopened from History: formatted answer and its sources](docs/screenshots/chat-markdown-answer.png)
 
 ## Article Bookmarking
 

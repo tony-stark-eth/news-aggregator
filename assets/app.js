@@ -26,3 +26,4 @@ import './js/collapse-anchor.js';
 import './js/mute-from-card.js';
 import './js/copy-button.js';
 import './js/subscribe-menu.js';
+import './js/chat.js';

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Chat (#339): answers are shown formatted instead of as raw Markdown (`ChatMarkdownRenderer`: CommonMark, raw HTML escaped, unsafe links dropped, images as links, links with `rel="noopener noreferrer"`); the stream's `done` event and `/chat/history/{id}` carry the HTML. The sources of an answer are kept in the assistant message's metadata (`ChatSources`), so a conversation reopened from History shows them again. The send button shows a right-pointing paper plane instead of a shape that read as a warning sign. The page script moved from the template to `assets/ts/chat.ts`.
+
 ### Added
 
 - Alert and digest feeds (package 11 step 4): `/feeds/alerts.atom` (the token user's alert matches, `AlertAtomFeedBuilder`) and `/feeds/digests.atom` (their digests with the Markdown as HTML content, `DigestAtomFeedBuilder`); `App\Shared\Feed\AtomDocument` writes all three Atom feeds. The alert rules and digest pages get the **Subscribe** menu (`api_token/_subscribe_menu.html.twig`), which issues an Atom-only token URL. `PITCH.md` lists outgoing feeds in the comparison. Package 11 is complete.

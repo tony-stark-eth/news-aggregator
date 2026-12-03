@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Chat\Service;
 
 use App\Chat\Mercure\ChatStreamPublisherInterface;
+use App\Chat\Service\ChatMarkdownRenderer;
 use App\Chat\Service\ChatModelResolverInterface;
 use App\Chat\Service\StreamingChatService;
 use App\Chat\Store\ConversationMessageStoreInterface;
 use App\Chat\Tool\ArticleSearchToolInterface;
+use App\Chat\ValueObject\ChatSources;
 use App\Shared\AI\Service\ModelQualityTrackerInterface;
 use App\Shared\AI\ValueObject\ModelQualityCategory;
 use App\Shared\Service\SettingsServiceInterface;
@@ -29,6 +31,8 @@ use Symfony\AI\Platform\Result\TextResult;
 use Symfony\AI\Platform\ResultConverterInterface;
 
 #[CoversClass(StreamingChatService::class)]
+#[CoversClass(ChatSources::class)]
+#[CoversClass(ChatMarkdownRenderer::class)]
 final class StreamingChatServiceTest extends TestCase
 {
     public function testStreamPublishesTokenAndDoneEvents(): void
@@ -38,12 +42,11 @@ final class StreamingChatServiceTest extends TestCase
         $store = $this->createMock(ConversationMessageStoreInterface::class);
         $store->expects(self::once())->method('setConversationId')->with('conv-1');
         $store->expects(self::once())->method('load')->willReturn(new MessageBag());
+        $saved = null;
         $store->expects(self::once())->method('save')
-            ->with(self::callback(static function (MessageBag $bag): bool {
-                $messages = $bag->getMessages();
-
-                return \count($messages) >= 2;
-            }));
+            ->willReturnCallback(static function (MessageBag $bag) use (&$saved): void {
+                $saved = $bag;
+            });
 
         $searchTool = $this->createMock(ArticleSearchToolInterface::class);
         $searchTool->expects(self::once())->method('search')
@@ -92,9 +95,11 @@ final class StreamingChatServiceTest extends TestCase
 
         /** @var list<array<string, mixed>> $doneArticles */
         $doneArticles = [];
+        $doneHtml = '';
         $publisher->expects(self::once())->method('publishDone')
-            ->willReturnCallback(static function (string $id, array $cited) use (&$doneArticles): void {
+            ->willReturnCallback(static function (string $id, array $cited, string $html) use (&$doneArticles, &$doneHtml): void {
                 $doneArticles = $cited;
+                $doneHtml = $html;
             });
 
         $publisher->expects(self::never())->method('publishError');
@@ -111,6 +116,16 @@ final class StreamingChatServiceTest extends TestCase
         self::assertIsArray($doneArticles[0]);
         self::assertSame(42, $doneArticles[0]['id']);
         self::assertSame('hybrid', $doneArticles[0]['searchSource']);
+        self::assertSame('<p>Hello world</p>', $doneHtml);
+
+        self::assertInstanceOf(MessageBag::class, $saved);
+        $answer = $saved->getMessages()[1] ?? null;
+        self::assertInstanceOf(AssistantMessage::class, $answer);
+        self::assertSame('Hello world', $answer->asText());
+        self::assertSame([[
+            'id' => 42,
+            'searchSource' => 'hybrid',
+        ]], $answer->getMetadata()->get(ChatSources::METADATA_KEY));
     }
 
     public function testStreamHandlesSingleChunkResponse(): void
@@ -611,6 +626,7 @@ final class StreamingChatServiceTest extends TestCase
             $logger ?? $this->createStub(LoggerInterface::class),
             $publisher ?? $this->createStub(ChatStreamPublisherInterface::class),
             $settingsOverride,
+            new ChatMarkdownRenderer(),
         );
     }
 
