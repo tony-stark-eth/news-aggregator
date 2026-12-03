@@ -49,6 +49,7 @@ use App\Notification\Service\AiAlertEvaluationService;
 use App\Notification\Service\NotificationDispatchService;
 use App\Shared\AI\Command\AiSmokeTestCommand;
 use App\Shared\AI\EventListener\MissingApiKeyWarningListener;
+use App\Shared\AI\Platform\ModelCooldownInterface;
 use App\Shared\AI\Platform\ModelFailoverPlatform;
 use App\Shared\AI\Service\ModelDiscoveryService;
 use App\Shared\Controller\AiStatsController;
@@ -157,7 +158,8 @@ return static function (ContainerConfigurator $container): void {
         ->arg('$paidFallbackModel', '%env(string:OPENROUTER_PAID_FALLBACK_MODEL)%')
         ->arg('$queueDepthService', service(QueueDepthServiceInterface::class))
         ->arg('$queueAccelerateThreshold', '%env(int:QUEUE_ACCELERATE_THRESHOLD)%')
-        ->arg('$queueSkipFreeThreshold', '%env(int:QUEUE_SKIP_FREE_THRESHOLD)%');
+        ->arg('$queueSkipFreeThreshold', '%env(int:QUEUE_SKIP_FREE_THRESHOLD)%')
+        ->arg('$cooldown', service(ModelCooldownInterface::class));
 
     // All AI services use the failover-wrapped platform
     $services->set(AiCategorizationService::class)
