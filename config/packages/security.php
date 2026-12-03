@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\User\Entity\User;
+use App\User\Security\ApiTokenHandler;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 
@@ -27,6 +28,16 @@ return static function (ContainerConfigurator $container): void {
             'dev' => [
                 'pattern' => '^/(_profiler(/|$)|(_wdt|assets|build)/)',
                 'security' => false,
+            ],
+            // Outgoing feeds: read-only API tokens (docs/todo/package-11-outgoing-feeds.md), no session
+            'feeds' => [
+                'pattern' => '^/feeds/',
+                'stateless' => true,
+                'provider' => 'app_user_provider',
+                'access_token' => [
+                    'token_handler' => ApiTokenHandler::class,
+                    'token_extractors' => ['header', 'query_string'],
+                ],
             ],
             'main' => [
                 'lazy' => true,

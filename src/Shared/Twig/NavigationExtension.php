@@ -25,6 +25,7 @@ final class NavigationExtension extends AbstractExtension implements GlobalsInte
         'app_pipelines' => 'pipeline',
         'app_ai_stats' => 'ai',
         'app_settings' => 'settings',
+        'app_api_tokens' => 'tokens',
     ];
 
     public function __construct(

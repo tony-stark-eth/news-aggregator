@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- API tokens and a JSON Feed (package 11 step 1): `/api-tokens` issues read-only per-user tokens (`api_token`, hash only, migration `Version20261203190000`); the stateless firewall `feeds` (`^/feeds/`, Symfony `access_token` with header or `?access_token=`, `ApiTokenHandler`) signs in their user; `GET /feeds/articles.json` (`JsonFeedBuilder`) returns the user's articles as JSON Feed 1.1 with mute rules applied.
 - `PITCH.md`: the comparison lists mute rules and the own LLM endpoint; "Where it lags" drops what shipped (own endpoint, PWA, keyboard navigation, mute rules). Package 10 is complete.
 - Hidden articles on `/mute-rules` (package 10 step 3): "Hidden in the last 7 days" lists the latest 50 articles the user's rules hid (`ArticleRepositoryInterface::findMuted()`, `MuteRuleRepository::mutedCondition()`), each with the first rule that hides it (`MuteRule::matches()`/`firstMatching()`).
 - Mute from the article card (package 10 step 2): the card's `⋯` menu mutes its source or category (`POST /articles/{id}/mute/{source|category}`, `MuteFromArticleController`); the matching cards leave the page at once (`assets/ts/mute-from-card.ts`) and a toast offers Undo, which deletes the rule and brings them back.

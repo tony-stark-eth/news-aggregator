@@ -116,7 +116,7 @@ src/
 │   ├── Store/       # ConversationMessageStore (DBAL-backed multi-turn persistence)
 │   ├── Tool/        # ArticleSearchTool (hybrid semantic + keyword search, #[AsTool])
 │   └── ValueObject/ # ChatResponse
-├── User/            # Auth (symfony/security-bundle), per-user read state (UserArticleRead), bookmarks (UserArticleBookmark), mute rules (MuteRule)
+├── User/            # Auth (symfony/security-bundle), per-user read state (UserArticleRead), bookmarks (UserArticleBookmark), mute rules (MuteRule), API tokens (ApiToken)
 │   ├── Controller/  # ToggleBookmarkController, MarkAllReadController
 │   └── Repository/  # UserRepositoryInterface, UserArticleReadRepositoryInterface, UserArticleBookmarkRepositoryInterface
 └── Shared/
@@ -161,6 +161,10 @@ src/
 ## Mute rules
 
 `MuteRule` (table `mute_rule`, exactly one of keyword, source, category; a CHECK constraint in the migration enforces it) hides articles per user. `MuteRuleRepository::notMutedCondition($articleAlias, $userParameter)` is the one DQL `NOT EXISTS` filter (`LOWER`/`COALESCE`/`CONCAT`/`LIKE`, portable to SQLite); `findPaginated(..., mutedFor:)`, `findByIds($ids, $mutedFor)` and `countUnreadByCategory()` use it; `mutedCondition()` is its opposite (`findMuted()`, the "Hidden in the last 7 days" list on `/mute-rules`) and `MuteRule::matches()` the same test in PHP, to name the rule that hid an article. Keywords are stored lower case and may not contain `%` or `_`. The card's overflow menu (`[data-card-menu]`) mutes a source or category via `app_article_mute` (CSRF `mute_article`); the toast (`mute_rule/_toast.html.twig`, region `#mute-toast` in `base.html.twig`) carries `data-mute-target`, and `assets/ts/mute-from-card.ts` hides the cards whose `data-mute-source`/`data-mute-category` match and shows them again after Undo. Alerts, digests and chat ignore mute rules on purpose. Plan: `docs/todo/package-10-mute-rules.md`.
+
+## Outgoing feeds and API tokens
+
+`ApiToken` (table `api_token`) keeps only the SHA-256 hash (`ApiToken::hash()`) and a 10-character hint of a token (`na_` + 40 hex, shown once: `CreateApiTokenController` leaves it in the session key `ApiTokensController::ISSUED_SESSION_KEY`, not in a flash, because flashes show as toasts on every page). The firewall `feeds` (`^/feeds/`, before `main` in `config/packages/security.php`) is stateless and uses Symfony's `access_token` authenticator (header, then `?access_token=`) with `ApiTokenHandler`, which records the last use at most every five minutes. Feed controllers read the user with `ControllerHelper::getUser()` and pass it as `mutedFor`. `JsonFeedBuilder` writes JSON Feed 1.1. Plan: `docs/todo/package-11-outgoing-feeds.md`.
 
 ## Key Environment Variables
 
