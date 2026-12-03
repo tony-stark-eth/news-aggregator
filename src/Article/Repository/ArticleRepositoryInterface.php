@@ -34,16 +34,20 @@ interface ArticleRepositoryInterface
     public function findBatched(int $limit, int $offset): array;
 
     /**
+     * Without the articles the mute rules of $mutedFor hide, when given.
+     *
      * @param list<int> $ids
      *
      * @return list<Article>
      */
-    public function findByIds(array $ids): array;
+    public function findByIds(array $ids, ?User $mutedFor = null): array;
 
     /**
+     * Without the articles the mute rules of $mutedFor hide, when given (MuteRuleRepository::notMutedCondition()).
+     *
      * @return list<Article>
      */
-    public function findPaginated(?string $categorySlug, ?User $unreadForUser, int $page, int $limit, ?int $sourceId = null, ?User $bookmarkedForUser = null, ?int $sentimentSlider = null): array;
+    public function findPaginated(?string $categorySlug, ?User $unreadForUser, int $page, int $limit, ?int $sourceId = null, ?User $bookmarkedForUser = null, ?int $sentimentSlider = null, ?User $mutedFor = null): array;
 
     public function countSince(\DateTimeImmutable $since): int;
 

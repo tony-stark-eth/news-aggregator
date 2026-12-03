@@ -10,6 +10,7 @@ use App\Shared\ValueObject\EnrichmentMethod;
 use App\User\Entity\User;
 use App\User\Entity\UserArticleBookmark;
 use App\User\Entity\UserArticleRead;
+use App\User\Repository\MuteRuleRepository;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
@@ -117,25 +118,26 @@ final class ArticleRepository extends ServiceEntityRepository implements Article
      *
      * @return list<Article>
      */
-    public function findByIds(array $ids): array
+    public function findByIds(array $ids, ?User $mutedFor = null): array
     {
         if ($ids === []) {
             return [];
         }
 
-        /** @var list<Article> */
-        return $this->createQueryBuilder('a')
+        $qb = $this->createQueryBuilder('a')
             ->where('a.id IN (:ids)')
             ->setParameter('ids', $ids)
-            ->orderBy('a.score', 'DESC')
-            ->getQuery()
-            ->getResult();
+            ->orderBy('a.score', 'DESC');
+        $this->excludeMuted($qb, $mutedFor);
+
+        /** @var list<Article> */
+        return $qb->getQuery()->getResult();
     }
 
     /**
      * @return list<Article>
      */
-    public function findPaginated(?string $categorySlug, ?User $unreadForUser, int $page, int $limit, ?int $sourceId = null, ?User $bookmarkedForUser = null, ?int $sentimentSlider = null): array
+    public function findPaginated(?string $categorySlug, ?User $unreadForUser, int $page, int $limit, ?int $sourceId = null, ?User $bookmarkedForUser = null, ?int $sentimentSlider = null, ?User $mutedFor = null): array
     {
         $qb = $this->createQueryBuilder('a')
             ->leftJoin('a.category', 'c')
@@ -178,6 +180,8 @@ final class ArticleRepository extends ServiceEntityRepository implements Article
             $qb->andWhere($qb->expr()->exists($bookmarkSub))
                 ->setParameter('bookmarkUser', $bookmarkedForUser);
         }
+
+        $this->excludeMuted($qb, $mutedFor);
 
         /** @var list<Article> */
         return $qb->getQuery()->getResult();
@@ -599,5 +603,13 @@ final class ArticleRepository extends ServiceEntityRepository implements Article
             ->orderBy('sentimentBoost', 'DESC')
             ->addOrderBy('CASE WHEN a.publishedAt IS NOT NULL THEN a.publishedAt ELSE a.fetchedAt END', 'DESC')
             ->addOrderBy('a.score', 'DESC');
+    }
+
+    private function excludeMuted(QueryBuilder $qb, ?User $mutedFor): void
+    {
+        if ($mutedFor instanceof User) {
+            $qb->andWhere(MuteRuleRepository::notMutedCondition('a', 'muteUser'))
+                ->setParameter('muteUser', $mutedFor);
+        }
     }
 }

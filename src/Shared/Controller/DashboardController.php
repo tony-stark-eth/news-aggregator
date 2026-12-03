@@ -64,6 +64,7 @@ final readonly class DashboardController
             $source,
             $bookmarkedOnly && $user instanceof User ? $user : null,
             $sentimentSlider !== 0 ? $sentimentSlider : null,
+            $user instanceof User ? $user : null,
         );
 
         // Build read-state and bookmark-state sets for the current user

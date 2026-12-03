@@ -77,6 +77,7 @@ final class UserArticleReadRepository extends ServiceEntityRepository implements
             ->select('COUNT(a.id)')
             ->from(Article::class, 'a')
             ->where('a.id NOT IN (SELECT IDENTITY(r.article) FROM ' . UserArticleRead::class . ' r WHERE r.user = :user)')
+            ->andWhere(MuteRuleRepository::notMutedCondition('a', 'user'))
             ->setParameter('user', $user)
             ->getQuery()
             ->getSingleScalarResult();
@@ -88,6 +89,7 @@ final class UserArticleReadRepository extends ServiceEntityRepository implements
             ->from(Article::class, 'a')
             ->join('a.category', 'c')
             ->where('a.id NOT IN (SELECT IDENTITY(r2.article) FROM ' . UserArticleRead::class . ' r2 WHERE r2.user = :user)')
+            ->andWhere(MuteRuleRepository::notMutedCondition('a', 'user'))
             ->setParameter('user', $user)
             ->groupBy('c.slug')
             ->getQuery()
