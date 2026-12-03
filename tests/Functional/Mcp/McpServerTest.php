@@ -7,14 +7,19 @@ namespace App\Tests\Functional\Mcp;
 use App\Article\Entity\Article;
 use App\Chat\Tool\ArticleSearchTool;
 use App\Chat\Tool\ArticleSearchToolInterface;
+use App\Notification\Entity\AlertRule;
+use App\Notification\Repository\AlertRuleRepositoryInterface;
+use App\Notification\ValueObject\AlertRuleType;
 use App\Shared\Entity\Category;
 use App\Source\Entity\Source;
 use App\User\Entity\ApiToken;
 use App\User\Entity\MuteRule;
 use App\User\Entity\User;
 use App\User\Entity\UserArticleBookmark;
+use App\User\Entity\UserArticleRead;
 use App\User\Repository\ApiTokenRepositoryInterface;
 use App\User\Repository\UserArticleBookmarkRepositoryInterface;
+use App\User\Repository\UserArticleReadRepositoryInterface;
 use App\User\Repository\UserRepository;
 use App\User\Repository\UserRepositoryInterface;
 use Doctrine\ORM\EntityManagerInterface;
@@ -23,12 +28,17 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
- * The MCP server over streamable HTTP with an API token (firewall `mcp`, package 13 step 1): handshake, the tool
- * list and each read tool, the token user's mute rules applied to lists.
+ * The MCP server over streamable HTTP with an API token (firewall `mcp`, package 13 steps 1 and 2): handshake, the
+ * tool list, each read tool, the token user's mute rules applied to lists, and the write tools (bookmarks, read marks,
+ * alert rules), which only ever touch the token user's own rows.
  */
 #[CoversNothing]
 final class McpServerTest extends WebTestCase
 {
+    private const string OTHER_RULE_NAME = 'MCP other rule';
+
+    private const string OWN_RULE_NAME = 'MCP own rule';
+
     private KernelBrowser $client;
 
     private EntityManagerInterface $em;
@@ -44,6 +54,12 @@ final class McpServerTest extends WebTestCase
     private Article $muted;
 
     private MuteRule $rule;
+
+    private User $user;
+
+    private User $otherUser;
+
+    private AlertRule $otherRule;
 
     private ?string $sessionId = null;
 
@@ -68,6 +84,7 @@ final class McpServerTest extends WebTestCase
         $issued = ApiToken::issue($user, 'MCP test', new \DateTimeImmutable());
         self::getContainer()->get(ApiTokenRepositoryInterface::class)->save($issued->apiToken, flush: true);
         $this->token = $issued->token;
+        $this->user = $user;
 
         $this->category = new Category('MCP', 'mcp-test', 97, '#22C55E');
         $this->source = new Source('MCP Source', 'https://example.com/mcp.xml', $this->category, new \DateTimeImmutable());
@@ -85,19 +102,34 @@ final class McpServerTest extends WebTestCase
         $this->em->flush();
         self::getContainer()->get(UserArticleBookmarkRepositoryInterface::class)
             ->save(new UserArticleBookmark($user, $this->article, new \DateTimeImmutable()), flush: true);
+
+        // another user with their own bookmark and rule: the write tools must leave them alone
+        $this->otherUser = new User('mcp-other@example.com', 'hashed');
+        $users->save($this->otherUser, flush: true);
+        self::getContainer()->get(UserArticleBookmarkRepositoryInterface::class)
+            ->save(new UserArticleBookmark($this->otherUser, $this->article, new \DateTimeImmutable()), flush: true);
+        $this->otherRule = new AlertRule(self::OTHER_RULE_NAME, AlertRuleType::Keyword, $this->otherUser, new \DateTimeImmutable());
+        $this->otherRule->setKeywords(['other']);
+        self::getContainer()->get(AlertRuleRepositoryInterface::class)->save($this->otherRule, flush: true);
     }
 
     protected function tearDown(): void
     {
         $this->em->clear();
-        $this->em->createQuery('DELETE FROM ' . UserArticleBookmark::class . ' b WHERE b.article = :article')
-            ->setParameter('article', $this->article->getId())->execute();
+        foreach ([UserArticleBookmark::class, UserArticleRead::class] as $class) {
+            $this->em->createQuery('DELETE FROM ' . $class . ' b WHERE b.article = :article')
+                ->setParameter('article', $this->article->getId())->execute();
+        }
+
+        $this->em->createQuery('DELETE FROM ' . AlertRule::class . ' r WHERE r.name IN (:names)')
+            ->setParameter('names', [self::OWN_RULE_NAME, self::OTHER_RULE_NAME])->execute();
         foreach ([
             ApiToken::class => [self::getContainer()->get(ApiTokenRepositoryInterface::class)->findOneByToken($this->token)?->getId()],
             MuteRule::class => [$this->rule->getId()],
             Article::class => [$this->article->getId(), $this->muted->getId()],
             Source::class => [$this->source->getId()],
             Category::class => [$this->category->getId()],
+            User::class => [$this->otherUser->getId()],
         ] as $class => $ids) {
             $this->em->createQuery('DELETE FROM ' . $class . ' e WHERE e.id IN (:ids)')->setParameter('ids', $ids)->execute();
         }
@@ -122,16 +154,136 @@ final class McpServerTest extends WebTestCase
         self::assertResponseStatusCodeSame(401);
     }
 
-    public function testAClientListsTheReadTools(): void
+    public function testAClientListsTheReadAndWriteTools(): void
     {
         self::assertSame('news-aggregator', $this->at($this->handshake(), 'serverInfo', 'name'));
 
         $tools = $this->at($this->rpc('tools/list'), 'tools');
         self::assertIsArray($tools);
-        self::assertSame(['search_articles', 'latest_articles', 'get_article'], array_column($tools, 'name'));
+        $names = array_column($tools, 'name');
+        sort($names);
+        self::assertSame(['bookmark_article', 'create_alert_rule', 'get_article', 'latest_articles', 'list_alert_rules', 'mark_read', 'search_articles'], $names);
+
+        $readOnly = ['search_articles', 'latest_articles', 'get_article', 'list_alert_rules'];
         foreach (array_keys($tools) as $index) {
-            self::assertTrue($this->at($tools, $index, 'annotations', 'readOnlyHint'));
+            $name = $this->at($tools, $index, 'name');
+            self::assertIsString($name);
+            self::assertSame(\in_array($name, $readOnly, true), $this->at($tools, $index, 'annotations', 'readOnlyHint'), $name);
         }
+    }
+
+    public function testRemovingABookmarkLeavesTheBookmarkOfAnotherUser(): void
+    {
+        $this->handshake();
+        $bookmarks = self::getContainer()->get(UserArticleBookmarkRepositoryInterface::class);
+
+        $result = $this->call('bookmark_article', [
+            'id' => $this->article->getId(),
+            'bookmarked' => false,
+        ]);
+
+        self::assertSame([
+            'id' => $this->article->getId(),
+            'title' => 'Assistants read the news',
+            'bookmarked' => false,
+            'changed' => true,
+        ], $result);
+        $this->em->clear();
+        self::assertNull($bookmarks->findByUserAndArticle($this->user, $this->article));
+        self::assertNotNull($bookmarks->findByUserAndArticle($this->otherUser, $this->article));
+        self::assertFalse($this->at($this->call('bookmark_article', [
+            'id' => $this->article->getId(),
+            'bookmarked' => false,
+        ]), 'changed'));
+    }
+
+    public function testMarkReadMarksOnlyForTheTokenUser(): void
+    {
+        $this->handshake();
+        $reads = self::getContainer()->get(UserArticleReadRepositoryInterface::class);
+        $id = (int) $this->article->getId();
+
+        $first = $this->call('mark_read', [
+            'ids' => [$id, 999999999],
+        ]);
+        $second = $this->call('mark_read', [
+            'ids' => [$id],
+        ]);
+
+        self::assertSame([
+            'marked' => [$id],
+            'alreadyRead' => [],
+            'unknown' => [999999999],
+        ], $first);
+        self::assertSame([
+            'marked' => [],
+            'alreadyRead' => [$id],
+            'unknown' => [],
+        ], $second);
+        $this->em->clear();
+        self::assertSame([
+            $id => true,
+        ], $reads->findReadArticleIdsForUser($this->user, [$id]));
+        self::assertSame([], $reads->findReadArticleIdsForUser($this->otherUser, [$id]));
+    }
+
+    public function testAlertRulesAreListedAndCreatedForTheTokenUserOnly(): void
+    {
+        $this->handshake();
+
+        $created = $this->call('create_alert_rule', [
+            'name' => self::OWN_RULE_NAME,
+            'keywords' => ['chips', 'fabs'],
+            'type' => 'both',
+            'severityThreshold' => 8,
+            'contextPrompt' => 'Only big news',
+        ]);
+
+        self::assertSame(self::OWN_RULE_NAME, $created['name']);
+        self::assertSame('both', $created['type']);
+        self::assertSame(['chips', 'fabs'], $created['keywords']);
+        self::assertSame(8, $created['severityThreshold']);
+        self::assertSame(60, $created['cooldownMinutes']);
+        self::assertSame('Only big news', $created['contextPrompt']);
+        $this->em->clear();
+        $createdId = $this->at($created, 'id');
+        self::assertIsInt($createdId);
+        $stored = self::getContainer()->get(AlertRuleRepositoryInterface::class)->findById($createdId);
+        self::assertNotNull($stored);
+        self::assertSame($this->user->getId(), $stored->getUser()->getId());
+
+        $listed = $this->call('list_alert_rules', []);
+        $ids = array_column($listed, 'id');
+        self::assertContains($createdId, $ids);
+        self::assertNotContains($this->otherRule->getId(), $ids);
+        self::assertNotContains(self::OTHER_RULE_NAME, array_column($listed, 'name'));
+
+        // the same name again is refused, the other user's rule does not matter
+        $duplicate = $this->callError('create_alert_rule', [
+            'name' => self::OWN_RULE_NAME,
+            'keywords' => ['x'],
+        ]);
+        self::assertSame(\sprintf('There is already an alert rule named "%s" (id %d).', self::OWN_RULE_NAME, $createdId), $duplicate);
+    }
+
+    public function testASeverityOutsideTheSchemaIsAProtocolError(): void
+    {
+        $this->handshake();
+
+        $response = $this->rpcRaw('tools/call', [
+            'name' => 'create_alert_rule',
+            'arguments' => [
+                'name' => self::OWN_RULE_NAME,
+                'keywords' => ['x'],
+                'type' => 'both',
+                'severityThreshold' => 11,
+            ],
+        ]);
+
+        self::assertArrayNotHasKey('result', $response);
+        self::assertSame(-32602, $this->at($response, 'error', 'code'));
+        $this->em->clear();
+        self::assertNull(self::getContainer()->get(AlertRuleRepositoryInterface::class)->findByNameAndUser(self::OWN_RULE_NAME, $this->user));
     }
 
     public function testLatestArticlesListsTheCategoryWithoutMutedArticles(): void
@@ -280,6 +432,41 @@ final class McpServerTest extends WebTestCase
         self::assertIsArray($data);
 
         return $data;
+    }
+
+    /**
+     * The message of a tool that failed with isError.
+     *
+     * @param array<string, mixed> $arguments
+     */
+    private function callError(string $tool, array $arguments): string
+    {
+        $result = $this->rpc('tools/call', [
+            'name' => $tool,
+            'arguments' => $arguments,
+        ]);
+        self::assertTrue($this->at($result, 'isError'));
+
+        return $this->text($result);
+    }
+
+    /**
+     * The whole JSON-RPC response, whether it holds a result or an error.
+     *
+     * @param array<string, mixed> $params
+     *
+     * @return array<mixed>
+     */
+    private function rpcRaw(string $method, array $params): array
+    {
+        $this->client->request('POST', '/mcp', server: $this->headers(), content: json_encode([
+            'jsonrpc' => '2.0',
+            'id' => random_int(1, \PHP_INT_MAX),
+            'method' => $method,
+            'params' => $params,
+        ], \JSON_THROW_ON_ERROR));
+
+        return $this->decode();
     }
 
     /**

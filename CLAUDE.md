@@ -116,7 +116,7 @@ src/
 │   ├── Store/       # ConversationMessageStore (DBAL-backed multi-turn persistence)
 │   ├── Tool/        # ArticleSearchTool (hybrid semantic + keyword search, #[AsTool])
 │   └── ValueObject/ # ChatResponse, ChatSources (an answer's article ids in the assistant message metadata, read back by ChatHistoryController)
-├── Mcp/             # MCP server for assistants (/mcp, symfony/mcp-bundle): McpArticle (compact JSON), Tool/ArticleTools (#[McpTool] read tools)
+├── Mcp/             # MCP server for assistants (/mcp, symfony/mcp-bundle): McpArticle (compact JSON), McpCaller (token user), McpJson, Tool/ArticleTools (read), Tool/ArticleStateTools (bookmark, read), Tool/AlertRuleTools (alert rules)
 ├── User/            # Auth (symfony/security-bundle), per-user read state (UserArticleRead), bookmarks (UserArticleBookmark), mute rules (MuteRule), API tokens (ApiToken)
 │   ├── Controller/  # ToggleBookmarkController, MarkAllReadController
 │   └── Repository/  # UserRepositoryInterface, UserArticleReadRepositoryInterface, UserArticleBookmarkRepositoryInterface
@@ -169,7 +169,7 @@ src/
 
 ## MCP server
 
-`symfony/mcp-bundle` (config `config/packages/mcp.php`, routes `config/routes/mcp.php`; PSR-17 factories from `nyholm/psr7` in `config/packages/http_discovery.php`) serves `/mcp` over streamable HTTP; its registry holds only `App\Mcp\`. The firewall `mcp` (`^/mcp(/|$)`, stateless) reuses `ApiTokenHandler` with the header extractor only; `allowed_hosts` is `false` because every request needs a token. Tools are methods with `#[McpTool]` (name, description, `ToolAnnotations`) and `#[Schema]` on parameters; they read the user with `Security::getUser()`, return `TextContent` with compact JSON and throw `ToolCallException` for errors the assistant should see (`isError`). Lists pass the user as `mutedFor`. MCP sessions live in files under the cache directory. `tests/Functional/Mcp/McpServerTest.php` speaks the protocol (initialize, `notifications/initialized`, tools/list, tools/call) with `disableReboot()`, so a service replaced in the container stays for the conversation. Plan: `docs/todo/package-13-mcp-server.md`.
+`symfony/mcp-bundle` (config `config/packages/mcp.php`, routes `config/routes/mcp.php`; PSR-17 factories from `nyholm/psr7` in `config/packages/http_discovery.php`) serves `/mcp` over streamable HTTP; its registry holds only `App\Mcp\`. The firewall `mcp` (`^/mcp(/|$)`, stateless) reuses `ApiTokenHandler` with the header extractor only; `allowed_hosts` is `false` because every request needs a token. Tools are methods with `#[McpTool]` (name, description, `ToolAnnotations`: `readOnlyHint` only on read tools) and `#[Schema]` on parameters (the SDK validates arguments against it and answers a violation with JSON-RPC error -32602); they read the user with `McpCaller::user()`, return `McpJson::text()` (compact JSON) and throw `ToolCallException` for errors the assistant should see (`isError`). Write tools touch only the caller's own rows (bookmarks, read marks, alert rules via `findByUser`/`findByNameAndUser`); `create_alert_rule` validates with `AlertRuleInput`, the same value object as the alert form. Lists pass the user as `mutedFor`. MCP sessions live in files under the cache directory. `tests/Functional/Mcp/McpServerTest.php` speaks the protocol (initialize, `notifications/initialized`, tools/list, tools/call) with `disableReboot()`, so a service replaced in the container stays for the conversation. Plan: `docs/todo/package-13-mcp-server.md`.
 
 ## Key Environment Variables
 

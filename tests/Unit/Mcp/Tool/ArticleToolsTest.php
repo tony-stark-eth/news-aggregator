@@ -8,6 +8,8 @@ use App\Article\Entity\Article;
 use App\Article\Repository\ArticleRepositoryInterface;
 use App\Chat\Tool\ArticleSearchToolInterface;
 use App\Mcp\McpArticle;
+use App\Mcp\McpCaller;
+use App\Mcp\McpJson;
 use App\Mcp\Tool\ArticleTools;
 use App\Shared\Entity\Category;
 use App\Shared\Repository\CategoryRepositoryInterface;
@@ -27,6 +29,8 @@ use Symfony\Bundle\SecurityBundle\Security;
 
 #[CoversClass(ArticleTools::class)]
 #[UsesClass(McpArticle::class)]
+#[UsesClass(McpCaller::class)]
+#[UsesClass(McpJson::class)]
 final class ArticleToolsTest extends TestCase
 {
     private User $user;
@@ -200,7 +204,7 @@ final class ArticleToolsTest extends TestCase
         $security->method('getUser')->willReturn($signedIn ? $this->user : null);
 
         return new ArticleTools(
-            $security,
+            new McpCaller($security),
             $search ?? $this->createStub(ArticleSearchToolInterface::class),
             $articles ?? $this->createStub(ArticleRepositoryInterface::class),
             $categories ?? $this->createStub(CategoryRepositoryInterface::class),

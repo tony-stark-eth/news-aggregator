@@ -8,9 +8,10 @@ use App\Article\Entity\Article;
 use App\Article\Repository\ArticleRepositoryInterface;
 use App\Chat\Tool\ArticleSearchToolInterface;
 use App\Mcp\McpArticle;
+use App\Mcp\McpCaller;
+use App\Mcp\McpJson;
 use App\Shared\Entity\Category;
 use App\Shared\Repository\CategoryRepositoryInterface;
-use App\User\Entity\User;
 use App\User\Entity\UserArticleBookmark;
 use App\User\Entity\UserArticleRead;
 use App\User\Repository\UserArticleBookmarkRepositoryInterface;
@@ -20,7 +21,6 @@ use Mcp\Capability\Attribute\Schema;
 use Mcp\Exception\ToolCallException;
 use Mcp\Schema\Content\TextContent;
 use Mcp\Schema\ToolAnnotations;
-use Symfony\Bundle\SecurityBundle\Security;
 
 /**
  * Read tools of the MCP server (package 13 step 1): the token user's view of the articles. Lists leave out what the
@@ -31,7 +31,7 @@ final readonly class ArticleTools
     public const int MAX_LIMIT = 50;
 
     public function __construct(
-        private Security $security,
+        private McpCaller $caller,
         private ArticleSearchToolInterface $search,
         private ArticleRepositoryInterface $articleRepository,
         private CategoryRepositoryInterface $categoryRepository,
@@ -54,7 +54,7 @@ final readonly class ArticleTools
         #[Schema(description: 'Number of articles.', minimum: 1, maximum: self::MAX_LIMIT)]
         int $limit = 10,
     ): TextContent {
-        $user = $this->user();
+        $user = $this->caller->user();
         $results = $this->search->search($query, $days, $this->clamp($limit));
         $visible = [];
         foreach ($this->articleRepository->findByIds(array_column($results, 'id'), $user) as $article) {
@@ -71,7 +71,7 @@ final readonly class ArticleTools
             }
         }
 
-        return $this->json($articles);
+        return McpJson::text($articles);
     }
 
     #[McpTool(
@@ -90,7 +90,7 @@ final readonly class ArticleTools
         #[Schema(description: 'Number of articles.', minimum: 1, maximum: self::MAX_LIMIT)]
         int $limit = 20,
     ): TextContent {
-        $user = $this->user();
+        $user = $this->caller->user();
         $slug = $category === null || trim($category) === '' ? null : $this->category(trim($category))->getSlug();
 
         $articles = $this->articleRepository->findPaginated(
@@ -102,7 +102,7 @@ final readonly class ArticleTools
             mutedFor: $user,
         );
 
-        return $this->json(array_map(McpArticle::brief(...), $articles));
+        return McpJson::text(array_map(McpArticle::brief(...), $articles));
     }
 
     #[McpTool(
@@ -115,27 +115,17 @@ final readonly class ArticleTools
         #[Schema(description: 'The id from search_articles or latest_articles.', minimum: 1)]
         int $id,
     ): TextContent {
-        $user = $this->user();
+        $user = $this->caller->user();
         $article = $this->articleRepository->findById($id);
         if (! $article instanceof Article) {
             throw new ToolCallException(\sprintf('There is no article with id %d.', $id));
         }
 
-        return $this->json(McpArticle::full(
+        return McpJson::text(McpArticle::full(
             $article,
             $this->readRepository->findByUserAndArticle($user, $article) instanceof UserArticleRead,
             $this->bookmarkRepository->findByUserAndArticle($user, $article) instanceof UserArticleBookmark,
         ));
-    }
-
-    private function user(): User
-    {
-        $user = $this->security->getUser();
-        if (! $user instanceof User) {
-            throw new ToolCallException('An API token is required.');
-        }
-
-        return $user;
     }
 
     private function category(string $slug): Category
@@ -153,10 +143,5 @@ final readonly class ArticleTools
     private function clamp(int $limit): int
     {
         return max(1, min(self::MAX_LIMIT, $limit));
-    }
-
-    private function json(mixed $data): TextContent
-    {
-        return new TextContent(json_encode($data, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES | \JSON_UNESCAPED_UNICODE | \JSON_INVALID_UTF8_SUBSTITUTE));
     }
 }

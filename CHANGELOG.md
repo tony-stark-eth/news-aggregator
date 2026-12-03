@@ -9,11 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Alert rule form: the server now refuses a minimum severity outside 1 to 10 and a cooldown under one minute (it only checked the name and the type before); an empty number field takes the default.
 - Chat (#339): answers are shown formatted instead of as raw Markdown (`ChatMarkdownRenderer`: CommonMark, raw HTML escaped, unsafe links dropped, images as links, links with `rel="noopener noreferrer"`); the stream's `done` event and `/chat/history/{id}` carry the HTML. The sources of an answer are kept in the assistant message's metadata (`ChatSources`), so a conversation reopened from History shows them again. The send button shows a right-pointing paper plane instead of a shape that read as a warning sign. The page script moved from the template to `assets/ts/chat.ts`.
 
 ### Added
 
 - MCP server for assistants (package 13 step 1): `/mcp` (streamable HTTP, `symfony/mcp-bundle` 0.15 with `nyholm/psr7`) behind the stateless firewall `mcp`, which signs in with the API tokens of the feeds (Bearer header only). Read tools in `App\Mcp\Tool\ArticleTools`: `search_articles` (the chat's hybrid search), `latest_articles` (category, unread only, bookmarked only) and `get_article` (text and the user's read and bookmark state); lists leave out muted articles. Articles as compact JSON (`App\Mcp\McpArticle`). README: "Assistants (MCP)" with the setup for Claude Code and Claude Desktop.
+- MCP write tools (package 13 step 2): `bookmark_article` (set or remove, idempotent) and `mark_read` (up to 50 ids) in `App\Mcp\Tool\ArticleStateTools`, `list_alert_rules` and `create_alert_rule` (keywords required, optional AI severity check) in `App\Mcp\Tool\AlertRuleTools`; they only touch the token user's own state. `App\Notification\ValueObject\AlertRuleInput` validates alert rules for the form and the tool alike.
 
 - Alert and digest feeds (package 11 step 4): `/feeds/alerts.atom` (the token user's alert matches, `AlertAtomFeedBuilder`) and `/feeds/digests.atom` (their digests with the Markdown as HTML content, `DigestAtomFeedBuilder`); `App\Shared\Feed\AtomDocument` writes all three Atom feeds. The alert rules and digest pages get the **Subscribe** menu (`api_token/_subscribe_menu.html.twig`), which issues an Atom-only token URL. `PITCH.md` lists outgoing feeds in the comparison. Package 11 is complete.
 

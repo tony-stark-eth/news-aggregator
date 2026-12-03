@@ -117,6 +117,39 @@ final class EditAlertRuleControllerTest extends WebTestCase
         self::assertResponseRedirects('/alerts/' . $ruleId . '/edit');
     }
 
+    public function testASeverityAboveTenIsRefusedAndNothingChanges(): void
+    {
+        $client = self::createClient();
+
+        $user = $this->getOrCreateUser();
+        $client->loginUser($user);
+
+        $ruleId = $this->createAlertRuleAndReturnId($user, 'Stays As It Is', AlertRuleType::Keyword);
+
+        $client->request('POST', '/alerts/' . $ruleId . '/edit', [
+            '_token' => $this->getCsrfToken($client, $ruleId),
+            'name' => 'Changed Name',
+            'type' => 'both',
+            'keywords' => 'foo',
+            'urgency' => 'medium',
+            'severity_threshold' => 11,
+            'cooldown_minutes' => 60,
+        ]);
+
+        self::assertResponseRedirects('/alerts/' . $ruleId . '/edit');
+
+        self::getContainer()->get('doctrine')->getManager()->clear();
+        $rule = $this->getAlertRuleRepository()->findById($ruleId);
+        self::assertNotNull($rule);
+        self::assertSame('Stays As It Is', $rule->getName());
+        self::assertSame(AlertRuleType::Keyword, $rule->getType());
+        self::assertSame(['test'], $rule->getKeywords());
+        self::assertSame(5, $rule->getSeverityThreshold());
+
+        $client->followRedirect();
+        self::assertSelectorTextContains('body', 'The minimum severity must be between 1 and 10.');
+    }
+
     public function testPostWithoutCsrfTokenIsRejected(): void
     {
         $client = self::createClient();
