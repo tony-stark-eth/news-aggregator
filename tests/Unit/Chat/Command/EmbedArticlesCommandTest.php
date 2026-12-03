@@ -9,6 +9,7 @@ use App\Chat\Command\EmbedArticlesCommand;
 use App\Chat\Message\GenerateEmbeddingMessage;
 use App\Chat\Service\EmbeddingBreakerInterface;
 use App\Chat\Service\EmbeddingServiceInterface;
+use App\Shared\AI\Platform\AiEndpoint;
 use App\Shared\AI\Service\ApiKeyAiAvailability;
 use App\Shared\Service\QueueDepthServiceInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -68,7 +69,7 @@ final class EmbedArticlesCommandTest extends TestCase
         $tester = $this->execute([]);
 
         self::assertSame([], $this->events);
-        self::assertStringContainsString('OPENROUTER_API_KEY is empty', $tester->getDisplay());
+        self::assertStringContainsString('No AI endpoint or no embedding model configured', $tester->getDisplay());
     }
 
     public function testLeavesOutArticlesQueuedWithinTheRetryTime(): void
@@ -202,7 +203,7 @@ final class EmbedArticlesCommandTest extends TestCase
             $breaker,
             $queueDepth,
             new MockClock(self::NOW),
-            new ApiKeyAiAvailability($this->apiKey),
+            new ApiKeyAiAvailability(new AiEndpoint(openRouterApiKey: $this->apiKey)),
         ));
         $tester->execute($input);
 

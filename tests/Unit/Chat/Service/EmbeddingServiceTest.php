@@ -7,6 +7,7 @@ namespace App\Tests\Unit\Chat\Service;
 use App\Chat\Service\EmbeddingBreaker;
 use App\Chat\Service\EmbeddingBreakerInterface;
 use App\Chat\Service\EmbeddingService;
+use App\Shared\AI\Platform\AiEndpoint;
 use App\Shared\AI\Service\ModelQualityTrackerInterface;
 use App\Shared\AI\ValueObject\ModelQualityCategory;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -78,6 +79,59 @@ final class EmbeddingServiceTest extends TestCase
         self::assertSame(['Authorization: Bearer test-api-key'], $options['normalized_headers']['authorization']);
     }
 
+    public function testAnOwnEndpointGetsItsEmbeddingModelWithoutTheOpenRouterKey(): void
+    {
+        $captured = [
+            'url' => '',
+            'headers' => [],
+            'body' => '',
+        ];
+        $httpClient = new MockHttpClient(
+            static function (string $method, string $url, array $options) use (&$captured): MockResponse {
+                /** @var list<string> $headers */
+                $headers = $options['headers'];
+                /** @var string $body */
+                $body = $options['body'];
+                $captured = [
+                    'url' => $url,
+                    'headers' => $headers,
+                    'body' => $body,
+                ];
+
+                return self::vectorResponse(array_fill(0, EmbeddingService::DIMENSIONS, 0.2));
+            },
+        );
+        $service = new EmbeddingService(
+            $httpClient,
+            $this->createStub(EmbeddingBreakerInterface::class),
+            $this->createStub(ModelQualityTrackerInterface::class),
+            $this->createStub(LoggerInterface::class),
+            new AiEndpoint(baseUrl: 'http://ollama:11434/v1', openRouterApiKey: 'sk-or-key', models: 'qwen3:8b', embeddingModel: 'own-embed'),
+        );
+
+        self::assertSame('own-embed', $service->getModel());
+        self::assertNotNull($service->embed('some text'));
+        self::assertSame('http://ollama:11434/v1/embeddings', $captured['url']);
+        self::assertSame([], array_values(array_filter($captured['headers'], static fn (string $h): bool => str_starts_with(strtolower($h), 'authorization'))));
+        self::assertStringContainsString('"model":"own-embed"', $captured['body']);
+    }
+
+    public function testAnOwnEndpointWithoutAnEmbeddingModelSendsNothing(): void
+    {
+        $httpClient = new MockHttpClient();
+        $service = new EmbeddingService(
+            $httpClient,
+            $this->createStub(EmbeddingBreakerInterface::class),
+            $this->createStub(ModelQualityTrackerInterface::class),
+            $this->createStub(LoggerInterface::class),
+            new AiEndpoint(baseUrl: 'http://ollama:11434', models: 'qwen3:8b', openRouterEmbeddingModel: 'nvidia/embed:free'),
+        );
+
+        self::assertSame('', $service->getModel());
+        self::assertNull($service->embed('some text'));
+        self::assertSame(0, $httpClient->getRequestsCount());
+    }
+
     public function testEmbedReturnsNullWhenNoApiKey(): void
     {
         $httpClient = new MockHttpClient();
@@ -86,9 +140,9 @@ final class EmbeddingServiceTest extends TestCase
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('debug')
-            ->with('Embedding skipped: no OpenRouter API key configured');
+            ->with('Embedding skipped: no AI endpoint or no embedding model configured');
 
-        $service = new EmbeddingService($httpClient, $breaker, $this->createStub(ModelQualityTrackerInterface::class), $logger, self::MODEL);
+        $service = new EmbeddingService($httpClient, $breaker, $this->createStub(ModelQualityTrackerInterface::class), $logger, new AiEndpoint(openRouterEmbeddingModel: self::MODEL));
 
         self::assertNull($service->embed('some text'));
         self::assertSame(0, $httpClient->getRequestsCount());
@@ -317,8 +371,7 @@ final class EmbeddingServiceTest extends TestCase
             $breaker ?? $this->createStub(EmbeddingBreakerInterface::class),
             $tracker ?? $this->createStub(ModelQualityTrackerInterface::class),
             $logger ?? $this->createStub(LoggerInterface::class),
-            self::MODEL,
-            'test-api-key',
+            new AiEndpoint(openRouterApiKey: 'test-api-key', openRouterEmbeddingModel: self::MODEL),
         );
     }
 }

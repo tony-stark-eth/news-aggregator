@@ -4,16 +4,15 @@ declare(strict_types=1);
 
 namespace App\Chat\Service;
 
+use App\Shared\AI\Platform\AiEndpoint;
 use App\Shared\AI\Service\ModelDiscoveryServiceInterface;
 use App\Shared\AI\ValueObject\ModelId;
 
 final readonly class ChatModelResolver implements ChatModelResolverInterface
 {
-    private const string FALLBACK_MODEL = 'openrouter/free';
-
     public function __construct(
         private ModelDiscoveryServiceInterface $modelDiscovery,
-        private string $paidFallbackModel = '',
+        private AiEndpoint $endpoint = new AiEndpoint(),
     ) {
     }
 
@@ -21,7 +20,7 @@ final readonly class ChatModelResolver implements ChatModelResolverInterface
     {
         $chain = $this->resolveModelChain();
 
-        return $chain[0] ?? self::FALLBACK_MODEL;
+        return $chain[0] ?? $this->endpoint->primaryModel();
     }
 
     /**
@@ -38,12 +37,13 @@ final readonly class ChatModelResolver implements ChatModelResolverInterface
         );
 
         if ($modelIds === []) {
-            $modelIds = [self::FALLBACK_MODEL];
+            $modelIds = [$this->endpoint->primaryModel()];
         }
 
-        // Append paid fallback as last resort
-        if ($this->paidFallbackModel !== '') {
-            $modelIds[] = $this->paidFallbackModel;
+        // Append paid fallback as last resort (OpenRouter only)
+        $paidFallbackModel = $this->endpoint->paidFallbackModel();
+        if ($paidFallbackModel !== '') {
+            $modelIds[] = $paidFallbackModel;
         }
 
         return $modelIds;

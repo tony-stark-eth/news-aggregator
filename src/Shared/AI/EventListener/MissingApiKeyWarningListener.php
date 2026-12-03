@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Shared\AI\EventListener;
 
+use App\Shared\AI\Platform\AiEndpoint;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\Messenger\Event\WorkerStartedEvent;
@@ -19,14 +20,14 @@ final readonly class MissingApiKeyWarningListener
 
     public function __construct(
         private LoggerInterface $logger,
-        private string $openRouterApiKey,
+        private AiEndpoint $endpoint,
     ) {
     }
 
     #[AsEventListener]
     public function onWorkerStarted(WorkerStartedEvent $event): void
     {
-        if ($this->openRouterApiKey !== '') {
+        if ($this->endpoint->isConfigured()) {
             return;
         }
 
@@ -35,8 +36,8 @@ final readonly class MissingApiKeyWarningListener
             return;
         }
 
-        $this->logger->warning(
-            'OPENROUTER_API_KEY is empty: articles are enriched by rules only, no embeddings are generated. Set the key in .env.local (development) or in the container environment (production).',
-        );
+        $this->logger->warning($this->endpoint->isOwn()
+            ? 'AI_BASE_URL is set but AI_MODELS is empty: articles are enriched by rules only. Name at least one model of the endpoint in AI_MODELS.'
+            : 'OPENROUTER_API_KEY is empty: articles are enriched by rules only, no embeddings are generated. Set the key in .env.local (development) or in the container environment (production).');
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Shared\Controller;
 
+use App\Shared\AI\Platform\AiEndpoint;
 use App\Shared\AI\Service\ModelDiscoveryServiceInterface;
 use App\Shared\AI\Service\ModelQualityTrackerInterface;
 use App\Shared\AI\ValueObject\ModelQualityCategory;
@@ -13,14 +14,12 @@ use Symfony\Component\Routing\Attribute\Route;
 
 final readonly class AiStatsController
 {
-    private const string PRIMARY_MODEL = 'openrouter/free';
-
     public function __construct(
         private ControllerHelper $controller,
         private ModelQualityTrackerInterface $qualityTracker,
         private ModelDiscoveryServiceInterface $modelDiscovery,
+        private AiEndpoint $endpoint,
         private string $blockedModels = '',
-        private string $paidFallbackModel = '',
     ) {
     }
 
@@ -36,9 +35,9 @@ final readonly class AiStatsController
             'chatStats' => $this->qualityTracker->getStatsByCategory(ModelQualityCategory::Chat),
             'embeddingStats' => $this->qualityTracker->getStatsByCategory(ModelQualityCategory::Embedding),
             'freeModels' => $this->modelDiscovery->discoverFreeModels(),
-            'primaryModel' => self::PRIMARY_MODEL,
+            'primaryModel' => $this->endpoint->primaryModel(),
             'blockedModels' => $blockedList,
-            'paidFallbackModel' => $this->paidFallbackModel,
+            'paidFallbackModel' => $this->endpoint->paidFallbackModel(),
         ]);
     }
 }

@@ -62,8 +62,8 @@ final class EmbedArticlesCommand extends Command
         $model = $this->embeddingService->getModel();
         $dryRun = $input->getOption('dry-run') === true;
 
-        if (! $this->aiAvailability->isAvailable()) {
-            $io->note('OPENROUTER_API_KEY is empty; no embedding jobs dispatched.');
+        if (! $this->aiAvailability->isAvailable() || $model === '') {
+            $io->note('No AI endpoint or no embedding model configured; no embedding jobs dispatched.');
 
             return Command::SUCCESS;
         }

@@ -130,6 +130,10 @@ Copy `.env.example` to `.env.local` and adjust:
 | `OPENROUTER_PAID_FALLBACK_MODEL` | Paid model added to end of failover chain | `google/gemini-2.5-flash-lite` |
 | `OPENROUTER_BLOCKED_MODELS` | Comma-separated blocked model IDs | (empty) |
 | `OPENROUTER_EMBEDDING_MODEL` | Embedding model for semantic search (must return 2048 dimensions; changing it requires `app:embed-articles`) | `nvidia/nemotron-3.5-embed-1b:free` |
+| `AI_BASE_URL` | Own OpenAI-compatible endpoint instead of OpenRouter (see [Own model](#own-model)) | `http://ollama:11434` |
+| `AI_API_KEY` | Key of the own endpoint, if it needs one (the OpenRouter key is never sent there) | (empty) |
+| `AI_MODELS` | Comma-separated chat models of the own endpoint, the first one is tried first | `qwen3:8b,llama3.2` |
+| `AI_EMBEDDING_MODEL` | Embedding model of the own endpoint (2048 dimensions); empty: keyword search only | (empty) |
 | `NOTIFIER_CHATTER_DSN` | Notification transport DSN | see below |
 | `FETCH_DEFAULT_INTERVAL_MINUTES` | How often to fetch feeds | `60` |
 | `DISPLAY_LANGUAGES` | Comma-separated display languages | `en` |
@@ -267,6 +271,23 @@ AI features use [OpenRouter](https://openrouter.ai) free models via `symfony/ai-
 - **Keyword-first alerts**: For `both`-type rules, AI is only invoked on keyword matches — typically 10-20 AI calls per day.
 - **Blocked models**: Set `OPENROUTER_BLOCKED_MODELS=model-id-1,model-id-2` to permanently skip unreliable models.
 - **Stats**: Run `make sf c="app:ai-stats"` to see model quality metrics.
+
+### Own model
+
+Set `AI_BASE_URL` to run enrichment, chat, alerts and digests on your own OpenAI-compatible server (Ollama, LM Studio, vLLM, llama.cpp) instead of OpenRouter:
+
+```dotenv
+AI_BASE_URL=http://ollama:11434
+AI_MODELS=qwen3:8b,llama3.2
+# optional: AI_API_KEY=..., AI_EMBEDDING_MODEL=...
+```
+
+- The app calls `<AI_BASE_URL>/v1/chat/completions` (a trailing `/v1` in the URL is fine). `AI_MODELS` is the failover chain: the first model answers, the next ones take over on errors. Without a model the app stays rule-based.
+- The OpenRouter key, the free-model list, model discovery and `OPENROUTER_PAID_FALLBACK_MODEL` are not used; only `AI_API_KEY` is sent, and only to the own endpoint.
+- Embeddings use `AI_EMBEDDING_MODEL` at `<AI_BASE_URL>/v1/embeddings`. It must return 2048 dimensions (the `article.embedding` column); without it semantic search is off and the keyword search still works.
+- **Settings → AI & privacy** shows the endpoint host and the models.
+
+![Own endpoint on the settings page](docs/screenshots/settings-own-endpoint.png)
 
 ### AI enrichment pipeline
 
