@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Shared\Command;
 
+use App\Shared\AI\Repository\ModelCallRepositoryInterface;
 use App\Shared\Service\ExpiredArticleRemoverInterface;
 use App\Shared\Service\SettingsServiceInterface;
 use Doctrine\DBAL\Connection;
@@ -25,6 +26,7 @@ final class CleanupCommand extends Command
         private readonly ClockInterface $clock,
         private readonly SettingsServiceInterface $settingsService,
         private readonly ExpiredArticleRemoverInterface $expiredArticleRemover,
+        private readonly ModelCallRepositoryInterface $modelCallRepository,
     ) {
         parent::__construct();
     }
@@ -61,6 +63,9 @@ final class CleanupCommand extends Command
             ],
         );
         $io->info(sprintf('Deleted %d old digest logs.', (int) $digestLogDeleted));
+
+        $modelCallsDeleted = $this->modelCallRepository->deleteBefore($logCutoff);
+        $io->info(sprintf('Deleted %d old AI call records.', $modelCallsDeleted));
 
         $io->success(sprintf(
             'Cleanup complete. Retention: %d days articles, %d days logs.',

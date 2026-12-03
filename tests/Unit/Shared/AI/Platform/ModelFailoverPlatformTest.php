@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Shared\AI\Platform;
 
+use App\Shared\AI\Platform\ModelCooldownInterface;
 use App\Shared\AI\Platform\ModelFailoverPlatform;
+use App\Shared\AI\Service\ModelCallRecorderInterface;
 use App\Shared\Service\QueueDepthServiceInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -16,6 +18,7 @@ use Symfony\AI\Platform\PlatformInterface;
 use Symfony\AI\Platform\Result\ToolCall;
 use Symfony\AI\Platform\Result\ToolCallResult;
 use Symfony\AI\Platform\Test\MockPlatformFactory;
+use Symfony\Component\Clock\MockClock;
 
 #[CoversClass(ModelFailoverPlatform::class)]
 final class ModelFailoverPlatformTest extends TestCase
@@ -46,6 +49,45 @@ final class ModelFailoverPlatformTest extends TestCase
         $result = $platform->invoke('openrouter/free', 'test prompt');
 
         self::assertSame('paid response', $result->asText());
+    }
+
+    public function testEachCallIsRecordedWithItsDuration(): void
+    {
+        $clock = new MockClock('2026-12-03 10:00:00');
+        $innerPlatform = new ScriptedPlatform([
+            'free/slow' => new \RuntimeException('timeout'),
+            'free/fast' => 'answer',
+        ], $clock, [
+            'free/slow' => 2.5,
+            'free/fast' => 0.4,
+        ]);
+
+        $recorded = [];
+        $recorder = $this->createMock(ModelCallRecorderInterface::class);
+        $recorder->expects(self::exactly(2))->method('record')
+            ->willReturnCallback(static function (string $model, int $durationMs, bool $succeeded) use (&$recorded): void {
+                $recorded[] = [$model, $durationMs, $succeeded];
+            });
+
+        $platform = new ModelFailoverPlatform($innerPlatform, ['free/fast'], callRecorder: $recorder, clock: $clock);
+
+        self::assertSame('answer', $platform->invoke('free/slow', 'prompt')->asText());
+        self::assertSame([['free/slow', 2500, false], ['free/fast', 400, true]], $recorded);
+    }
+
+    public function testACallSkippedForACooldownIsNotRecorded(): void
+    {
+        $cooldown = $this->createStub(ModelCooldownInterface::class);
+        $cooldown->method('isCoolingDown')->willReturnCallback(static fn (string $key): bool => $key === 'free/cold');
+        $innerPlatform = $this->createStub(PlatformInterface::class);
+        $innerPlatform->method('invoke')->willReturn(MockPlatformFactory::createPlatform('answer')->invoke('free/warm', 'test'));
+
+        $recorder = $this->createMock(ModelCallRecorderInterface::class);
+        $recorder->expects(self::once())->method('record')->with('free/warm', 0, true);
+
+        $platform = new ModelFailoverPlatform($innerPlatform, ['free/warm'], cooldown: $cooldown, callRecorder: $recorder, clock: new MockClock());
+
+        self::assertSame('answer', $platform->invoke('free/cold', 'prompt')->asText());
     }
 
     public function testAModelObjectContributesItsNameToTheChain(): void

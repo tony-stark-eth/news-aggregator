@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Article\ValueObject;
 
+use App\Shared\Util\Percentile;
 use App\Shared\ValueObject\EnrichmentMethod;
 
 /**
@@ -40,27 +41,11 @@ final readonly class EnrichmentThroughput
         }
         sort($waits);
 
-        return new self($hours, $total, \count($waits), self::percentile($waits, 50), self::percentile($waits, 90));
+        return new self($hours, $total, \count($waits), Percentile::nearestRank($waits, 50), Percentile::nearestRank($waits, 90));
     }
 
     public function perHour(): float
     {
         return round($this->total / $this->hours, 1);
-    }
-
-    /**
-     * Nearest-rank percentile of sorted values.
-     *
-     * @param list<int> $sorted
-     */
-    private static function percentile(array $sorted, int $percent): ?int
-    {
-        if ($sorted === []) {
-            return null;
-        }
-
-        $rank = (int) ceil($percent / 100 * \count($sorted));
-
-        return $sorted[max(1, $rank) - 1];
     }
 }

@@ -9,6 +9,7 @@ use Symfony\AI\Platform\ModelCatalog\ModelCatalogInterface;
 use Symfony\AI\Platform\PlatformInterface;
 use Symfony\AI\Platform\Result\DeferredResult;
 use Symfony\AI\Platform\Test\MockPlatformFactory;
+use Symfony\Component\Clock\MockClock;
 
 /**
  * Answers each model with its scripted text or throws its scripted exception, and records the models asked.
@@ -22,9 +23,12 @@ final class ScriptedPlatform implements PlatformInterface
 
     /**
      * @param array<string, string|\RuntimeException> $script
+     * @param array<string, float> $delays seconds the clock advances before a model answers
      */
     public function __construct(
         private readonly array $script,
+        private readonly ?MockClock $clock = null,
+        private readonly array $delays = [],
     ) {
     }
 
@@ -36,6 +40,7 @@ final class ScriptedPlatform implements PlatformInterface
         $name = $model instanceof Model ? $model->getName() : $model;
         $this->invoked[] = $name;
         $answer = $this->script[$name] ?? throw new \LogicException(\sprintf('Model %s was not expected', $name));
+        $this->clock?->sleep($this->delays[$name] ?? 0);
         if ($answer instanceof \RuntimeException) {
             throw $answer;
         }

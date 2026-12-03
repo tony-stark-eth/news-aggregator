@@ -271,6 +271,10 @@ AI features use [OpenRouter](https://openrouter.ai) free models via `symfony/ai-
 - **Keyword-first alerts**: For `both`-type rules, AI is only invoked on keyword matches — typically 10-20 AI calls per day.
 - **Blocked models**: Set `OPENROUTER_BLOCKED_MODELS=model-id-1,model-id-2` to permanently skip unreliable models.
 - **Stats**: Run `make sf c="app:ai-stats"` to see model quality metrics.
+- **Call durations**: **/stats/ai** lists every model of the failover chain with its calls, failures, and the median and 90th-percentile duration of the last 24 hours. `app:cleanup` deletes the records after the log retention.
+
+![Call durations on /stats/ai](docs/screenshots/ai-stats-call-durations.png)
+
 
 ### Own model
 

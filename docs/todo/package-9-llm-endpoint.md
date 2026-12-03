@@ -73,10 +73,14 @@ Moved to step 5: the duration of each AI call per model.
 - Not done: the size as an env variable with a command that alters the column. A Docker user cannot change the
   constant today; worth it only if someone runs a model with another size.
 
-## Step 5: call durations per model
+## Step 5: call durations per model (done)
 
-- Record how long each AI call takes, per model and category, and show it on `/stats/ai`. Enrichment, chat and
-  embeddings record quality in seven places; the failover platform is the one place that sees every completion call.
+- `ModelFailoverPlatform` times each call (`ModelCallRecorder`, table `model_call`, one row per call: model, duration,
+  answered or not) and records the model that actually answered (OpenRouter resolves `openrouter/free`). `/stats/ai`
+  shows calls, failures, median and 90th percentile per model over the last 24 hours; `app:cleanup` deletes rows
+  older than the log retention.
+- Not covered: chat (`ArticleChatService`, `StreamingChatService`) and embeddings call `ai.platform.app` or the
+  HTTP client directly, not the failover chain. Chat streams, so its duration would be the time to the first token.
 
 ## Open questions (no owner decision needed now)
 

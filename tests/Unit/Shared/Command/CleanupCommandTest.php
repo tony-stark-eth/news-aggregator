@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Shared\Command;
 
+use App\Shared\AI\Repository\ModelCallRepositoryInterface;
 use App\Shared\Command\CleanupCommand;
 use App\Shared\Service\ExpiredArticleRemoverInterface;
 use App\Shared\Service\SettingsServiceInterface;
@@ -22,11 +23,14 @@ final class CleanupCommandTest extends TestCase
 
     private MockClock $clock;
 
+    private ModelCallRepositoryInterface $modelCallRepository;
+
     protected function setUp(): void
     {
         $this->connection = $this->createStub(Connection::class);
         $this->expiredArticleRemover = $this->createStub(ExpiredArticleRemoverInterface::class);
         $this->clock = new MockClock('2026-04-04 12:00:00');
+        $this->modelCallRepository = $this->createStub(ModelCallRepositoryInterface::class);
     }
 
     public function testReportsRetentionAndSucceeds(): void
@@ -53,6 +57,22 @@ final class CleanupCommandTest extends TestCase
         $tester = $this->execute(90, 30);
 
         self::assertStringContainsString('Deleted 12 old articles', $tester->getDisplay());
+    }
+
+    public function testDeletesAiCallRecordsOlderThanTheLogRetention(): void
+    {
+        $repository = $this->createMock(ModelCallRepositoryInterface::class);
+        $repository->expects(self::once())
+            ->method('deleteBefore')
+            ->with(self::callback(
+                static fn (\DateTimeImmutable $cutoff): bool => $cutoff->format('Y-m-d H:i:s') === '2026-03-05 12:00:00',
+            ))
+            ->willReturn(7);
+        $this->modelCallRepository = $repository;
+
+        $tester = $this->execute(90, 30);
+
+        self::assertStringContainsString('Deleted 7 old AI call records', $tester->getDisplay());
     }
 
     public function testDeletesLogsOlderThanTheLogRetention(): void
@@ -93,6 +113,7 @@ final class CleanupCommandTest extends TestCase
             $this->clock,
             $settings,
             $this->expiredArticleRemover,
+            $this->modelCallRepository,
         ));
         $tester->execute([]);
 

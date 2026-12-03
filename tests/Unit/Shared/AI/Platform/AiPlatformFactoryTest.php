@@ -7,6 +7,7 @@ namespace App\Tests\Unit\Shared\AI\Platform;
 use App\Shared\AI\Platform\AiEndpoint;
 use App\Shared\AI\Platform\AiPlatformFactory;
 use App\Shared\AI\Platform\ModelCooldownInterface;
+use App\Shared\AI\Service\ModelCallRecorderInterface;
 use App\Shared\Service\QueueDepthServiceInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -14,6 +15,7 @@ use Psr\Log\NullLogger;
 use Symfony\AI\Platform\Message\Message;
 use Symfony\AI\Platform\Message\MessageBag;
 use Symfony\AI\Platform\PlatformInterface;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
@@ -23,6 +25,11 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 #[CoversClass(AiPlatformFactory::class)]
 final class AiPlatformFactoryTest extends TestCase
 {
+    /**
+     * @var list<array{string, bool}>
+     */
+    private array $calls = [];
+
     /**
      * @var list<array{url: string, model: string, authorization: ?string}>
      */
@@ -65,6 +72,7 @@ final class AiPlatformFactoryTest extends TestCase
                 'authorization' => null,
             ],
         ], $this->requests, 'The requested OpenRouter model, the OpenRouter key and the paid fallback stay out');
+        self::assertSame([['first-model', false], ['second-model', true]], $this->calls);
     }
 
     public function testTheOwnEndpointGetsItsOwnKey(): void
@@ -146,7 +154,19 @@ final class AiPlatformFactoryTest extends TestCase
             20,
             50,
             $this->createStub(ModelCooldownInterface::class),
+            $this->callRecorder(),
+            new MockClock(),
         );
+    }
+
+    private function callRecorder(): ModelCallRecorderInterface
+    {
+        $recorder = $this->createStub(ModelCallRecorderInterface::class);
+        $recorder->method('record')->willReturnCallback(function (string $model, int $durationMs, bool $succeeded): void {
+            $this->calls[] = [$model, $succeeded];
+        });
+
+        return $recorder;
     }
 
     private function completion(string $model, string $text): MockResponse

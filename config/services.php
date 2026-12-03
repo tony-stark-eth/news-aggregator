@@ -52,6 +52,7 @@ use App\Shared\AI\Platform\AiPlatformFactory;
 use App\Shared\AI\Platform\ModelCooldownInterface;
 use App\Shared\AI\Platform\ModelFailoverPlatform;
 use App\Shared\AI\Service\ConfiguredModelDiscovery;
+use App\Shared\AI\Service\ModelCallRecorderInterface;
 use App\Shared\AI\Service\ModelDiscoveryService;
 use App\Shared\AI\Service\ModelDiscoveryServiceInterface;
 use App\Shared\Controller\AiStatsController;
@@ -65,6 +66,7 @@ use App\Shared\Service\SettingsService;
 use App\Shared\Service\SettingsServiceInterface;
 use App\Source\Command\SeedDataCommand;
 use App\User\Command\CreateAdminCommand;
+use Psr\Clock\ClockInterface;
 use Symfony\AI\Agent\Toolbox\Toolbox;
 use Symfony\AI\Platform\Bridge\Generic\CompletionsModel;
 use Symfony\AI\Platform\Bridge\OpenRouter\ModelCatalog;
@@ -172,7 +174,9 @@ return static function (ContainerConfigurator $container): void {
         ->arg('$queueDepthService', service(QueueDepthServiceInterface::class))
         ->arg('$queueAccelerateThreshold', '%env(int:QUEUE_ACCELERATE_THRESHOLD)%')
         ->arg('$queueSkipFreeThreshold', '%env(int:QUEUE_SKIP_FREE_THRESHOLD)%')
-        ->arg('$cooldown', service(ModelCooldownInterface::class));
+        ->arg('$cooldown', service(ModelCooldownInterface::class))
+        ->arg('$callRecorder', service(ModelCallRecorderInterface::class))
+        ->arg('$clock', service(ClockInterface::class));
 
     // On an own endpoint the chat models are configured, not discovered
     $services->alias(ModelDiscoveryServiceInterface::class, ModelDiscoveryService::class);

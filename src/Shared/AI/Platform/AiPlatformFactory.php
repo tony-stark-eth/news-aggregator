@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Shared\AI\Platform;
 
+use App\Shared\AI\Service\ModelCallRecorderInterface;
 use App\Shared\Service\QueueDepthServiceInterface;
+use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\AI\Platform\Bridge\Generic\Factory as GenericFactory;
 use Symfony\AI\Platform\PlatformInterface;
@@ -53,6 +55,8 @@ final readonly class AiPlatformFactory
         int $queueAccelerateThreshold,
         int $queueSkipFreeThreshold,
         ModelCooldownInterface $cooldown,
+        ModelCallRecorderInterface $callRecorder,
+        ClockInterface $clock,
     ): ModelFailoverPlatform {
         return new ModelFailoverPlatform(
             $innerPlatform,
@@ -64,6 +68,8 @@ final readonly class AiPlatformFactory
             $queueSkipFreeThreshold,
             $cooldown,
             $this->endpoint->isOwn() ? $this->endpoint->primaryModel() : '',
+            $callRecorder,
+            $clock,
         );
     }
 }
