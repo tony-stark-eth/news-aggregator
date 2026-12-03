@@ -27,6 +27,20 @@ use Symfony\AI\Platform\Result\DeferredResult;
 final readonly class ModelFailoverPlatform implements PlatformInterface
 {
     /**
+     * Cooldown key of the account's free-model quota
+     */
+    public const string FREE_TIER = 'openrouter:free-tier';
+
+    public const int DEFAULT_COOLDOWN_SECONDS = 60;
+
+    /**
+     * The daily quota resets once a day; probing it hourly costs one request an hour
+     */
+    public const int DAILY_QUOTA_COOLDOWN_SECONDS = 3600;
+
+    public const int MAX_COOLDOWN_SECONDS = 86400;
+
+    /**
      * @var list<string>
      */
     private array $fallbackModels;
@@ -36,6 +50,7 @@ final readonly class ModelFailoverPlatform implements PlatformInterface
      * @param string $paidFallbackModel Optional paid model appended after free models (from OPENROUTER_PAID_FALLBACK_MODEL env var)
      * @param int $queueAccelerateThreshold Above this depth, try primary free model only then skip to paid
      * @param int $queueSkipFreeThreshold Above this depth, skip free models entirely and use paid directly
+     * @param ?ModelCooldownInterface $cooldown Skips rate-limited models across requests and processes
      */
     public function __construct(
         private PlatformInterface $innerPlatform,
@@ -45,6 +60,7 @@ final readonly class ModelFailoverPlatform implements PlatformInterface
         private ?QueueDepthServiceInterface $queueDepthService = null,
         private int $queueAccelerateThreshold = 20,
         private int $queueSkipFreeThreshold = 50,
+        private ?ModelCooldownInterface $cooldown = null,
     ) {
         if ($this->paidFallbackModel !== '') {
             $fallbackModels[] = $this->paidFallbackModel;
@@ -56,9 +72,18 @@ final readonly class ModelFailoverPlatform implements PlatformInterface
     {
         // The chain is a list of model names, so a Model object contributes its name
         $modelsToTry = $this->resolveModelChain($model instanceof Model ? $model->getName() : $model);
-        $lastException = new \RuntimeException('All models in failover chain exhausted');
+        $lastException = new RateLimitExceededException(null, 'Every model of the failover chain is cooling down after a rate limit.');
+        $freeTierLimited = false;
 
         foreach ($modelsToTry as $candidateModel) {
+            if ($this->isCoolingDown($candidateModel, $freeTierLimited)) {
+                $this->logger->debug('Model {model} skipped: cooling down after a rate limit', [
+                    'model' => $candidateModel,
+                ]);
+
+                continue;
+            }
+
             try {
                 $result = $this->innerPlatform->invoke($candidateModel, $input, $options);
                 // Force eager evaluation — DeferredResult throws when the result is read, not on invoke().
@@ -72,15 +97,7 @@ final readonly class ModelFailoverPlatform implements PlatformInterface
                 return $result;
             } catch (\Throwable $e) {
                 $lastException = $e;
-                $this->logger->info('Model {model} failed, trying next: {error}', [
-                    'model' => $candidateModel,
-                    'error' => $e->getMessage(),
-                ]);
-
-                // Rate limiting affects the entire provider — don't waste time trying other models
-                if ($e instanceof RateLimitExceededException) {
-                    break;
-                }
+                $freeTierLimited = $this->recordFailure($candidateModel, $e) || $freeTierLimited;
             }
         }
 
@@ -90,6 +107,77 @@ final readonly class ModelFailoverPlatform implements PlatformInterface
     public function getModelCatalog(): ModelCatalogInterface
     {
         return $this->innerPlatform->getModelCatalog();
+    }
+
+    /**
+     * @return bool whether the failure limits the whole free tier
+     */
+    private function recordFailure(string $model, \Throwable $e): bool
+    {
+        $this->logger->info('Model {model} failed, trying next: {error}', [
+            'model' => $model,
+            'error' => $e->getMessage(),
+        ]);
+
+        return $e instanceof RateLimitExceededException && $this->recordRateLimit($model, $e);
+    }
+
+    /**
+     * A free model is skipped while it, or the whole free tier of the account, cools down.
+     */
+    private function isCoolingDown(string $model, bool $freeTierLimited): bool
+    {
+        if ($this->isFreeModel($model) && ($freeTierLimited || ($this->cooldown?->isCoolingDown(self::FREE_TIER) ?? false))) {
+            return true;
+        }
+
+        return $this->cooldown?->isCoolingDown($model) ?? false;
+    }
+
+    /**
+     * OpenRouter answers 429 for two reasons. The account's free-model quota ("free-models-per-min",
+     * "free-models-per-day") covers every free model but no paid one, so the rest of the free chain is skipped
+     * and the paid fallback is still tried. Any other 429 (a provider rate-limiting one model upstream) covers
+     * only that model, so the chain goes on with the next one.
+     *
+     * @return bool whether the free tier as a whole is limited
+     */
+    private function recordRateLimit(string $model, RateLimitExceededException $e): bool
+    {
+        $message = $e->getMessage();
+        if (str_contains($message, 'free-models-per-')) {
+            $seconds = $this->cooldownSeconds($e, str_contains($message, 'free-models-per-day') ? self::DAILY_QUOTA_COOLDOWN_SECONDS : self::DEFAULT_COOLDOWN_SECONDS);
+            $this->cooldown?->coolDown(self::FREE_TIER, $seconds);
+            $this->logger->warning('Free model quota of the account reached, free models skipped for {seconds} s', [
+                'seconds' => $seconds,
+            ]);
+
+            return true;
+        }
+
+        $this->cooldown?->coolDown($model, $this->cooldownSeconds($e, self::DEFAULT_COOLDOWN_SECONDS));
+
+        return false;
+    }
+
+    /**
+     * @param positive-int $default
+     *
+     * @return positive-int
+     */
+    private function cooldownSeconds(RateLimitExceededException $e, int $default): int
+    {
+        $retryAfter = $e->getRetryAfter();
+        if ($retryAfter === null || $retryAfter < 1) {
+            return $default;
+        }
+
+        return min($retryAfter, self::MAX_COOLDOWN_SECONDS);
+    }
+
+    private function isFreeModel(string $model): bool
+    {
+        return $model === 'openrouter/free' || str_ends_with($model, ':free');
     }
 
     /**

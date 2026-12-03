@@ -115,23 +115,158 @@ final class ModelFailoverPlatformTest extends TestCase
         self::assertSame('free response', $result->asText());
     }
 
-    public function testRateLimitExceptionBreaksChainIncludingPaidFallback(): void
+    public function testFreeTierQuotaSkipsTheOtherFreeModelsButTriesThePaidOne(): void
     {
-        $innerPlatform = $this->createMock(PlatformInterface::class);
-        $innerPlatform->expects(self::once())->method('invoke')
-            ->willThrowException(new RateLimitExceededException());
+        $inner = new ScriptedPlatform([
+            'openrouter/free' => new RateLimitExceededException(null, 'Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model requests per day'),
+            'paid/model' => 'paid response',
+        ]);
+        $cooldown = new FakeModelCooldown();
+        $platform = new ModelFailoverPlatform($inner, ['free/model-a:free', 'free/model-b:free'], 'paid/model', cooldown: $cooldown);
 
-        $logger = $this->createStub(LoggerInterface::class);
+        self::assertSame('paid response', $platform->invoke('openrouter/free', 'test prompt')->asText());
+        self::assertSame(['openrouter/free', 'paid/model'], $inner->invoked());
+        self::assertSame([
+            ModelFailoverPlatform::FREE_TIER => ModelFailoverPlatform::DAILY_QUOTA_COOLDOWN_SECONDS,
+        ], $cooldown->cooledDown());
+    }
 
-        $platform = new ModelFailoverPlatform(
-            $innerPlatform,
-            ['free/model-a', 'free/model-b'],
-            'paid/model',
-            $logger,
+    public function testFreeTierQuotaWithoutPaidModelFailsWithTheRateLimit(): void
+    {
+        $inner = new ScriptedPlatform([
+            'openrouter/free' => new RateLimitExceededException(null, 'Rate limit exceeded: free-models-per-min.'),
+        ]);
+        $cooldown = new FakeModelCooldown();
+        $platform = new ModelFailoverPlatform($inner, ['free/model-a:free'], cooldown: $cooldown);
+
+        self::assertStringContainsString('free-models-per-min', $this->rateLimitOf($platform, 'openrouter/free')->getMessage());
+        self::assertSame(['openrouter/free'], $inner->invoked());
+        self::assertSame([
+            ModelFailoverPlatform::FREE_TIER => ModelFailoverPlatform::DEFAULT_COOLDOWN_SECONDS,
+        ], $cooldown->cooledDown());
+    }
+
+    public function testFreeTierQuotaWorksWithinOneCallWithoutACooldownStore(): void
+    {
+        $inner = new ScriptedPlatform([
+            'openrouter/free' => new RateLimitExceededException(null, 'Rate limit exceeded: free-models-per-min.'),
+            'paid/model' => 'paid response',
+        ]);
+        $platform = new ModelFailoverPlatform($inner, ['free/model-a:free'], 'paid/model');
+
+        self::assertSame('paid response', $platform->invoke('openrouter/free', 'test prompt')->asText());
+        self::assertSame(['openrouter/free', 'paid/model'], $inner->invoked());
+    }
+
+    public function testAModelRateLimitedUpstreamCoolsDownAloneAndTheChainGoesOn(): void
+    {
+        $inner = new ScriptedPlatform([
+            'free/model-a:free' => new RateLimitExceededException(30, 'free/model-a:free is temporarily rate-limited upstream.'),
+            'free/model-b:free' => 'model b',
+        ]);
+        $cooldown = new FakeModelCooldown();
+        $platform = new ModelFailoverPlatform($inner, ['free/model-b:free'], cooldown: $cooldown);
+
+        self::assertSame('model b', $platform->invoke('free/model-a:free', 'test prompt')->asText());
+        self::assertSame([
+            'free/model-a:free' => 30,
+        ], $cooldown->cooledDown());
+    }
+
+    public function testRetryAfterIsCappedAtOneDay(): void
+    {
+        $inner = new ScriptedPlatform([
+            'vendor/model' => new RateLimitExceededException(200000, 'upstream'),
+        ]);
+        $cooldown = new FakeModelCooldown();
+
+        self::assertStringContainsString('upstream', $this->rateLimitOf(new ModelFailoverPlatform($inner, cooldown: $cooldown), 'vendor/model')->getMessage());
+
+        self::assertSame([
+            'vendor/model' => ModelFailoverPlatform::MAX_COOLDOWN_SECONDS,
+        ], $cooldown->cooledDown());
+    }
+
+    public function testAModelCoolingDownIsNotRequested(): void
+    {
+        $inner = new ScriptedPlatform([
+            'free/model-b:free' => 'model b',
+        ]);
+        $platform = new ModelFailoverPlatform($inner, ['free/model-b:free'], cooldown: new FakeModelCooldown(['free/model-a:free']));
+
+        self::assertSame('model b', $platform->invoke('free/model-a:free', 'test prompt')->asText());
+        self::assertSame(['free/model-b:free'], $inner->invoked());
+    }
+
+    public function testACoolingFreeTierSkipsEveryFreeModelButNotThePaidOne(): void
+    {
+        $inner = new ScriptedPlatform([
+            'paid/model' => 'paid response',
+        ]);
+        $cooldown = new FakeModelCooldown([ModelFailoverPlatform::FREE_TIER]);
+        $platform = new ModelFailoverPlatform($inner, ['free/model-a:free'], 'paid/model', cooldown: $cooldown);
+
+        self::assertSame('paid response', $platform->invoke('openrouter/free', 'test prompt')->asText());
+        self::assertSame(['paid/model'], $inner->invoked());
+    }
+
+    public function testAChainThatIsCoolingDownCompletelyFailsWithoutARequest(): void
+    {
+        $inner = new ScriptedPlatform([]);
+        $cooldown = new FakeModelCooldown([ModelFailoverPlatform::FREE_TIER]);
+        $platform = new ModelFailoverPlatform($inner, ['free/model-a:free'], cooldown: $cooldown);
+
+        self::assertSame(
+            'Rate limit exceeded. Every model of the failover chain is cooling down after a rate limit.',
+            $this->rateLimitOf($platform, 'openrouter/free')->getMessage(),
         );
+        self::assertSame([], $inner->invoked());
+    }
 
-        $this->expectException(RateLimitExceededException::class);
-        $platform->invoke('openrouter/free', 'test prompt');
+    public function testAnUpstreamRateLimitWithoutACooldownStoreGoesOnWithTheNextModel(): void
+    {
+        $inner = new ScriptedPlatform([
+            'free/model-a:free' => new RateLimitExceededException(null, 'rate-limited upstream'),
+            'free/model-b:free' => 'model b',
+        ]);
+
+        $platform = new ModelFailoverPlatform($inner, ['free/model-b:free']);
+
+        self::assertSame('model b', $platform->invoke('free/model-a:free', 'test prompt')->asText());
+    }
+
+    public function testARetryAfterOfOneSecondIsKept(): void
+    {
+        $inner = new ScriptedPlatform([
+            'vendor/model' => new RateLimitExceededException(1, 'upstream'),
+        ]);
+        $cooldown = new FakeModelCooldown();
+
+        self::assertStringContainsString('upstream', $this->rateLimitOf(new ModelFailoverPlatform($inner, cooldown: $cooldown), 'vendor/model')->getMessage());
+        self::assertSame([
+            'vendor/model' => 1,
+        ], $cooldown->cooledDown());
+    }
+
+    public function testSkippingAndTheFreeTierQuotaAreLogged(): void
+    {
+        $inner = new ScriptedPlatform([
+            'openrouter/free' => new RateLimitExceededException(null, 'Rate limit exceeded: free-models-per-min.'),
+            'paid/model' => 'paid response',
+        ]);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('warning')
+            ->with('Free model quota of the account reached, free models skipped for {seconds} s', [
+                'seconds' => ModelFailoverPlatform::DEFAULT_COOLDOWN_SECONDS,
+            ]);
+        $logger->expects(self::once())->method('debug')
+            ->with('Model {model} skipped: cooling down after a rate limit', [
+                'model' => 'free/model-a:free',
+            ]);
+
+        $platform = new ModelFailoverPlatform($inner, ['free/model-a:free'], 'paid/model', $logger);
+
+        self::assertSame('paid response', $platform->invoke('openrouter/free', 'test prompt')->asText());
     }
 
     public function testNonRateLimitExceptionContinuesChain(): void
@@ -450,5 +585,19 @@ final class ModelFailoverPlatformTest extends TestCase
         $result = $platform->invoke('openrouter/free', 'test prompt');
 
         self::assertSame('free response', $result->asText());
+    }
+
+    /**
+     * @param non-empty-string $model
+     */
+    private function rateLimitOf(ModelFailoverPlatform $platform, string $model): RateLimitExceededException
+    {
+        try {
+            $platform->invoke($model, 'test prompt');
+        } catch (RateLimitExceededException $e) {
+            return $e;
+        }
+
+        self::fail('Expected a rate limit to reach the caller');
     }
 }

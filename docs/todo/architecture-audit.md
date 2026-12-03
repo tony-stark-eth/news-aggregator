@@ -4,6 +4,13 @@
 **Scope:** `src/` -- 108 PHP files, 7 domain modules + Shared kernel
 **Level:** Standard
 
+> **Status 2026-12-03:** most findings below are outdated. Repository interfaces exist for every domain, the
+> circuit breakers keep their state in a DBAL cache pool (`ModelDiscoveryService`, `EmbeddingBreaker`),
+> `ModelQualityTracker` is called by enrichment, chat and embeddings, and the categorization service takes
+> `CategorizationServiceInterface` as its fallback. `FetchSourceHandler` is smaller (an `ArticleCreated` event,
+> `SourceFetchDispatcher`) but still has about twelve dependencies. L5 (no backoff between models) is fixed by
+> `ModelCooldown` (package 9 step 1). The counts and the health score are from April and were not measured again.
+
 ## Executive Summary
 
 **Overall Health Score: 6.5/10 -- Solid Foundation, Key Gaps**

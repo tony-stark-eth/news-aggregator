@@ -6,6 +6,7 @@ namespace App\Chat\Service;
 
 use App\Chat\Store\ConversationMessageStoreInterface;
 use App\Chat\ValueObject\ChatResponse;
+use App\Shared\AI\Platform\ModelCooldownInterface;
 use App\Shared\AI\Platform\ModelFailoverPlatform;
 use App\Shared\AI\Service\ModelDiscoveryServiceInterface;
 use App\Shared\AI\Service\ModelQualityTrackerInterface;
@@ -37,6 +38,7 @@ final readonly class ArticleChatService implements ArticleChatServiceInterface
         private ModelQualityTrackerInterface $qualityTracker,
         private LoggerInterface $logger,
         private SettingsServiceInterface $settingsService,
+        private ?ModelCooldownInterface $cooldown = null,
     ) {
     }
 
@@ -144,6 +146,7 @@ final readonly class ArticleChatService implements ArticleChatServiceInterface
             $this->innerPlatform,
             $fallbacks,
             logger: $this->logger,
+            cooldown: $this->cooldown,
         );
 
         return [$platform, $primary];

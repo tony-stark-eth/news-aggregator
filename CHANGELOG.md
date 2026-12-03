@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A rate limit no longer ends the AI failover chain. A model rate-limited upstream is skipped for a minute (or its `Retry-After`) and the next one is tried; the account's free-model quota (`free-models-per-min`/`-per-day`) skips the other free models but still tries `OPENROUTER_PAID_FALLBACK_MODEL`. The cooldowns live in the shared DBAL cache pool, so the enrichment worker, the chat and digests do not spend requests on a known 429, and a chain that is cooling down completely falls back to the rule-based result without a request (package 9 step 1).
 - Standalone browser shell: htmx posts that rely on the stateless CSRF check (Mark all read) no longer get 403; the service worker passes the initiator's origin to PHP, which it never saw before (package 8c step 15).
 - Standalone app on Android: the page no longer draws under the status bar and the gesture bar; `desktop/standalone/tauri/android/MainActivity.kt` pads the web view by the system insets, which the Android web view does not pass to CSS.
 - Scheduled digests run again (#286). `app:process-digests` was in no schedule, and its cron check needed `dragonmantank/cron-expression`, which was not installed; every digest that had run once counted as not due. The maintenance schedule now runs the command every five minutes.
