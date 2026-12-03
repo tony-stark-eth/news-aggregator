@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Article\Cluster\CoverageComparisonInterface;
+use App\Article\Cluster\RuleBasedCoverageComparison;
 use App\Article\Mercure\MercurePublisherService;
 use App\Article\Mercure\MercurePublisherServiceInterface;
 use App\Chat\Mercure\ChatStreamPublisher;
@@ -16,6 +18,8 @@ use App\Chat\Store\ConversationMessageStore;
 use App\Chat\Store\ConversationMessageStoreInterface;
 use App\Chat\Tool\ArticleSearchTool;
 use App\Digest\Service\DigestSummaryService;
+use App\Enrichment\Coverage\AiCoverageComparison;
+use App\Enrichment\Coverage\AiCoverageWriter;
 use App\Enrichment\Service\AiBatchTranslationService;
 use App\Enrichment\Service\AiCategorizationService;
 use App\Enrichment\Service\AiCombinedEnrichmentService;
@@ -209,6 +213,16 @@ return static function (ContainerConfigurator $container): void {
     $services->set(DigestSummaryService::class)
         ->arg('$platform', service('ai.platform.openrouter.failover'));
 
+    // Story coverage: the rule-based comparison, with the stored AI text on top (package 15 step 5); the text is
+    // written in the background (CompareCoverageHandler), never while a page renders
+    $services->alias(CoverageComparisonInterface::class, RuleBasedCoverageComparison::class);
+    $services->set(AiCoverageComparison::class)
+        ->decorate(CoverageComparisonInterface::class)
+        ->arg('$inner', service('.inner'));
+
+    $services->set(AiCoverageWriter::class)
+        ->arg('$platform', service('ai.platform.openrouter.failover'));
+
     $services->set(AiSmokeTestCommand::class)
         ->arg('$platform', service('ai.platform.openrouter.failover'));
 
@@ -237,7 +251,8 @@ return static function (ContainerConfigurator $container): void {
         ->arg('$displayLanguages', '%env(string:DISPLAY_LANGUAGES)%')
         ->arg('$fetchDefaultInterval', '%env(int:FETCH_DEFAULT_INTERVAL_MINUTES)%')
         ->arg('$retentionArticles', '%env(int:RETENTION_ARTICLES)%')
-        ->arg('$retentionLogs', '%env(int:RETENTION_LOGS)%');
+        ->arg('$retentionLogs', '%env(int:RETENTION_LOGS)%')
+        ->arg('$coverageDailyLimit', '%env(int:COVERAGE_DAILY_LIMIT)%');
 
     $services->alias(SettingsServiceInterface::class, SettingsService::class);
 

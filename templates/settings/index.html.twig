@@ -201,7 +201,7 @@
             <section id="system" aria-labelledby="system-title" data-settings-section class="scroll-mt-20 grid gap-4 md:grid-cols-[14rem_minmax(0,1fr)]">
                 <div>
                     <h2 id="system-title" class="{{ heading }}">System</h2>
-                    <p class="{{ intro }}">How often feeds are fetched and how long logs are kept.</p>
+                    <p class="{{ intro }}">How often feeds are fetched, how long logs are kept and how many story comparisons the AI writes.</p>
                 </div>
                 <form class="{{ card }}" hx-post="{{ path('app_settings_save') }}" hx-target="#save-result-system" hx-swap="innerHTML">
                     <input type="hidden" name="_csrf_token" value="{{ csrf_token('settings_save') }}">
@@ -226,6 +226,17 @@
                                class="input input-bordered input-sm h-11 lg:h-9 mt-2 w-32"
                                min="1" max="3650" aria-describedby="help-retention-logs">
                         <p id="help-retention-logs" class="{{ help }}">Notification and digest logs.</p>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <label for="setting-coverage-daily-limit" class="{{ field_label }}">Story comparisons per day</label>
+                            {{ _self.setting_badge(settings.coverage_daily_limit) }}
+                        </div>
+                        <input type="number" id="setting-coverage-daily-limit" name="coverage_daily_limit"
+                               value="{{ settings.coverage_daily_limit.value }}"
+                               class="input input-bordered input-sm h-11 lg:h-9 mt-2 w-32"
+                               min="0" max="1000" aria-describedby="help-coverage-daily-limit">
+                        <p id="help-coverage-daily-limit" class="{{ help }}">AI calls that compare how the sources of a story cover it (stories with 3 or more sources). 0 turns them off.</p>
                     </div>
                     <div class="flex items-center gap-3">
                         <button type="submit" class="btn btn-primary btn-sm h-11 lg:h-9">Save system settings</button>

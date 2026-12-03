@@ -1,6 +1,8 @@
 {#
     A story (docs/todo/package-15-story-clusters.md, step 3): header with the first report's headline, the sources,
-    the time span and the tone spread, then the members as a timeline (RuleBasedCoverageComparison). Rendered by
+    the time span and the tone spread, then the members as a timeline (RuleBasedCoverageComparison). With a stored AI
+    comparison (step 5, AiCoverageComparison) an overview under the header and, per member, "Stresses" and "Leaves
+    out" from the AI, marked with an AI badge; the AI's "Stresses" replaces the keyword one. Rendered by
     story/show.html.twig and, for assets/ts/article-reader.ts (reader pane from 1280px) and story-page.ts ("Mark story
     read"), alone. Expects: story (StoryCluster), coverage (StoryCoverage), hiddenCount (members the mute rules hide),
     readArticleIds (array<int, true>), inPane (bool: h2 instead of h1).
@@ -8,6 +10,7 @@
     Members carry data-article-id, data-story-id and the data-lang-* parts of the card, so mark-as-read.ts and
     language-selector.ts treat them like cards; they are not [data-article-card], so j/k and the dwell timer skip them.
 #}
+{% macro ai_badge() %}<span class="badge badge-sm border-base-300 bg-base-100 text-secondary font-mono" title="Written by AI">AI</span>{% endmacro %}
 {% set lead = coverage.lead %}
 {% set heading = inPane ? 'h2' : 'h1' %}
 {% set members = coverage.members %}
@@ -47,6 +50,13 @@
                     <span class="inline-flex items-center gap-1" data-story-sentiment-mean><span>mean</span>{% include 'story/_tone.html.twig' with {value: spread.mean, neutral: true} only %}</span>
                     <span class="inline-flex items-center gap-1" data-story-sentiment-max><span>highest</span>{% include 'story/_tone.html.twig' with {value: spread.max, neutral: true} only %}</span>
                 {% endif %}
+            </div>
+        {% endif %}
+
+        {% if coverage.overview %}
+            <div class="mt-4 rounded-box border border-base-300 bg-base-200 p-4" data-story-overview>
+                <p class="flex items-center gap-2 text-xs font-medium text-base-content">Overview {{ _self.ai_badge() }}</p>
+                <p class="mt-1 text-sm leading-relaxed text-base-content">{{ coverage.overview }}</p>
             </div>
         {% endif %}
 
@@ -101,8 +111,14 @@
                     {% if member.sameTextAs %}
                         <p class="mt-1 text-xs text-secondary" data-story-same-text>Same text as <span class="font-medium text-base-content">{{ member.sameTextAs }}</span></p>
                     {% endif %}
-                    {% if member.stresses is not empty %}
+                    {% set note = member.note %}
+                    {% if note and note.stresses %}
+                        <p class="mt-1 text-xs text-secondary" data-coverage-stresses><span class="font-medium text-base-content">Stresses:</span> {{ note.stresses }} {{ _self.ai_badge() }}</p>
+                    {% elseif member.stresses is not empty %}
                         <p class="mt-1 text-xs text-secondary" data-story-stresses><span class="font-medium text-base-content">Stresses:</span> {{ member.stresses|join(' · ') }}</p>
+                    {% endif %}
+                    {% if note and note.omits %}
+                        <p class="mt-1 text-xs text-secondary" data-coverage-omits><span class="font-medium text-base-content">Leaves out:</span> {{ note.omits }} {{ _self.ai_badge() }}</p>
                     {% endif %}
 
                     <div class="mt-1 flex flex-wrap items-center gap-1">

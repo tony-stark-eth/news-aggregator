@@ -7,6 +7,7 @@ use App\Article\Message\FetchFullTextMessage;
 use App\Article\Message\RescoreArticlesMessage;
 use App\Chat\Message\GenerateEmbeddingMessage;
 use App\Digest\Message\GenerateDigestMessage;
+use App\Enrichment\Message\CompareCoverageMessage;
 use App\Enrichment\Message\ScoreSentimentMessage;
 use App\Notification\Message\SendNotificationMessage;
 use App\Source\Message\FetchSourceMessage;
@@ -36,7 +37,7 @@ return static function (ContainerConfigurator $container): void {
                         'max_delay' => 60000,
                     ],
                 ],
-                // Embedding and sentiment jobs, consumed by the enrichment worker before
+                // Embedding, sentiment and story coverage jobs, consumed by the enrichment worker before
                 // async_enrich. A queue of their own, so they never count as enrichment backlog;
                 // the backfills keep it short with --max-queue-depth (#253)
                 'async_background' => [
@@ -67,6 +68,7 @@ return static function (ContainerConfigurator $container): void {
                 EnrichArticleMessage::class => 'async_enrich',
                 GenerateEmbeddingMessage::class => 'async_background',
                 ScoreSentimentMessage::class => 'async_background',
+                CompareCoverageMessage::class => 'async_background',
             ],
         ],
     ]);

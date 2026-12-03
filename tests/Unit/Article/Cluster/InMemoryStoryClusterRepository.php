@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Article\Cluster;
 
+use App\Article\Cluster\CoverageCriteria;
 use App\Article\Cluster\StoryArticle;
 use App\Article\Cluster\StoryLead;
 use App\Article\Cluster\StoryLift;
@@ -219,5 +220,14 @@ final class InMemoryStoryClusterRepository implements StoryClusterRepositoryInte
     public function pruneAfterArticleRemoval(): int
     {
         return 0;
+    }
+
+    public function findCoverageCandidates(CoverageCriteria $criteria, int $limit): array
+    {
+        return [];
+    }
+
+    public function markCoverageRequested(array $clusterIds, \DateTimeImmutable $requestedAt): void
+    {
     }
 }

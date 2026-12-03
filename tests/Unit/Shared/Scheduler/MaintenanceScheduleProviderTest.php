@@ -28,6 +28,7 @@ final class MaintenanceScheduleProviderTest extends TestCase
                 'app:cleanup',
                 'app:search-reindex',
                 'app:embed-articles --limit=10 --max-queue-depth=10',
+                'app:compare-coverage --limit=3 --max-queue-depth=20',
                 'app:backfill-sentiment --limit=100 --max-queue-depth=100',
                 'app:process-digests',
             ],
@@ -35,12 +36,12 @@ final class MaintenanceScheduleProviderTest extends TestCase
         );
     }
 
-    public function testCleanupAndReindexRunDailyTheBackfillsEveryTwoMinutesTheDigestsEveryFive(): void
+    public function testCleanupAndReindexRunDailyTheBackfillsEveryTwoMinutesTheCoverageEveryTenTheDigestsEveryFive(): void
     {
         $schedule = $this->provider(new ArrayAdapter())->getSchedule();
 
         self::assertSame(
-            ['every 1 day', 'every 1 day', 'every 2 minutes', 'every 2 minutes', 'every 5 minutes'],
+            ['every 1 day', 'every 1 day', 'every 2 minutes', 'every 10 minutes', 'every 2 minutes', 'every 5 minutes'],
             array_values(array_map(
                 static fn (RecurringMessage $recurring): string => (string) $recurring->getTrigger(),
                 $schedule->getRecurringMessages(),
@@ -84,7 +85,7 @@ final class MaintenanceScheduleProviderTest extends TestCase
         self::assertSame(['05 12:00 app:cleanup', '05 12:00 app:search-reindex'], $commands);
     }
 
-    public function testStandaloneScheduleHasNoFullReindexAndNoEmbeddingBackfillWithoutAi(): void
+    public function testStandaloneScheduleHasNoFullReindexNoEmbeddingBackfillAndNoCoverageWithoutAi(): void
     {
         $schedule = $this->provider(new ArrayAdapter(), aiAvailable: false, dailyReindex: false)->getSchedule();
 

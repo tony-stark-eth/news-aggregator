@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Article\Repository;
 
+use App\Article\Cluster\CoverageCriteria;
 use App\Article\Cluster\StoryArticle;
 use App\Article\Cluster\StoryLead;
 use App\Article\Entity\StoryCluster;
@@ -77,4 +78,19 @@ interface StoryClusterRepositoryInterface
      * members left and deletes those clusters. Returns the number of deleted clusters.
      */
     public function pruneAfterArticleRemoval(): int;
+
+    /**
+     * Up to $limit stories that need an AI coverage comparison (CoverageCriteria), never requested first, then the
+     * ones with the most sources.
+     *
+     * @return list<int>
+     */
+    public function findCoverageCandidates(CoverageCriteria $criteria, int $limit): array;
+
+    /**
+     * Sets coverage_requested_at, before the jobs are queued, so a story is not queued twice (#253).
+     *
+     * @param list<int> $clusterIds
+     */
+    public function markCoverageRequested(array $clusterIds, \DateTimeImmutable $requestedAt): void;
 }
