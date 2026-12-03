@@ -18,6 +18,7 @@ use App\Shared\Entity\Category;
 use App\Source\Entity\Source;
 use App\User\Entity\MuteRule;
 use App\User\Entity\User;
+use App\User\Entity\UserArticleBookmark;
 use App\User\Entity\UserArticleRead;
 use App\User\Repository\UserArticleReadRepository;
 use App\User\Repository\UserArticleReadRepositoryInterface;
@@ -122,6 +123,104 @@ final class StoryClusterTest extends KernelTestCase
 
         self::assertSame([$single->getId(), $follower->getId()], $this->dashboardIds($this->user));
         self::assertSame([$lead->getId()], $this->ids($this->articles->findPaginated(null, null, 1, 10, (int) $this->sources[0]->getId())), 'a source list shows its own articles');
+    }
+
+    public function testANewSourceLiftsTheStoryAboveNewerSinglesInTheNewestFirstListOnly(): void
+    {
+        $lead = $this->article('Warren Buffett dies at 96, Berkshire Hathaway says', 0, '-5 hours', ['Warren Buffett', 'Berkshire Hathaway']);
+        $lead->setScore(0.1);
+        $single = $this->article('Chess world championship ends in a draw', 2, '-2 hours');
+        $single->setScore(0.9);
+        $this->em->flush();
+        $clusterer = self::getContainer()->get(StoryClustererInterface::class);
+        $candidates = $clusterer->recentCandidates();
+        $follower = $this->article('Investor Warren Buffett dies at age 96', 1, '-1 hour', ['Warren Buffett', 'Berkshire Hathaway']);
+        $this->em->flush();
+
+        $clusterId = $clusterer->cluster(StoryArticle::fromArticle($follower), $candidates);
+
+        self::assertNotNull($clusterId);
+        $this->em->clear();
+        self::assertEquals($this->now->modify('-1 hour'), $this->clusters->findById($clusterId)?->getLiftedAt());
+        self::assertSame([$lead->getId(), $single->getId()], $this->dashboardIds($this->user), 'lifted to the new source\'s time');
+        self::assertSame([$single->getId(), $lead->getId()], $this->ids($this->articles->findPaginated(null, null, 1, 10, sentimentSlider: 3)), 'the mood order keeps the article\'s own time');
+        self::assertSame([$single->getId(), $lead->getId()], $this->ids($this->articles->findForDigest(null, ['story-world'], 10)), 'the score order is unchanged');
+    }
+
+    public function testAFurtherArticleOfASourceInTheStoryDoesNotLiftIt(): void
+    {
+        [$lead] = $this->story();
+        $single = $this->article('Chess world championship ends in a draw', 2, '-2 hours');
+        $again = $this->article('Warren Buffett dies at 96 (update)', 0, '-1 hour');
+        $this->em->flush();
+        $cluster = $lead->getCluster();
+        self::assertInstanceOf(StoryCluster::class, $cluster);
+
+        $this->clusters->attach($cluster, [(int) $again->getId()]);
+
+        self::assertEquals($this->now->modify('-3 hours'), $cluster->getLiftedAt(), 'still the second source\'s time');
+        self::assertSame([$single->getId(), $lead->getId()], $this->dashboardIds($this->user));
+    }
+
+    public function testAJoinMoreThanADayAfterTheFirstReportDoesNotLift(): void
+    {
+        $lead = $this->article('Warren Buffett dies at 96', 0, '-30 hours');
+        $late = $this->article('Warren Buffett dies at 96, a day later', 1, '-5 hours');
+        $this->em->flush();
+        $cluster = new StoryCluster($this->now->modify('-30 hours'), $this->now->modify('-5 hours'));
+        $this->clusters->save($cluster);
+
+        $this->clusters->attach($cluster, [(int) $lead->getId(), (int) $late->getId()]);
+
+        self::assertNull($cluster->getLiftedAt());
+    }
+
+    public function testReliftRecomputesTheLiftFromTheMembers(): void
+    {
+        [$lead, $follower] = $this->story();
+        $cluster = $lead->getCluster();
+        self::assertInstanceOf(StoryCluster::class, $cluster);
+        $cluster->liftTo(null);
+
+        $this->clusters->relift($cluster);
+
+        $this->em->clear();
+        self::assertEquals($follower->getPublishedAt(), $this->clusters->findById((int) $cluster->getId())?->getLiftedAt());
+        self::assertSame([$lead->getId(), $follower->getId()], array_map(
+            static fn (StoryArticle $member): int => $member->id,
+            $this->clusters->findMembers((int) $cluster->getId()),
+        ));
+    }
+
+    public function testArticlesOfTheSameTimeKeepAStableOrderAcrossPages(): void
+    {
+        $first = $this->article('Chess world championship ends in a draw', 0, '-1 hour');
+        $second = $this->article('Tennis final postponed by rain', 1, '-1 hour');
+        $this->em->flush();
+
+        $pages = [
+            ...$this->ids($this->articles->findPaginated(null, null, 1, 1)),
+            ...$this->ids($this->articles->findPaginated(null, null, 2, 1)),
+        ];
+
+        self::assertSame([$second->getId(), $first->getId()], $pages);
+    }
+
+    public function testABookmarkListShowsEveryArticleAtItsOwnTime(): void
+    {
+        [$lead, $follower] = $this->story();
+        $single = $this->article('Chess world championship ends in a draw', 2, '-210 minutes');
+        $this->em->flush();
+        foreach ([$lead, $follower, $single] as $article) {
+            $this->em->persist(new UserArticleBookmark($this->user, $article, $this->now));
+        }
+
+        $this->em->flush();
+
+        self::assertSame(
+            [$follower->getId(), $single->getId(), $lead->getId()],
+            $this->ids($this->articles->findPaginated(null, null, 1, 10, bookmarkedForUser: $this->user)),
+        );
     }
 
     public function testUnreadListAndCountsShowAStoryUntilEveryMemberIsRead(): void

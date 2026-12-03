@@ -69,6 +69,13 @@ briefing must work fully without an API key.
   The condition applies to `findPaginated` (dashboard, outgoing feeds, MCP `latest_articles`),
   `countUnreadByCategory` and the digest selection. The source filter shows every article of that source. The reader
   API keeps every member: a feed in a reader app should list all of its items.
+- **Newest-first order: a new source lifts the story** (owner decision 2026-12-03, after step 3 left it open). In the
+  newest-first list (dashboard without the mood slider, outgoing feeds, MCP `latest_articles`) a story's card sorts
+  by `story_cluster.lifted_at` when that is later than the card's own `COALESCE(published_at, fetched_at)`.
+  `lifted_at` is the report time of the latest member whose source had no earlier member in the story and that was
+  reported within 24 h of the story's first report (`first_seen_at`). Further articles of a source already in the
+  story and later joins do not lift it. The score order (digests) and the mood slider's order stay as they are; a
+  source's list and the bookmarks show every article at its own time.
 - **UI.**
   - On the card: a badge "N sources" (`data-card-cluster`) that links to the story.
   - Story page `/stories/{id}` (also opened in `#reader-pane`) with the coverage comparison.
@@ -235,7 +242,23 @@ briefing must work fully without an API key.
    - No table, so no `MobileLayoutTest` rows; the route maps to Feed in `NavigationExtension`.
 
    Known UX gap, not changed (ranking needs an owner decision): a story's card stays at its first member's place in
-   the feed, later coverage does not lift it; the story page at least says "Updated".
+   the feed, later coverage does not lift it; the story page at least says "Updated". Decided and done in step 3b.
+
+3b. **Lift on a new source** (owner decision 2026-12-03, see Decisions).
+
+   **Done as:** `story_cluster.lifted_at` (nullable, hand-written migration). `StoryLift` (pure, `App\Article\Cluster\`)
+   replays the members in id order (join order) and returns the latest report time of a member from a new source
+   within `LIFT_WINDOW_HOURS` (24) of `first_seen_at`. It is recomputed rather than updated incrementally:
+   `StoryClusterRepository::attach()` calls `relift()` after it recounts, so joining, forming and merging all go
+   through it without a change to `RuleBasedStoryClusterer`; `app:cluster-articles` relifts every story in its window
+   (dev, 7 days: 102 stories, 93 lifted). `ArticleRepository::findPaginated` sorts newest first by a hidden
+   `CASE WHEN sc.liftedAt > COALESCE(a.publishedAt, a.fetchedAt) THEN sc.liftedAt ELSE … END` (a NULL lift fails the
+   comparison; checked on SQLite) only where it shows one card per story, then score, then id (new tie-breaker, so
+   pages do not overlap; the mood order got it too). The card keeps its own time and adds "new source <time>"
+   (`data-card-lifted`) when the lift is later than that. Mercure: `story-updated` carries `lifted` (the article is
+   the one the story is lifted to, `StoryLift::isLiftedBy`); `mercure-updates.ts` counts such a story once in the
+   "N new" pill. Step 4: a member that joins through embeddings goes through `attach()` too, so it lifts the same way;
+   a detached member must trigger `relift()`.
 4. **Embedding refinement** — `StoryClusterRefiner` in `GenerateEmbeddingHandler` (PHP cosine, join and detach rules,
    only the configured model), `app:cluster-articles` also uses vectors.
    Tests:

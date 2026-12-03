@@ -115,6 +115,31 @@ final class ArticleCardTest extends WebTestCase
         self::assertCount(0, $crawler->filter(sprintf('[data-article-card][data-article-id="%d"] [data-card-cluster]', (int) $single->getId())));
     }
 
+    public function testACardOfALiftedStoryKeepsItsOwnTimeAndSaysWhenANewSourceJoined(): void
+    {
+        $source = $this->source();
+        $article = $this->article($source, 'Story first told here', null);
+        $article->setPublishedAt(new \DateTimeImmutable('-3 hours'));
+        $other = $this->article($this->source(), 'Story told again elsewhere', null);
+        $joinedAt = new \DateTimeImmutable('-1 hour');
+        $other->setPublishedAt($joinedAt);
+        $this->em->flush();
+        $stories = self::getContainer()->get(StoryClusterRepositoryInterface::class);
+        $cluster = new StoryCluster(new \DateTimeImmutable('-3 hours'), new \DateTimeImmutable('-1 hour'));
+        $stories->save($cluster);
+        $stories->attach($cluster, [(int) $article->getId(), (int) $other->getId()]);
+        $this->em->clear();
+
+        $crawler = $this->client->request('GET', '/?source=' . (int) $source->getId());
+
+        $card = $crawler->filter(sprintf('[data-article-card][data-article-id="%d"]', (int) $article->getId()));
+        self::assertSame($article->getPublishedAt()?->format('Y-m-d H:i'), $card->filter('[data-card-meta] time')->first()->text());
+        $lifted = $card->filter('[data-card-lifted]');
+        self::assertCount(1, $lifted);
+        self::assertSame('· new source ' . $joinedAt->format('Y-m-d H:i'), $this->squish($lifted->text()));
+        self::assertSame($joinedAt->format('c'), $lifted->filter('time')->attr('datetime'));
+    }
+
     public function testDashboardHasTheMoodControlTheReaderPaneAndTheNewArticlesPill(): void
     {
         $crawler = $this->client->request('GET', '/');

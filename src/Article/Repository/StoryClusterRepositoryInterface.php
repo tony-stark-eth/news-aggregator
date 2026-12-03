@@ -25,6 +25,13 @@ interface StoryClusterRepositoryInterface
     public function findMemberIds(int $clusterId): array;
 
     /**
+     * The cluster's members, lowest id first.
+     *
+     * @return list<StoryArticle>
+     */
+    public function findMembers(int $clusterId): array;
+
+    /**
      * The newest $limit articles published (or, without a date, fetched) since $since, newest first.
      *
      * @return list<StoryArticle>
@@ -42,11 +49,16 @@ interface StoryClusterRepositoryInterface
     public function save(StoryCluster $cluster): void;
 
     /**
-     * Puts the articles into the cluster and stores its new counts.
+     * Puts the articles into the cluster and stores its new counts and lift (StoryLift).
      *
      * @param list<int> $articleIds
      */
     public function attach(StoryCluster $cluster, array $articleIds): void;
+
+    /**
+     * Recomputes and stores the time the story is lifted to (StoryLift), from its members.
+     */
+    public function relift(StoryCluster $cluster): void;
 
     /**
      * Moves every member of $from into $into and deletes $from. The caller attaches again afterwards, which updates

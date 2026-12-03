@@ -46,7 +46,7 @@ final readonly class MercurePublisherService implements MercurePublisherServiceI
     /**
      * On the article topic, which every dashboard subscribes to; the type tells it apart from "created".
      */
-    public function publishStoryUpdated(StoryCluster $story, array $memberIds): void
+    public function publishStoryUpdated(StoryCluster $story, array $memberIds, bool $lifted): void
     {
         $storyId = $story->getId();
         if ($storyId === null) {
@@ -59,6 +59,7 @@ final readonly class MercurePublisherService implements MercurePublisherServiceI
             'sourceCount' => $story->getSourceCount(),
             'articleCount' => $story->getArticleCount(),
             'articleIds' => $memberIds,
+            'lifted' => $lifted,
         ];
         $this->publish(self::TOPIC_ARTICLES, $payload, 'story ' . $storyId);
     }

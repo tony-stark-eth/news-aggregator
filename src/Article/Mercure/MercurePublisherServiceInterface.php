@@ -17,6 +17,7 @@ interface MercurePublisherServiceInterface
      * An article joined the story: its cards update the "N sources" badge instead of counting a new article.
      *
      * @param list<int> $memberIds the story's articles, so a card without a badge yet can find its story
+     * @param bool      $lifted    the article lifted the story (StoryLift): the dashboard counts it once as new
      */
-    public function publishStoryUpdated(StoryCluster $story, array $memberIds): void;
+    public function publishStoryUpdated(StoryCluster $story, array $memberIds, bool $lifted): void;
 }

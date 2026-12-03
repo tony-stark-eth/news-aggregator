@@ -2,7 +2,8 @@
     Article card (docs/ux/audit-2026-12.md, UX-08 to UX-11). Expects: article (Article entity), readArticleIds
     (optional array<int, true>), bookmarkedArticleIds (optional array<int, true>).
 
-    Anatomy: source and time line, title, summary (3 lines), up to three keywords, then a footer with the story badge
+    Anatomy: source and time line (plus "new source <time>", data-card-lifted, when a new source lifted the story
+    above the article's own time), title, summary (3 lines), up to three keywords, then a footer with the story badge
     ("N sources", data-card-cluster, when other sources report the same story; a link to the story page, which
     article-reader.ts opens in the reader pane from 1280px; assets/ts/story-badge.ts updates it and keeps the markup
     in step), the
@@ -13,6 +14,8 @@
 {% set is_read = readArticleIds is defined and article.id in readArticleIds|keys %}
 {% set is_bookmarked = bookmarkedArticleIds is defined and article.id in bookmarkedArticleIds|keys %}
 {% set published = article.publishedAt ?? article.fetchedAt %}
+{# A new source lifted the story (StoryLift): the newest-first list sorts the card by that time, so say why #}
+{% set lifted_at = article.cluster and article.cluster.liftedAt and article.cluster.liftedAt > published ? article.cluster.liftedAt : null %}
 {% set has_full_text = article.contentFullHtml or article.contentFullText %}
 {% set tone = article_tone(article.sentimentScore) %}
 {% set reading_minutes = article.contentText|reading_time %}
@@ -45,6 +48,9 @@
                 <time datetime="{{ published|date('c') }}" class="timeago">{{ published|date('Y-m-d H:i') }}</time>
                 {% if reading_minutes %}<span aria-hidden="true">·</span><span>{{ reading_minutes }} min</span>{% endif %}
             </span>
+            {% if lifted_at %}
+                <span class="font-mono" title="Another source joined this story" data-card-lifted><span aria-hidden="true">·</span> new source <time datetime="{{ lifted_at|date('c') }}" class="timeago">{{ lifted_at|date('Y-m-d H:i') }}</time></span>
+            {% endif %}
         </div>
 
         <h3 class="article-title mt-1.5 text-base leading-snug text-base-content" id="article-title-{{ article.id }}" data-card-title>

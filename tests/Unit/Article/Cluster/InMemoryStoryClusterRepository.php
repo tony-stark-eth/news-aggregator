@@ -6,6 +6,7 @@ namespace App\Tests\Unit\Article\Cluster;
 
 use App\Article\Cluster\StoryArticle;
 use App\Article\Cluster\StoryLead;
+use App\Article\Cluster\StoryLift;
 use App\Article\Entity\StoryCluster;
 use App\Article\Repository\StoryClusterRepositoryInterface;
 
@@ -120,6 +121,11 @@ final class InMemoryStoryClusterRepository implements StoryClusterRepositoryInte
         return $ids;
     }
 
+    public function findMembers(int $clusterId): array
+    {
+        return array_map(fn (int $id): StoryArticle => $this->articles[$id], $this->findMemberIds($clusterId));
+    }
+
     public function findStoryArticles(\DateTimeImmutable $since, int $limit): array
     {
         $this->since = $since;
@@ -158,6 +164,12 @@ final class InMemoryStoryClusterRepository implements StoryClusterRepositoryInte
         $memberIds = array_keys($this->members, (int) $cluster->getId(), true);
         $sources = array_unique(array_map(fn (int $id): int => $this->articles[$id]->sourceId, $memberIds));
         $cluster->updateCounts(\count($memberIds), \count($sources));
+        $this->relift($cluster);
+    }
+
+    public function relift(StoryCluster $cluster): void
+    {
+        $cluster->liftTo(StoryLift::liftedAt($cluster->getFirstSeenAt(), $this->findMembers((int) $cluster->getId())));
     }
 
     public function merge(StoryCluster $from, StoryCluster $into): void

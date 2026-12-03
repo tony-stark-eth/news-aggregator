@@ -21,6 +21,9 @@ type ArticleEvent = ArticlePayload | StoryUpdate;
 
 let newArticleCount = 0;
 
+/** Stories already counted in the "N new" pill because a new source lifted them */
+const liftedStories = new Set<number>();
+
 function getMercureUrl(): string | null {
     const meta = document.querySelector<HTMLMetaElement>('meta[name="mercure-url"]');
     return meta?.content || null;
@@ -51,8 +54,13 @@ function subscribeToArticles(hubUrl: string): void {
             } else if (data.type === 'enriched') {
                 handleEnrichmentComplete(data);
             } else if (data.type === 'story-updated') {
-                // A new member of a story: its card is on the page, so no "N new" (package 15)
+                // A new member of a story: its card is on the page, so no "N new" (package 15), unless a new
+                // source lifted the story to the top of the list; that counts once per story
                 updateStoryBadges(data);
+                if (data.lifted && !liftedStories.has(data.clusterId)) {
+                    liftedStories.add(data.clusterId);
+                    handleArticleCreated();
+                }
             }
         } catch {
             // Silently ignore unparseable messages

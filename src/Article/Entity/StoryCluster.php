@@ -10,7 +10,9 @@ use Doctrine\ORM\Mapping as ORM;
 /**
  * A story: articles of several sources about the same event (docs/todo/package-15-story-clusters.md). A cluster
  * exists only from its second member on; single articles keep article.cluster_id NULL. The counts are
- * denormalised for the badge and the ranking. The coverage columns belong to the AI comparison (step 5).
+ * denormalised for the badge and the ranking. The coverage columns belong to the AI comparison (step 5). $liftedAt
+ * moves the story's card up in the newest-first list when a new source joins within a day of the first report
+ * (App\Article\Cluster\StoryLift).
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'story_cluster')]
@@ -45,6 +47,9 @@ class StoryCluster
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $coverageRequestedAt = null;
+
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $liftedAt = null;
 
     public function __construct(\DateTimeImmutable $firstSeenAt, \DateTimeImmutable $lastSeenAt)
     {
@@ -90,6 +95,19 @@ class StoryCluster
     {
         $this->articleCount = $articleCount;
         $this->sourceCount = $sourceCount;
+    }
+
+    public function getLiftedAt(): ?\DateTimeImmutable
+    {
+        return $this->liftedAt;
+    }
+
+    /**
+     * Sets the time the newest-first list sorts the story's card by, when that is later than the card's own time.
+     */
+    public function liftTo(?\DateTimeImmutable $liftedAt): void
+    {
+        $this->liftedAt = $liftedAt;
     }
 
     /**
