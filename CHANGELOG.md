@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Atom feeds (package 11 step 2): `/feeds/articles.atom` (same `?category=` and `?limit=`) and `/feeds/bookmarks.atom` (`AtomFeedBuilder`, RFC 4287: summary, category and keywords as `atom:category`, source, score and sentiment in the `na:` namespace, tag URIs as entry ids); `/feeds/bookmarks.json` as well. One `ArticleFeedController` serves both formats (route `app_feed_articles` replaces `app_feed_articles_json`); the token page lists the Atom and the JSON URL. Tests validate the output against the RFC 4287 schema (`tests/Support/Schema/atom.rng`).
 - API tokens and a JSON Feed (package 11 step 1): `/api-tokens` issues read-only per-user tokens (`api_token`, hash only, migration `Version20261203190000`); the stateless firewall `feeds` (`^/feeds/`, Symfony `access_token` with header or `?access_token=`, `ApiTokenHandler`) signs in their user; `GET /feeds/articles.json` (`JsonFeedBuilder`) returns the user's articles as JSON Feed 1.1 with mute rules applied.
 - `PITCH.md`: the comparison lists mute rules and the own LLM endpoint; "Where it lags" drops what shipped (own endpoint, PWA, keyboard navigation, mute rules). Package 10 is complete.
 - Hidden articles on `/mute-rules` (package 10 step 3): "Hidden in the last 7 days" lists the latest 50 articles the user's rules hid (`ArticleRepositoryInterface::findMuted()`, `MuteRuleRepository::mutedCondition()`), each with the first rule that hides it (`MuteRule::matches()`/`firstMatching()`).

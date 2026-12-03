@@ -1,0 +1,632 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Atom 1.0 schema from RFC 4287, Appendix B (RELAX NG compact syntax), converted to the XML syntax with
+  rnc2rng so that libxml2 (DOMDocument::relaxNGValidate) can read it. The Schematron rules are annotations
+  that libxml2 ignores; AtomFeedSchemaTest checks the two that matter for this app itself.
+-->
+<grammar xmlns="http://relaxng.org/ns/structure/1.0"
+         xmlns:atom="http://www.w3.org/2005/Atom"
+         xmlns:s="http://www.ascc.net/xml/schematron"
+         xmlns:xhtml="http://www.w3.org/1999/xhtml"
+         xmlns:xml="http://www.w3.org/XML/1998/namespace"
+         datatypeLibrary="http://www.w3.org/2001/XMLSchema-datatypes">
+  <start>
+    <choice>
+      <ref name="atomFeed"/>
+      <ref name="atomEntry"/>
+    </choice>
+  </start>
+  <define name="atomCommonAttributes">
+    <optional>
+      <attribute>
+        <name ns="http://www.w3.org/XML/1998/namespace">base</name>
+        <ref name="atomUri"/>
+      </attribute>
+    </optional>
+    <optional>
+      <attribute>
+        <name ns="http://www.w3.org/XML/1998/namespace">lang</name>
+        <ref name="atomLanguageTag"/>
+      </attribute>
+    </optional>
+    <zeroOrMore>
+      <ref name="undefinedAttribute"/>
+    </zeroOrMore>
+  </define>
+  <define name="atomPlainTextConstruct">
+    <ref name="atomCommonAttributes"/>
+    <optional>
+      <attribute>
+        <name ns="">type</name>
+        <choice>
+          <value>text</value>
+          <value>html</value>
+        </choice>
+      </attribute>
+    </optional>
+    <text/>
+  </define>
+  <define name="atomXHTMLTextConstruct">
+    <ref name="atomCommonAttributes"/>
+    <attribute>
+      <name ns="">type</name>
+      <value>xhtml</value>
+    </attribute>
+    <ref name="xhtmlDiv"/>
+  </define>
+  <define name="atomTextConstruct">
+    <choice>
+      <ref name="atomPlainTextConstruct"/>
+      <ref name="atomXHTMLTextConstruct"/>
+    </choice>
+  </define>
+  <define name="atomPersonConstruct">
+    <ref name="atomCommonAttributes"/>
+    <interleave>
+      <element>
+        <name ns="http://www.w3.org/2005/Atom">name</name>
+        <text/>
+      </element>
+      <optional>
+        <element>
+          <name ns="http://www.w3.org/2005/Atom">uri</name>
+          <ref name="atomUri"/>
+        </element>
+      </optional>
+      <optional>
+        <element>
+          <name ns="http://www.w3.org/2005/Atom">email</name>
+          <ref name="atomEmailAddress"/>
+        </element>
+      </optional>
+      <zeroOrMore>
+        <ref name="extensionElement"/>
+      </zeroOrMore>
+    </interleave>
+  </define>
+  <define name="atomDateConstruct">
+    <ref name="atomCommonAttributes"/>
+    <data type="dateTime"/>
+  </define>
+  <define name="atomFeed">
+    <element>
+      <s:rule context="atom:feed">
+        <s:assert test="atom:author or not(atom:entry[not(atom:author)])">An atom:feed must have an atom:author unless all of its atom:entry children have an atom:author.</s:assert>
+      </s:rule>
+      <name ns="http://www.w3.org/2005/Atom">feed</name>
+      <ref name="atomCommonAttributes"/>
+      <interleave>
+        <zeroOrMore>
+          <ref name="atomAuthor"/>
+        </zeroOrMore>
+        <zeroOrMore>
+          <ref name="atomCategory"/>
+        </zeroOrMore>
+        <zeroOrMore>
+          <ref name="atomContributor"/>
+        </zeroOrMore>
+        <optional>
+          <ref name="atomGenerator"/>
+        </optional>
+        <optional>
+          <ref name="atomIcon"/>
+        </optional>
+        <ref name="atomId"/>
+        <zeroOrMore>
+          <ref name="atomLink"/>
+        </zeroOrMore>
+        <optional>
+          <ref name="atomLogo"/>
+        </optional>
+        <optional>
+          <ref name="atomRights"/>
+        </optional>
+        <optional>
+          <ref name="atomSubtitle"/>
+        </optional>
+        <ref name="atomTitle"/>
+        <ref name="atomUpdated"/>
+        <zeroOrMore>
+          <ref name="extensionElement"/>
+        </zeroOrMore>
+      </interleave>
+      <zeroOrMore>
+        <ref name="atomEntry"/>
+      </zeroOrMore>
+    </element>
+  </define>
+  <define name="atomEntry">
+    <element>
+      <s:rule context="atom:entry">
+        <s:assert test="atom:link[@rel=&#x27;alternate&#x27;] or atom:link[not(@rel)] or atom:content">An atom:entry must have at least one atom:link element with a rel attribute of &#x27;alternate&#x27; or an atom:content.</s:assert>
+      </s:rule>
+      <s:rule context="atom:entry">
+        <s:assert test="atom:author or ../atom:author or atom:source/atom:author">An atom:entry must have an atom:author if its feed does not.</s:assert>
+      </s:rule>
+      <name ns="http://www.w3.org/2005/Atom">entry</name>
+      <ref name="atomCommonAttributes"/>
+      <interleave>
+        <zeroOrMore>
+          <ref name="atomAuthor"/>
+        </zeroOrMore>
+        <zeroOrMore>
+          <ref name="atomCategory"/>
+        </zeroOrMore>
+        <optional>
+          <ref name="atomContent"/>
+        </optional>
+        <zeroOrMore>
+          <ref name="atomContributor"/>
+        </zeroOrMore>
+        <ref name="atomId"/>
+        <zeroOrMore>
+          <ref name="atomLink"/>
+        </zeroOrMore>
+        <optional>
+          <ref name="atomPublished"/>
+        </optional>
+        <optional>
+          <ref name="atomRights"/>
+        </optional>
+        <optional>
+          <ref name="atomSource"/>
+        </optional>
+        <optional>
+          <ref name="atomSummary"/>
+        </optional>
+        <ref name="atomTitle"/>
+        <ref name="atomUpdated"/>
+        <zeroOrMore>
+          <ref name="extensionElement"/>
+        </zeroOrMore>
+      </interleave>
+    </element>
+  </define>
+  <define name="atomInlineTextContent">
+    <element>
+      <name ns="http://www.w3.org/2005/Atom">content</name>
+      <ref name="atomCommonAttributes"/>
+      <optional>
+        <attribute>
+          <name ns="">type</name>
+          <choice>
+            <value>text</value>
+            <value>html</value>
+          </choice>
+        </attribute>
+      </optional>
+      <zeroOrMore>
+        <text/>
+      </zeroOrMore>
+    </element>
+  </define>
+  <define name="atomInlineXHTMLContent">
+    <element>
+      <name ns="http://www.w3.org/2005/Atom">content</name>
+      <ref name="atomCommonAttributes"/>
+      <attribute>
+        <name ns="">type</name>
+        <value>xhtml</value>
+      </attribute>
+      <ref name="xhtmlDiv"/>
+    </element>
+  </define>
+  <define name="atomInlineOtherContent">
+    <element>
+      <name ns="http://www.w3.org/2005/Atom">content</name>
+      <ref name="atomCommonAttributes"/>
+      <optional>
+        <attribute>
+          <name ns="">type</name>
+          <ref name="atomMediaType"/>
+        </attribute>
+      </optional>
+      <zeroOrMore>
+        <choice>
+          <text/>
+          <ref name="anyElement"/>
+        </choice>
+      </zeroOrMore>
+    </element>
+  </define>
+  <define name="atomOutOfLineContent">
+    <element>
+      <name ns="http://www.w3.org/2005/Atom">content</name>
+      <ref name="atomCommonAttributes"/>
+      <optional>
+        <attribute>
+          <name ns="">type</name>
+          <ref name="atomMediaType"/>
+        </attribute>
+      </optional>
+      <attribute>
+        <name ns="">src</name>
+        <ref name="atomUri"/>
+      </attribute>
+      <empty/>
+    </element>
+  </define>
+  <define name="atomContent">
+    <choice>
+      <ref name="atomInlineTextContent"/>
+      <ref name="atomInlineXHTMLContent"/>
+      <ref name="atomInlineOtherContent"/>
+      <ref name="atomOutOfLineContent"/>
+    </choice>
+  </define>
+  <define name="atomAuthor">
+    <element>
+      <name ns="http://www.w3.org/2005/Atom">author</name>
+      <ref name="atomPersonConstruct"/>
+    </element>
+  </define>
+  <define name="atomCategory">
+    <element>
+      <name ns="http://www.w3.org/2005/Atom">category</name>
+      <ref name="atomCommonAttributes"/>
+      <attribute>
+        <name ns="">term</name>
+        <text/>
+      </attribute>
+      <optional>
+        <attribute>
+          <name ns="">scheme</name>
+          <ref name="atomUri"/>
+        </attribute>
+      </optional>
+      <optional>
+        <attribute>
+          <name ns="">label</name>
+          <text/>
+        </attribute>
+      </optional>
+      <ref name="undefinedContent"/>
+    </element>
+  </define>
+  <define name="atomContributor">
+    <element>
+      <name ns="http://www.w3.org/2005/Atom">contributor</name>
+      <ref name="atomPersonConstruct"/>
+    </element>
+  </define>
+  <define name="atomGenerator">
+    <element>
+      <name ns="http://www.w3.org/2005/Atom">generator</name>
+      <ref name="atomCommonAttributes"/>
+      <optional>
+        <attribute>
+          <name ns="">uri</name>
+          <ref name="atomUri"/>
+        </attribute>
+      </optional>
+      <optional>
+        <attribute>
+          <name ns="">version</name>
+          <text/>
+        </attribute>
+      </optional>
+      <text/>
+    </element>
+  </define>
+  <define name="atomIcon">
+    <element>
+      <name ns="http://www.w3.org/2005/Atom">icon</name>
+      <ref name="atomCommonAttributes"/>
+      <ref name="atomUri"/>
+    </element>
+  </define>
+  <define name="atomId">
+    <element>
+      <name ns="http://www.w3.org/2005/Atom">id</name>
+      <ref name="atomCommonAttributes"/>
+      <ref name="atomUri"/>
+    </element>
+  </define>
+  <define name="atomLogo">
+    <element>
+      <name ns="http://www.w3.org/2005/Atom">logo</name>
+      <ref name="atomCommonAttributes"/>
+      <ref name="atomUri"/>
+    </element>
+  </define>
+  <define name="atomLink">
+    <element>
+      <name ns="http://www.w3.org/2005/Atom">link</name>
+      <ref name="atomCommonAttributes"/>
+      <attribute>
+        <name ns="">href</name>
+        <ref name="atomUri"/>
+      </attribute>
+      <optional>
+        <attribute>
+          <name ns="">rel</name>
+          <choice>
+            <ref name="atomNCName"/>
+            <ref name="atomUri"/>
+          </choice>
+        </attribute>
+      </optional>
+      <optional>
+        <attribute>
+          <name ns="">type</name>
+          <ref name="atomMediaType"/>
+        </attribute>
+      </optional>
+      <optional>
+        <attribute>
+          <name ns="">hreflang</name>
+          <ref name="atomLanguageTag"/>
+        </attribute>
+      </optional>
+      <optional>
+        <attribute>
+          <name ns="">title</name>
+          <text/>
+        </attribute>
+      </optional>
+      <optional>
+        <attribute>
+          <name ns="">length</name>
+          <text/>
+        </attribute>
+      </optional>
+      <ref name="undefinedContent"/>
+    </element>
+  </define>
+  <define name="atomPublished">
+    <element>
+      <name ns="http://www.w3.org/2005/Atom">published</name>
+      <ref name="atomDateConstruct"/>
+    </element>
+  </define>
+  <define name="atomRights">
+    <element>
+      <name ns="http://www.w3.org/2005/Atom">rights</name>
+      <ref name="atomTextConstruct"/>
+    </element>
+  </define>
+  <define name="atomSource">
+    <element>
+      <name ns="http://www.w3.org/2005/Atom">source</name>
+      <ref name="atomCommonAttributes"/>
+      <interleave>
+        <zeroOrMore>
+          <ref name="atomAuthor"/>
+        </zeroOrMore>
+        <zeroOrMore>
+          <ref name="atomCategory"/>
+        </zeroOrMore>
+        <zeroOrMore>
+          <ref name="atomContributor"/>
+        </zeroOrMore>
+        <optional>
+          <ref name="atomGenerator"/>
+        </optional>
+        <optional>
+          <ref name="atomIcon"/>
+        </optional>
+        <optional>
+          <ref name="atomId"/>
+        </optional>
+        <zeroOrMore>
+          <ref name="atomLink"/>
+        </zeroOrMore>
+        <optional>
+          <ref name="atomLogo"/>
+        </optional>
+        <optional>
+          <ref name="atomRights"/>
+        </optional>
+        <optional>
+          <ref name="atomSubtitle"/>
+        </optional>
+        <optional>
+          <ref name="atomTitle"/>
+        </optional>
+        <optional>
+          <ref name="atomUpdated"/>
+        </optional>
+        <zeroOrMore>
+          <ref name="extensionElement"/>
+        </zeroOrMore>
+      </interleave>
+    </element>
+  </define>
+  <define name="atomSubtitle">
+    <element>
+      <name ns="http://www.w3.org/2005/Atom">subtitle</name>
+      <ref name="atomTextConstruct"/>
+    </element>
+  </define>
+  <define name="atomSummary">
+    <element>
+      <name ns="http://www.w3.org/2005/Atom">summary</name>
+      <ref name="atomTextConstruct"/>
+    </element>
+  </define>
+  <define name="atomTitle">
+    <element>
+      <name ns="http://www.w3.org/2005/Atom">title</name>
+      <ref name="atomTextConstruct"/>
+    </element>
+  </define>
+  <define name="atomUpdated">
+    <element>
+      <name ns="http://www.w3.org/2005/Atom">updated</name>
+      <ref name="atomDateConstruct"/>
+    </element>
+  </define>
+  <define name="atomNCName">
+    <data type="string">
+      <param name="minLength">1</param>
+      <param name="pattern">[^:]*</param>
+    </data>
+  </define>
+  <define name="atomMediaType">
+    <data type="string">
+      <param name="pattern">.+/.+</param>
+    </data>
+  </define>
+  <define name="atomLanguageTag">
+    <data type="string">
+      <param name="pattern">[A-Za-z]{1,8}(-[A-Za-z0-9]{1,8})*</param>
+    </data>
+  </define>
+  <define name="atomUri">
+    <text/>
+  </define>
+  <define name="atomEmailAddress">
+    <data type="string">
+      <param name="pattern">.+@.+</param>
+    </data>
+  </define>
+  <define name="simpleExtensionElement">
+    <element>
+      <anyName>
+        <except>
+          <nsName ns="http://www.w3.org/2005/Atom"/>
+        </except>
+      </anyName>
+      <text/>
+    </element>
+  </define>
+  <define name="structuredExtensionElement">
+    <element>
+      <anyName>
+        <except>
+          <nsName ns="http://www.w3.org/2005/Atom"/>
+        </except>
+      </anyName>
+      <choice>
+        <group>
+          <oneOrMore>
+            <attribute>
+              <anyName/>
+              <text/>
+            </attribute>
+          </oneOrMore>
+          <zeroOrMore>
+            <choice>
+              <text/>
+              <ref name="anyElement"/>
+            </choice>
+          </zeroOrMore>
+        </group>
+        <group>
+          <zeroOrMore>
+            <attribute>
+              <anyName/>
+              <text/>
+            </attribute>
+          </zeroOrMore>
+          <group>
+            <optional>
+              <text/>
+            </optional>
+            <oneOrMore>
+              <ref name="anyElement"/>
+            </oneOrMore>
+            <zeroOrMore>
+              <choice>
+                <text/>
+                <ref name="anyElement"/>
+              </choice>
+            </zeroOrMore>
+          </group>
+        </group>
+      </choice>
+    </element>
+  </define>
+  <define name="extensionElement">
+    <choice>
+      <ref name="simpleExtensionElement"/>
+      <ref name="structuredExtensionElement"/>
+    </choice>
+  </define>
+  <define name="undefinedAttribute">
+    <attribute>
+      <anyName>
+        <except>
+          <choice>
+            <name ns="http://www.w3.org/XML/1998/namespace">base</name>
+            <name ns="http://www.w3.org/XML/1998/namespace">lang</name>
+            <nsName ns=""/>
+          </choice>
+        </except>
+      </anyName>
+      <text/>
+    </attribute>
+  </define>
+  <define name="undefinedContent">
+    <zeroOrMore>
+      <choice>
+        <text/>
+        <ref name="anyForeignElement"/>
+      </choice>
+    </zeroOrMore>
+  </define>
+  <define name="anyElement">
+    <element>
+      <anyName/>
+      <zeroOrMore>
+        <choice>
+          <attribute>
+            <anyName/>
+            <text/>
+          </attribute>
+          <text/>
+          <ref name="anyElement"/>
+        </choice>
+      </zeroOrMore>
+    </element>
+  </define>
+  <define name="anyForeignElement">
+    <element>
+      <anyName>
+        <except>
+          <nsName ns="http://www.w3.org/2005/Atom"/>
+        </except>
+      </anyName>
+      <zeroOrMore>
+        <choice>
+          <attribute>
+            <anyName/>
+            <text/>
+          </attribute>
+          <text/>
+          <ref name="anyElement"/>
+        </choice>
+      </zeroOrMore>
+    </element>
+  </define>
+  <define name="anyXHTML">
+    <element>
+      <nsName ns="http://www.w3.org/1999/xhtml"/>
+      <zeroOrMore>
+        <choice>
+          <attribute>
+            <anyName/>
+            <text/>
+          </attribute>
+          <text/>
+          <ref name="anyXHTML"/>
+        </choice>
+      </zeroOrMore>
+    </element>
+  </define>
+  <define name="xhtmlDiv">
+    <element>
+      <name ns="http://www.w3.org/1999/xhtml">div</name>
+      <zeroOrMore>
+        <choice>
+          <attribute>
+            <anyName/>
+            <text/>
+          </attribute>
+          <text/>
+          <ref name="anyXHTML"/>
+        </choice>
+      </zeroOrMore>
+    </element>
+  </define>
+</grammar>

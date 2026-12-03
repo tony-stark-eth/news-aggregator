@@ -10,7 +10,10 @@
 
     <div class="grid grid-cols-1 gap-6 max-w-4xl min-w-0">
         {% if issued %}
-            {% set feed_url = url('app_feed_articles_json') ~ '?access_token=' ~ issued.token %}
+            {% set feeds = [
+                {id: 'api-token-atom-url', label: 'Atom feed of your articles, for feed readers', url: url('app_feed_articles', {format: 'atom'})},
+                {id: 'api-token-feed-url', label: 'JSON Feed of your articles, for dashboards', url: url('app_feed_articles', {format: 'json'})},
+            ] %}
             <section class="card bg-base-100 border border-success shadow-sm" aria-labelledby="api-token-issued-title" data-api-token-issued>
                 <div class="card-body gap-3">
                     <h2 id="api-token-issued-title" class="text-lg font-semibold">Token "{{ issued.name }}" created</h2>
@@ -20,13 +23,15 @@
                                class="input input-bordered join-item w-full min-w-0 h-11 lg:h-10 font-mono text-sm" data-api-token-value>
                         <button type="button" class="btn join-item h-11 lg:h-10 min-h-0" data-copy="api-token-value">Copy</button>
                     </div>
-                    <p class="text-sm font-medium mt-2">JSON Feed of your articles</p>
-                    <div class="join w-full">
-                        <input id="api-token-feed-url" type="text" readonly value="{{ feed_url }}" aria-label="Feed URL with the new token"
-                               class="input input-bordered join-item w-full min-w-0 h-11 lg:h-10 font-mono text-xs">
-                        <button type="button" class="btn join-item h-11 lg:h-10 min-h-0" data-copy="api-token-feed-url">Copy</button>
-                    </div>
-                    <p class="text-xs text-secondary">Add <code>&amp;category=&lt;slug&gt;</code> for one category and <code>&amp;limit=</code> for up to 100 articles. Clients that can send headers should use <code>Authorization: Bearer &lt;token&gt;</code> instead of the query string.</p>
+                    {% for feed in feeds %}
+                        <p class="text-sm font-medium mt-2">{{ feed.label }}</p>
+                        <div class="join w-full">
+                            <input id="{{ feed.id }}" type="text" readonly value="{{ feed.url ~ '?access_token=' ~ issued.token }}" aria-label="{{ feed.label }}, with the new token"
+                                   class="input input-bordered join-item w-full min-w-0 h-11 lg:h-10 font-mono text-xs" data-api-token-feed-url>
+                            <button type="button" class="btn join-item h-11 lg:h-10 min-h-0" data-copy="{{ feed.id }}">Copy</button>
+                        </div>
+                    {% endfor %}
+                    <p class="text-xs text-secondary">Add <code>&amp;category=&lt;slug&gt;</code> for one category and <code>&amp;limit=</code> for up to 100 articles; <code>/feeds/bookmarks.atom</code> and <code>/feeds/bookmarks.json</code> carry your bookmarks. Clients that can send headers should use <code>Authorization: Bearer &lt;token&gt;</code> instead of the query string.</p>
                 </div>
             </section>
         {% endif %}

@@ -365,11 +365,11 @@ Below the rules, **Hidden in the last 7 days** lists the latest 50 articles your
 
 ## Outgoing Feeds and API Tokens
 
-`/api-tokens` (sidebar: System → API tokens) issues read-only tokens. A token is shown once; only its SHA-256 hash is stored, and revoking it stops every reader that uses it. With a token, `GET /feeds/articles.json` returns your articles as a [JSON Feed 1.1](https://www.jsonfeed.org/version/1.1/), in the dashboard's order and with your mute rules applied. Each item carries the summary, the keywords as `tags` and an `_news_aggregator` object with source, category, score and sentiment.
+`/api-tokens` (sidebar: System → API tokens) issues read-only tokens. A token is shown once; only its SHA-256 hash is stored, and revoking it stops every reader that uses it. With a token, `GET /feeds/articles.json` returns your articles as a [JSON Feed 1.1](https://www.jsonfeed.org/version/1.1/), in the dashboard's order and with your mute rules applied. Each item carries the summary, the keywords as `tags` and an `_news_aggregator` object with source, category, score and sentiment. Feed readers get the same items as Atom 1.0 from `/feeds/articles.atom` (summary, category and keywords as `atom:category`, source, score and sentiment in the `na:` namespace). `/feeds/bookmarks.atom` and `/feeds/bookmarks.json` carry your bookmarks.
 
 ```bash
 curl -H "Authorization: Bearer na_…" "https://news.example/feeds/articles.json?category=tech&limit=10"
-# Feed readers that cannot send headers: https://news.example/feeds/articles.json?access_token=na_…
+# Feed readers that cannot send headers: https://news.example/feeds/articles.atom?access_token=na_…
 ```
 
 `?category=<slug>` limits the feed to one category and `?limit=` takes 1 to 100 articles (default 30). A token only opens `/feeds/`; it never signs in to the web interface.
