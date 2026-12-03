@@ -32,8 +32,8 @@ The application code is the same in both: the standalone app needed no change in
      search and 17 more pages in php-wasm, so a change to the app that breaks it fails the pull request.
    - The Tauri binaries of the standalone app and the APK are manual checks (`tauri/run-xvfb.sh`,
      `tauri/android-emulator.sh`): Rust builds of 10+ minutes, and the emulator needs KVM.
-   - Dependencies outside Dependabot today: the Cargo crates of both Tauri apps and the php-wasm npm packages
-     (pinned to 3.1.67; the runtime lacks apcu, sodium and pdo_pgsql).
+   - Dependabot watches the Cargo crates of both Tauri apps and the Bun packages, the php-wasm runtime included
+     (monthly, grouped; the runtime lacks apcu, sodium and pdo_pgsql).
 4. **Update path.** `tauri-plugin-updater` needs a signing key pair and a static update manifest (GitHub Releases
    would do); the APK needs a release key and a channel (side-loading, F-Droid or Play). Nothing of this is set up:
    it needs a release decision and keys that only the owner should hold.
@@ -59,5 +59,4 @@ on Android. Next steps for a product, in order:
 1. Install the arm64 APK on a real phone and measure memory and battery.
 2. Add a settings field for an API key in the standalone app.
 3. Set up release signing and the updater.
-4. Add Dependabot for Cargo and the php-wasm packages.
-5. Add a tray icon if notifications without an open window matter.
+4. Add a tray icon if notifications without an open window matter.

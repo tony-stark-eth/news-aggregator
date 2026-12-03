@@ -357,4 +357,5 @@ SQLite; `scripts/node-poc.mjs` drives it in Node; `web/` runs it in a Web Worker
   script in an app page already reaches all data through the app's own requests, the shell holds no other
   capability, and a cross-origin iframe would break Android's request-body stash.
 - Open for a product: real arm64 device, an API key setting in the standalone app, release signing and the updater,
-  Dependabot for Cargo and the php-wasm packages, tray/foreground service for notifications while closed.
+  tray/foreground service for notifications while closed. Dependabot now covers Cargo and Bun (both Tauri apps,
+  the php-wasm runtime).
