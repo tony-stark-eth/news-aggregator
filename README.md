@@ -65,6 +65,7 @@ Want AI summaries, chat and alerts around the clock, for several devices? Run th
 - **Article bookmarks** — save for later, persist per-user, filter dashboard
 - **Mute rules** — hide articles by keyword, source or category from feed, search and unread counts; mute a source or category from the article card (with Undo) and see what your rules hid in the last 7 days
 - **Outgoing feeds** — read your enriched articles (summary, keywords, score and tone) as Atom from any feed reader or as a JSON Feed from a dashboard, all articles, one category or your bookmarks, plus your alert matches and digests as Atom, with a per-user read-only API token; **Subscribe** in the feed toolbar and on the alert and digest pages hands out the URLs of the view you are looking at
+- **Assistants (MCP)** — an MCP server at `/mcp` lets Claude Code, Claude Desktop or any other MCP client search your articles, list the latest ones (by category, unread or bookmarked) and read one in full, with the same API token and mute rules as the feeds
 - **Deduplication** across sources (URL, title similarity, content fingerprint)
 - **Feed discovery** — paste the address of a website into the source form; "Check feed" lists the RSS and Atom feeds it links to (or finds at common addresses such as `/feed`)
 - **OPML import and export** — bulk source management with duplicate detection
@@ -413,7 +414,7 @@ curl -H "Authorization: Bearer na_…" "https://news.example/feeds/articles.json
 # Feed readers that cannot send headers: https://news.example/feeds/articles.atom?access_token=na_…
 ```
 
-`?category=<slug>` limits the feed to one category and `?limit=` takes 1 to 100 articles (default 30). A token only opens `/feeds/`; it never signs in to the web interface.
+`?category=<slug>` limits the feed to one category and `?limit=` takes 1 to 100 articles (default 30). A token only opens `/feeds/` and the MCP server (`/mcp`); it never signs in to the web interface.
 
 ![API tokens](docs/screenshots/api-tokens.png)
 
@@ -461,6 +462,40 @@ curl -H "Authorization: Bearer na_…" "https://news.example/feeds/articles.json
 ```
 
 Homepage and other dashboards that read RSS or JSON work the same way: a feed URL with `?access_token=` or the `Authorization` header.
+
+## Assistants (MCP)
+
+`/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server (streamable HTTP, `symfony/mcp-bundle`). An assistant connected to it answers "what did my feeds say about the strike this week?" from your articles and cites them. It signs in with an API token from `/api-tokens`, sent as `Authorization: Bearer` header, and sees what you see: your mute rules apply to its lists. Its tools only read; none of them marks an article read.
+
+| Tool | What it returns |
+|---|---|
+| `search_articles` | `query`, optional `days` and `limit` (1–50): the best matches of the chat's hybrid search (meaning and keywords) |
+| `latest_articles` | optional `category` (slug), `unreadOnly`, `bookmarkedOnly`, `limit` (1–50): the newest articles in the feed's order |
+| `get_article` | `id`: one article with its text (the full text when fetched), whether you read or bookmarked it |
+
+Articles come back as compact JSON: id, title, source, category, published, url, summary, keywords and sentiment (-1 to 1).
+
+Claude Code:
+
+```bash
+claude mcp add --transport http news https://news.example/mcp --header "Authorization: Bearer na_…"
+```
+
+Claude Desktop reads local servers from `claude_desktop_config.json`; [`mcp-remote`](https://www.npmjs.com/package/mcp-remote) bridges to the HTTP server and keeps the token in an environment variable:
+
+```json
+{
+  "mcpServers": {
+    "news": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://news.example/mcp", "--header", "Authorization:Bearer ${NEWS_TOKEN}"],
+      "env": { "NEWS_TOKEN": "na_…" }
+    }
+  }
+}
+```
+
+Other clients take the URL and the header the same way. The standalone app has no MCP server (it opens no network port).
 
 ## OPML Import & Export
 

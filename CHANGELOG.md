@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- MCP server for assistants (package 13 step 1): `/mcp` (streamable HTTP, `symfony/mcp-bundle` 0.15 with `nyholm/psr7`) behind the stateless firewall `mcp`, which signs in with the API tokens of the feeds (Bearer header only). Read tools in `App\Mcp\Tool\ArticleTools`: `search_articles` (the chat's hybrid search), `latest_articles` (category, unread only, bookmarked only) and `get_article` (text and the user's read and bookmark state); lists leave out muted articles. Articles as compact JSON (`App\Mcp\McpArticle`). README: "Assistants (MCP)" with the setup for Claude Code and Claude Desktop.
+
 - Alert and digest feeds (package 11 step 4): `/feeds/alerts.atom` (the token user's alert matches, `AlertAtomFeedBuilder`) and `/feeds/digests.atom` (their digests with the Markdown as HTML content, `DigestAtomFeedBuilder`); `App\Shared\Feed\AtomDocument` writes all three Atom feeds. The alert rules and digest pages get the **Subscribe** menu (`api_token/_subscribe_menu.html.twig`), which issues an Atom-only token URL. `PITCH.md` lists outgoing feeds in the comparison. Package 11 is complete.
 
 - First release of the standalone app, `app-v0.2.0`: downloads for Android, Windows, macOS and Linux in the README, with how to open the unsigned Windows and macOS builds (package 12 step 4)
