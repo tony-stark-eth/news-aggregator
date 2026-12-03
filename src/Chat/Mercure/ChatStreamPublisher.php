@@ -33,10 +33,11 @@ final readonly class ChatStreamPublisher implements ChatStreamPublisherInterface
     /**
      * @param list<array{id: int, title: string, summary: string|null, url: string, searchSource?: string, ...}> $citedArticles
      */
-    public function publishDone(string $conversationId, array $citedArticles): void
+    public function publishDone(string $conversationId, array $citedArticles, string $html): void
     {
         $this->publish($conversationId, [
             'citedArticles' => $citedArticles,
+            'html' => $html,
         ], 'done');
     }
 

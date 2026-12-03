@@ -224,3 +224,40 @@
         }
     }
 }
+
+/*
+ * Chat answers rendered from Markdown (App\Chat\Service\ChatMarkdownRenderer, assets/ts/chat.ts, #339).
+ */
+@layer components {
+    .chat-markdown > * + * {
+        @apply mt-2;
+    }
+    .chat-markdown ul {
+        @apply list-disc pl-5;
+    }
+    .chat-markdown ol {
+        @apply list-decimal pl-5;
+    }
+    .chat-markdown li + li {
+        @apply mt-1;
+    }
+    .chat-markdown a {
+        @apply underline underline-offset-2;
+    }
+    .chat-markdown strong,
+    .chat-markdown h1,
+    .chat-markdown h2,
+    .chat-markdown h3,
+    .chat-markdown h4 {
+        @apply font-semibold;
+    }
+    .chat-markdown code {
+        @apply font-mono text-[0.9em];
+    }
+    .chat-markdown pre {
+        @apply overflow-x-auto whitespace-pre rounded bg-base-100/20 p-2;
+    }
+    .chat-markdown blockquote {
+        @apply border-l-2 border-current pl-3;
+    }
+}

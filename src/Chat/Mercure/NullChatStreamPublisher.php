@@ -16,7 +16,7 @@ final readonly class NullChatStreamPublisher implements ChatStreamPublisherInter
         // No-op: Mercure not configured
     }
 
-    public function publishDone(string $conversationId, array $citedArticles): void
+    public function publishDone(string $conversationId, array $citedArticles, string $html): void
     {
         // No-op: Mercure not configured
     }

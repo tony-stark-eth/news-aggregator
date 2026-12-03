@@ -49,7 +49,7 @@ final class MercureProtocolTest extends TestCase
     public static function provideSubscriberSources(): iterable
     {
         yield 'dashboard' => ['assets/ts/mercure-updates.ts'];
-        yield 'chat' => ['templates/chat/index.html.twig'];
+        yield 'chat' => ['assets/ts/chat.ts'];
     }
 
     private function read(string $file): string

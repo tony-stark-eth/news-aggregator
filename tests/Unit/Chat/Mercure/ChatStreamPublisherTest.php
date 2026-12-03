@@ -69,13 +69,14 @@ final class ChatStreamPublisherTest extends TestCase
                 $data = self::decodePayload($update);
                 self::assertSame('/chat/conv-3', self::extractTopic($update));
                 self::assertSame($articles, $data['citedArticles']);
+                self::assertSame('<p>Answer</p>', $data['html']);
                 self::assertSame('done', self::extractEventType($update));
 
                 return true;
             }));
 
         $publisher = new ChatStreamPublisher($hub, $this->createStub(LoggerInterface::class));
-        $publisher->publishDone('conv-3', $articles);
+        $publisher->publishDone('conv-3', $articles, '<p>Answer</p>');
     }
 
     public function testPublishDoneWithEmptyArticles(): void
@@ -92,7 +93,7 @@ final class ChatStreamPublisherTest extends TestCase
             }));
 
         $publisher = new ChatStreamPublisher($hub, $this->createStub(LoggerInterface::class));
-        $publisher->publishDone('conv-empty', []);
+        $publisher->publishDone('conv-empty', [], '');
     }
 
     public function testPublishErrorSendsUpdateWithStreamErrorEventType(): void
