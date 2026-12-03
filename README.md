@@ -512,7 +512,7 @@ Other clients take the URL and the header the same way. The standalone app has n
 
 ## Reader apps (Fever and Google Reader API)
 
-Keep the reader app you like and let the aggregator feed it. `/fever/` speaks the [Fever API](https://feedafever.com/api), which Reeder, Unread, Fiery Feeds, ReadKit and Read You support; `/greader` speaks the Google Reader API (the subset FreshRSS and Miniflux serve), which NetNewsWire, Capy Reader, FeedMe, NewsFlash and Read You support. On **API tokens** → **Reader apps**, **Create a token and show the sign-in** shows, once, what the app asks for: the server URL (Fever or Google Reader), your user name (the account's email, typed exactly as shown for Fever) and a new token as the password. Choose "Fever" as the account type for the Fever server, "FreshRSS" or "Google Reader API" for the `/greader` server.
+Keep the reader app you like and let the aggregator feed it. `/fever/` speaks the [Fever API](https://feedafever.com/api), which Reeder, Unread, Fiery Feeds, ReadKit and Read You support; `/greader` speaks the Google Reader API (the subset FreshRSS and Miniflux serve), which NetNewsWire, Capy Reader, FeedMe, NewsFlash and Read You support. On **API tokens** → **Reader apps**, **Create a token and show the sign-in** shows, once, what the app asks for: the server URL (Fever or Google Reader), your user name (the account's email, typed exactly as shown for Fever) and a new token as the password. Choose "Fever" as the account type for the Fever server, "FreshRSS" or "Google Reader API" for the `/greader` server. Setup per app and what syncs: [docs/reader-apps.md](docs/reader-apps.md).
 
 ![Reader apps on /api-tokens](docs/screenshots/greader-reader-apps.png)
 
