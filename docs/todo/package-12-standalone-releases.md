@@ -9,7 +9,7 @@ warn; the README explains how to open the app anyway).
 So far only the Linux binary (Docker, `tauri/Dockerfile`) and the arm64 APK (`tauri/android.Dockerfile`, debug key,
 pre-release `apk-preview-2026-12-03`) were built, by hand.
 
-## Step 1: CI builds for Linux, Windows and macOS (in PR)
+## Step 1: CI builds for Linux, Windows and macOS (done, #343)
 
 - `.github/workflows/standalone.yml` (or a new workflow): the bundle job uploads `tauri/dist` (shell, php-wasm,
   app bundle; built once on Linux, it is the same on every platform) as an artifact; a matrix job on
@@ -19,7 +19,16 @@ pre-release `apk-preview-2026-12-03`) were built, by hand.
 - Acceptance: all three bundles build in CI; the Linux one passes the Xvfb check (`tauri/run-xvfb.sh` flow); the
   Windows and macOS ones at least start (smoke run with a timeout).
 
-## Step 2: releases with free signing
+## Step 2: releases with free signing (in PR)
+
+Done so far: the four secrets exist (generated 2026-12-03; the maintainer keeps the keystore, its password and the
+updater key outside the repository). `standalone.yml` runs on `app-v*` tags and on `workflow_dispatch` with
+`sign=true` (signs everything, publishes nothing); `scripts/set-app-version.mjs` sets the version from the tag,
+`src-tauri/tauri.release.conf.json` turns on the updater files, job `android` signs the aligned APK from
+`tauri/android.Dockerfile` with `apksigner`, job `release` runs `scripts/release-files.mjs` (assets without spaces,
+`latest.json`, notes). Updater public key for step 3:
+`dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDJFOEFDRUVERTlGODZBM0UKUldRK2F2anA3YzZLTHIrSVAyWk82TW5XS1ZWSyt3dnVKeG1LYzhRZWhSMm04bkx5NzhxdW13WmIK`.
+Release APK certificate SHA-256: `95:D4:A6:61:F4:69:99:EB:57:DB:56:F8:BF:15:68:C0:B1:DD:EA:45:2F:44:F3:05:7C:3C:D8:E8:B3:40:24:F1`.
 
 - Keys, generated locally and stored only as GitHub secrets (never printed): `TAURI_SIGNING_PRIVATE_KEY` (+
   password) for the updater, `ANDROID_KEYSTORE` (base64) + passwords for the APK. The user keeps a backup of the

@@ -15,7 +15,21 @@ on:
       - 'Dockerfile'
       - '.env'
       - '.github/workflows/standalone.yml'
+  # app-v<semver> (not v*, the server image): a release of the standalone app, see job release
+  push:
+    tags: ['app-v*']
   workflow_dispatch:
+    inputs:
+      sign:
+        description: Sign like a release (updater signatures, release-signed APK) without publishing anything
+        type: boolean
+        default: false
+
+# Releases (docs/todo/package-12-standalone-releases.md): the version comes from the tag, the desktop bundles carry
+# updater signatures (TAURI_SIGNING_PRIVATE_KEY), the APK is signed with the release keystore (ANDROID_KEYSTORE).
+# Windows and macOS builds stay unsigned for the operating system (no paid certificates).
+env:
+  SIGN: ${{ startsWith(github.ref, 'refs/tags/app-v') || inputs.sign == true }}
 
 jobs:
   smoke:
@@ -120,16 +134,20 @@ jobs:
             artifacts: |
               desktop/standalone/tauri/src-tauri/target/release/bundle/deb/*.deb
               desktop/standalone/tauri/src-tauri/target/release/bundle/appimage/*.AppImage
+              desktop/standalone/tauri/src-tauri/target/release/bundle/appimage/*.AppImage.sig
           - os: windows-latest
             bundles: msi,nsis
             artifacts: |
               desktop/standalone/tauri/src-tauri/target/release/bundle/msi/*.msi
               desktop/standalone/tauri/src-tauri/target/release/bundle/nsis/*.exe
+              desktop/standalone/tauri/src-tauri/target/release/bundle/nsis/*.exe.sig
           # Apple silicon only; unsigned (docs/todo/package-12-standalone-releases.md)
           - os: macos-latest
             bundles: app,dmg
             artifacts: |
               desktop/standalone/tauri/src-tauri/target/release/bundle/dmg/*.dmg
+              desktop/standalone/tauri/src-tauri/target/release/bundle/macos/*.app.tar.gz
+              desktop/standalone/tauri/src-tauri/target/release/bundle/macos/*.app.tar.gz.sig
     defaults:
       run:
         shell: bash
@@ -168,15 +186,110 @@ jobs:
 
       - run: bun install --frozen-lockfile
 
+      - name: Set the version from the tag
+        if: startsWith(github.ref, 'refs/tags/app-v')
+        run: node ../scripts/set-app-version.mjs "${GITHUB_REF_NAME#app-v}"
+
+      # tauri.release.conf.json adds the updater files (.sig, macOS .app.tar.gz), signed with the updater key
       - name: Build the bundles
-        run: bunx tauri build --bundles ${{ matrix.bundles }}
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ env.SIGN == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ env.SIGN == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+        run: >-
+          bunx tauri build --bundles ${{ matrix.bundles }}
+          ${{ env.SIGN == 'true' && '--config src-tauri/tauri.release.conf.json' || '' }}
 
       - name: Start the app (login page within 3 minutes)
         run: bash ci-smoke.sh src-tauri/target/release/news-aggregator-standalone
 
       - uses: actions/upload-artifact@v4
         with:
-          name: standalone-${{ matrix.os }}
+          name: app-${{ matrix.os }}
           path: ${{ matrix.artifacts }}
           retention-days: 14
           if-no-files-found: error
+
+  android:
+    name: Android APK (release-signed)
+    needs: smoke
+    if: startsWith(github.ref, 'refs/tags/app-v') || inputs.sign == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: desktop/standalone/tauri
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: standalone-dist
+          path: desktop/standalone/tauri/dist
+
+      - name: Set the version from the tag
+        if: startsWith(github.ref, 'refs/tags/app-v')
+        run: node ../scripts/set-app-version.mjs "${GITHUB_REF_NAME#app-v}"
+
+      - uses: docker/setup-buildx-action@v4
+
+      # arm64 only: phones; the x86_64 build is for the emulator (tauri/android-emulator.sh)
+      - name: Build the APK
+        run: docker buildx build -f android.Dockerfile --target apk --build-arg TARGETS=aarch64 --output type=local,dest=build/android .
+
+      # The keystore exists only in this secret and in the maintainer's backup: without it no update installs over
+      # an installed app
+      - name: Sign the APK with the release key
+        env:
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          KS="$RUNNER_TEMP/release.p12"
+          printf '%s' "$ANDROID_KEYSTORE" | base64 -d > "$KS"
+          TOOLS="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          VERSION=$(node -p 'require("./src-tauri/tauri.conf.json").version')
+          OUT="build/android/News-Aggregator-Standalone_${VERSION}_arm64.apk"
+          "$TOOLS/apksigner" sign --ks "$KS" --ks-pass env:ANDROID_KEYSTORE_PASSWORD --ks-key-alias news-aggregator \
+            --out "$OUT" build/android/news-aggregator-standalone-unsigned.apk
+          rm "$KS"
+          "$TOOLS/apksigner" verify --print-certs "$OUT" | grep 'SHA-256'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-android
+          path: desktop/standalone/tauri/build/android/News-Aggregator-Standalone_*.apk
+          retention-days: 14
+          if-no-files-found: error
+
+  release:
+    name: Publish the pre-release
+    needs: [app, android]
+    if: startsWith(github.ref, 'refs/tags/app-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: app-*
+          path: artifacts
+
+      - name: Collect the files and write latest.json
+        run: node desktop/standalone/scripts/release-files.mjs artifacts release "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY"
+
+      - name: Publish the pre-release
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/assets/* --prerelease --latest=false \
+            --title "Standalone app ${GITHUB_REF_NAME#app-v}" --notes-file release/NOTES.md
+
+      # releases/latest is the server's release, so the updater reads a fixed release that keeps only latest.json
+      - name: Point the updater at this release
+        run: |
+          gh release view app-updates >/dev/null 2>&1 || gh release create app-updates --prerelease --latest=false \
+            --title "Standalone app: update manifest" \
+            --notes "latest.json for the standalone app's updater; it points at the newest app-v* release."
+          gh release upload app-updates release/latest.json --clobber
