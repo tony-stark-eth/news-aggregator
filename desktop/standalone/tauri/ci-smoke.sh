@@ -14,7 +14,8 @@ export STANDALONE_LOG=1
 
 if [ "$OS" = Linux ]; then
   export WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 LIBGL_ALWAYS_SOFTWARE=1
-  xvfb-run -a -s '-screen 0 1280x800x24' dbus-run-session -- "$BIN" 2>"$LOG" >/dev/null &
+  # xvfb-run sends the command's stderr to its stdout, so the log takes both
+  xvfb-run -a -s '-screen 0 1280x800x24' dbus-run-session -- "$BIN" >"$LOG" 2>&1 &
 else
   "$BIN" 2>"$LOG" >/dev/null &
 fi
@@ -23,7 +24,9 @@ APP=$!
 stop() {
   case "$OS" in
     MINGW*|MSYS*|CYGWIN*) taskkill //F //IM "$(basename "$BIN")" >/dev/null 2>&1 || true ;;
-    *) pkill -f news-aggregator-standalone || true; kill "$APP" 2>/dev/null || true ;;
+    # By process name, not -f: this script's own command line names the binary. Linux cuts names to 15 characters
+    Linux) pkill -x "$(basename "$BIN" | cut -c1-15)" || true; kill "$APP" 2>/dev/null || true ;;
+    *) pkill -x "$(basename "$BIN")" || true; kill "$APP" 2>/dev/null || true ;;
   esac
 }
 
