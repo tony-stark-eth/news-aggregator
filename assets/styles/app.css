@@ -104,3 +104,8 @@
 .htmx-request.htmx-indicator {
     display: flex;
 }
+
+/* A muted card (assets/ts/mute-from-card.ts) leaves the feed; .card's display would otherwise win over [hidden] */
+[data-article-card][hidden] {
+    display: none;
+}

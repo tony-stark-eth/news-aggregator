@@ -15,7 +15,7 @@ const SCROLL_OFFSET_PX = 72;
 let currentCard: HTMLElement | null = null;
 
 function cards(): HTMLElement[] {
-    return Array.from(document.querySelectorAll<HTMLElement>('[data-article-card]'));
+    return Array.from(document.querySelectorAll<HTMLElement>('[data-article-card]:not([hidden])'));
 }
 
 function pane(): HTMLElement | null {

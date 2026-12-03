@@ -18,10 +18,13 @@ reach alerts, digests and chat.
 - Acceptance: unit tests for the entity and controllers, an integration test for the filter on PostgreSQL,
   `MobileLayoutTest` covers the page, screenshots on desktop and mobile.
 
-## Step 2: mute from the article card
+## Step 2: mute from the article card (done)
 
 - The card's overflow offers "Mute source" and "Mute category"; the card leaves the feed in place (htmx) and a toast
   offers undo (deletes the rule again).
+- Done as `MuteFromArticleController` (`POST /articles/{id}/mute/{kind}`): the toast names the rule's target, the script
+  hides every card on the page that matches it (not only the clicked one) and Undo brings them back; focus moves to Undo
+  and back to the first restored card.
 
 ## Step 3: muted view
 
