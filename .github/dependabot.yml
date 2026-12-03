@@ -23,3 +23,26 @@ updates:
       interval: monthly
     assignees:
       - tony-stark-eth
+
+  # Tauri apps: the thin shell and the standalone app (package 8)
+  - package-ecosystem: cargo
+    directories: [/desktop/src-tauri, /desktop/standalone/tauri/src-tauri]
+    schedule:
+      interval: monthly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    assignees:
+      - tony-stark-eth
+
+  # Front-end build (Tailwind, daisyUI), the shell's start page and the standalone app's php-wasm runtime; the
+  # standalone workflow runs the app in the new runtime before a bump can merge
+  - package-ecosystem: bun
+    directories: [/, /desktop, /desktop/standalone]
+    schedule:
+      interval: monthly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    assignees:
+      - tony-stark-eth
