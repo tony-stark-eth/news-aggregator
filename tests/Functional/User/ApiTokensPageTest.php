@@ -132,6 +132,10 @@ final class ApiTokensPageTest extends WebTestCase
             $repository->save($user, flush: true);
         }
 
+        // access_control requires ROLE_ADMIN; a user created by another test may lack it
+        $user->setRoles(['ROLE_ADMIN']);
+        $repository->save($user, flush: true);
+
         $client->loginUser($user);
 
         return [$client, $user];

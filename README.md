@@ -29,7 +29,8 @@ Self-hosted, AI-enhanced RSS/Atom news aggregator built with Symfony 8 + Franken
 - **Multi-language translation** — translates articles to all configured display languages (EN/DE/FR) with client-side language selector; originals preserved
 - **Smart alerts** with keyword and AI-based evaluation
 - **Alert rule fixtures** — define alert strategies in YAML files, load via CLI
-- **Periodic digests** with AI-generated editorial summaries
+- **Periodic digests** with AI-generated editorial summaries; schedule presets with a plain-language preview
+- **Chat assistant (Ask)** — ask questions about your articles; the answer cites the articles it found with hybrid semantic (pgvector) and keyword search, streams while it works, and conversations stay in a history
 - **Full-text search** via SEAL + Loupe (zero infrastructure, SQLite-based) with auto-reindexing
 - **Inline article filter** — client-side search-as-you-type on the dashboard
 - **Sentiment scoring** — AI-extracted sentiment (-1.0 to +1.0) at zero extra cost, with rule-based keyword fallback
@@ -39,18 +40,23 @@ Self-hosted, AI-enhanced RSS/Atom news aggregator built with Symfony 8 + Franken
 - **Article scoring & ranking** based on recency, source reliability, and category weights
 - **Score explanation tooltip** — hover to see scoring breakdown
 - **Article bookmarks** — save for later, persist per-user, filter dashboard
-- **Mute rules** — hide articles by keyword, source or category from feed, search and unread counts
-- **Outgoing feeds** — read your enriched articles as a JSON Feed (with summary, keywords, score and tone) from a feed reader or a dashboard, with a per-user read-only API token
+- **Mute rules** — hide articles by keyword, source or category from feed, search and unread counts; mute a source or category from the article card (with Undo) and see what your rules hid in the last 7 days
+- **Outgoing feeds** — read your enriched articles (summary, keywords, score and tone) as Atom from any feed reader or as a JSON Feed from a dashboard, all articles, one category or your bookmarks, with a per-user read-only API token
 - **Deduplication** across sources (URL, title similarity, content fingerprint)
 - **Feed discovery** — paste the address of a website into the source form; "Check feed" lists the RSS and Atom feeds it links to (or finds at common addresses such as `/feed`)
 - **OPML import and export** — bulk source management with duplicate detection
 - **Full-text article fetch (Readability)** — Phase 1.5 pipeline with per-domain rate limiting and per-source toggle
-- **Real-time updates via Mercure SSE** — new articles banner, in-place enrichment updates
+- **Real-time updates via Mercure SSE** — new articles banner, in-place enrichment updates, alert matches as system notifications
 - **Installable app (PWA)** — install from the browser, shortcuts to Unread, Saved, Ask and Search; pages and articles read before stay readable when the server cannot be reached
 - **htmx** — declarative partial page updates, no-reload filtering, inline actions
+- **Mobile layout** — bottom tab bar, tables as cards, 44px touch targets; light and dark theme following the system
+- **Desktop and Android app (experimental)** — a Tauri shell for a server, and a standalone build that runs the whole app in WebAssembly without a server
 - **Health check endpoint** (`/health`) — container orchestration, no auth required
 - **Settings UI** — sections for account (theme, reading language), reading, AI & privacy (models in use, what is sent to OpenRouter), notifications and system; runtime configuration of display languages, fetch interval, retention periods
-- **Dynamic paid model routing** — automatic acceleration when enrichment queue is deep
+- **Model failover** — free OpenRouter models in a chain; a rate-limited model pauses instead of ending the chain; an optional paid model takes over when the enrichment queue is deep
+- **Own model endpoint** — run enrichment, chat, alerts and digests on Ollama, LM Studio, vLLM or any other OpenAI-compatible server instead of OpenRouter
+- **AI statistics** — `/stats/ai` shows quality and call durations (median, 90th percentile) per model; the pipeline page shows how long articles wait for enrichment
+- **Pipeline status** — one light and one sentence per pipeline (feeds, full text, enrichment, embeddings, sentiment), status chips in the top bar
 - **Data retention** with configurable cleanup intervals
 - **Scheduled maintenance** — daily cleanup + search reindex, embedding and sentiment backfills as a trickle, via Symfony Scheduler, with schedule state that survives worker restarts
 - Single-user auth, multi-user ready architecture
@@ -342,6 +348,12 @@ Articles are indexed via SEAL + Loupe (SQLite-based, zero infrastructure). Searc
 - **Memory** — Loupe keeps its vocabulary in memory while indexing (about 100 MB for 16,000 full-text articles), so the workers run with `memory_limit=512M` and stop gracefully at 256 MB.
 - **Reindex on start** — the web container brings the index up to date in the background when it starts. Unchanged articles are skipped, so this takes seconds unless the index is empty.
 - **Manual reindex**: `make sf c="app:search-reindex"` (add `-v` for progress and memory per batch). Building an empty index needs memory in proportion to the vocabulary — about 250 MB and 7 minutes for 16,000 full-text articles — so raise the limit for that case: `docker compose exec php php -d memory_limit=512M bin/console app:search-reindex`
+
+## Chat Assistant (Ask)
+
+**/chat** (sidebar: Read → Chat; tab bar: Ask) answers questions about your articles: "What happened with chip exports this week?", "Compare how two sources report the election". The assistant (`symfony/ai-agent`) calls a search tool up to five times per question; the tool combines semantic search over the article embeddings (pgvector) with the keyword index, so it still finds articles when embeddings are off. The answer cites the articles it used, which appear as sources below it, and status lines ("Searching articles…") stream in over Mercure while it works. **History** reopens earlier conversations; **New Conversation** starts over. The tone follows the [Mood](#mood-sentiment) setting. Chat runs on the same models as the enrichment, including an [own endpoint](#own-model); mute rules do not apply to it.
+
+![Chat answer citing an article](docs/screenshots/readme-chat.png)
 
 ## Article Bookmarking
 
