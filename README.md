@@ -30,13 +30,14 @@ No web server, no Docker, no database to set up: the standalone app carries the 
 
 - **Android:** download the APK from the pre-release [Standalone Android app, arm64 preview](https://github.com/tony-stark-eth/news-aggregator/releases/tag/apk-preview-2026-12-03), allow installs from that source, sign in with `demo@localhost` / `standalone-demo`. 58 MB, arm64 phones.
 - **Linux desktop:** build it from source with Docker, no Rust on the host (`desktop/standalone/tauri/`, see [Desktop app](#desktop-app-experimental)); ready-made downloads for Linux, Windows and macOS follow.
+- **Updates:** from the first release on, the desktop app checks on start for a newer signed release and asks before it installs it (Windows, macOS, the Linux AppImage; a `.deb` updates with the next `.deb`). On Android, [Obtainium](https://github.com/ImranR98/Obtainium) can watch this repository's `app-v*` releases.
 - **Preview, not a release yet:** the APK is signed with a debug key (no updates over it), enrichment is rule-based only (the app has no setting for an AI key yet), and alert matches only go to the notification log (no push). Measurements and limits: [`docs/desktop.md`](docs/desktop.md); details below in [Desktop app](#desktop-app-experimental).
 
 Want AI summaries, chat and alerts around the clock, for several devices? Run the server version below; the apps and the browser then share one account.
 
 ## Features
 
-- **Standalone app without a server (preview)** — the whole aggregator as PHP in WebAssembly with SQLite in a Tauri 2 app for Android and the desktop; fetches feeds on the device, works offline
+- **Standalone app without a server (preview)** — the whole aggregator as PHP in WebAssembly with SQLite in a Tauri 2 app for Android and the desktop; fetches feeds on the device, works offline; the desktop app updates itself from signed releases
 - **RSS/Atom feed aggregation** from configurable sources
 - **AI-powered categorization & summarization** via OpenRouter free models (with rule-based fallback)
 - **Keyword extraction** — AI-extracted entities (people, orgs, places) displayed as tags, searchable

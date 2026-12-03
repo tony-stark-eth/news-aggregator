@@ -19,7 +19,7 @@ pre-release `apk-preview-2026-12-03`) were built, by hand.
 - Acceptance: all three bundles build in CI; the Linux one passes the Xvfb check (`tauri/run-xvfb.sh` flow); the
   Windows and macOS ones at least start (smoke run with a timeout).
 
-## Step 2: releases with free signing (in PR)
+## Step 2: releases with free signing (done, #344)
 
 Done so far: the four secrets exist (generated 2026-12-03; the maintainer keeps the keystore, its password and the
 updater key outside the repository). `standalone.yml` runs on `app-v*` tags and on `workflow_dispatch` with
@@ -38,7 +38,7 @@ Release APK certificate SHA-256: `95:D4:A6:61:F4:69:99:EB:57:DB:56:F8:BF:15:68:C
 - `latest.json` for the updater goes to a fixed release `app-updates` (`gh release upload --clobber`), because
   `releases/latest` points at the server release.
 
-## Step 3: updater in the desktop app
+## Step 3: updater in the desktop app (in PR)
 
 - `tauri-plugin-updater` (+ dialog/process): on start, check
   `https://github.com/tony-stark-eth/news-aggregator/releases/download/app-updates/latest.json`, ask, install,
