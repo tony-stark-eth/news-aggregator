@@ -34,8 +34,10 @@ hybrid search of the chat (`ArticleSearchTool`).
    and refuses a duplicate name of the same user. `AlertRuleInput` now validates the form too (severity 1–10,
    cooldown ≥ 1, which the server did not check before). The web pages `/alerts` still list every user's rules (the
    whole app is admin only); the tools stay with the caller's own.
-3. **Alerts and digests** — `recent_alert_matches` and `latest_digest` (Markdown), the same data as the Atom feeds of
-   package 11 step 4.
+3. **Alerts and digests** (done) — `recent_alert_matches` and `latest_digest` (Markdown), the same data as the Atom feeds of
+   package 11 step 4. Done as: `recent_alert_matches` returns JSON like the other lists (rule, delivery status, AI
+   severity and explanation, the article's brief); `latest_digest` takes an optional digest name and returns the
+   digest's Markdown with a heading, the generation time and the link to `/digests/log/{id}`.
 4. **Connect page and docs** — "Connect an assistant" on `/api-tokens`: issues a token named "MCP" and shows the URL
    and copy-ready snippets once, like the Subscribe menu. A recorded session in `docs/mcp.md`, `PITCH.md` row,
    screenshots.
