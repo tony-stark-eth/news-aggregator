@@ -20,10 +20,11 @@ as Glance or Homepage, without leaving their tools. Per-user API tokens are the 
 - Acceptance: unit tests for the entity, the handler and the feed builder; functional tests for the page, the
   firewall (no token, a wrong token, a revoked token, header and query string) and the feed; screenshots.
 
-## Step 2: Atom feeds
+## Step 2: Atom feeds (done)
 
 - `/feeds/articles.atom` (same `?category=`) and `/feeds/bookmarks.atom` with the same items; validated against
-  the Atom schema in an integration test.
+  the Atom schema (RFC 4287 RELAX NG, `tests/Support/Schema/atom.rng`) in unit and functional tests.
+- One `ArticleFeedController` serves `{articles,bookmarks}.{json,atom}`, so `/feeds/bookmarks.json` came along.
 
 ## Step 3: subscribe UI
 
