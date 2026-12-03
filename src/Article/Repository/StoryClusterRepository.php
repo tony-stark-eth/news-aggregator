@@ -124,17 +124,35 @@ final class StoryClusterRepository extends ServiceEntityRepository implements St
             ->getQuery()
             ->execute();
 
-        /** @var array{articles: int|string, sources: int|string} $counts */
-        $counts = $this->getEntityManager()->createQueryBuilder()
-            ->select('COUNT(a.id) AS articles', 'COUNT(DISTINCT a.source) AS sources')
-            ->from(Article::class, 'a')
-            ->where('a.cluster = :cluster')
+        $this->recount($cluster);
+        $this->relift($cluster);
+    }
+
+    public function detach(StoryCluster $cluster, int $articleId): bool
+    {
+        $this->getEntityManager()->createQueryBuilder()
+            ->update(Article::class, 'a')
+            ->set('a.cluster', 'NULL')
+            ->where('a.id = :id')
+            ->andWhere('a.cluster = :cluster')
+            ->setParameter('id', $articleId)
             ->setParameter('cluster', $cluster->getId())
             ->getQuery()
-            ->getSingleResult();
+            ->execute();
 
-        $cluster->updateCounts((int) $counts['articles'], (int) $counts['sources']);
+        $members = $this->findMembers((int) $cluster->getId());
+        if (\count($members) < 2) {
+            $this->dissolve($cluster);
+
+            return false;
+        }
+
+        $seenAt = array_map(static fn (StoryArticle $member): \DateTimeImmutable => $member->seenAt, $members);
+        $cluster->respan(min($seenAt), max($seenAt));
+        $this->recount($cluster);
         $this->relift($cluster);
+
+        return true;
     }
 
     public function relift(StoryCluster $cluster): void
@@ -179,6 +197,37 @@ final class StoryClusterRepository extends ServiceEntityRepository implements St
         $deleted = $em->createQuery(\sprintf('DELETE FROM %s c WHERE c.articleCount < 2', StoryCluster::class))->execute();
 
         return \is_int($deleted) ? $deleted : 0;
+    }
+
+    private function recount(StoryCluster $cluster): void
+    {
+        /** @var array{articles: int|string, sources: int|string} $counts */
+        $counts = $this->getEntityManager()->createQueryBuilder()
+            ->select('COUNT(a.id) AS articles', 'COUNT(DISTINCT a.source) AS sources')
+            ->from(Article::class, 'a')
+            ->where('a.cluster = :cluster')
+            ->setParameter('cluster', $cluster->getId())
+            ->getQuery()
+            ->getSingleResult();
+
+        $cluster->updateCounts((int) $counts['articles'], (int) $counts['sources']);
+    }
+
+    /**
+     * The single-story form of pruneAfterArticleRemoval(): the last member leaves and the story is deleted.
+     */
+    private function dissolve(StoryCluster $cluster): void
+    {
+        $this->getEntityManager()->createQueryBuilder()
+            ->update(Article::class, 'a')
+            ->set('a.cluster', 'NULL')
+            ->where('a.cluster = :cluster')
+            ->setParameter('cluster', $cluster->getId())
+            ->getQuery()
+            ->execute();
+
+        $this->getEntityManager()->remove($cluster);
+        $this->getEntityManager()->flush();
     }
 
     private function storyArticleQuery(): QueryBuilder

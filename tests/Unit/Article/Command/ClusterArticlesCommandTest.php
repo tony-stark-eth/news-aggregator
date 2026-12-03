@@ -7,9 +7,12 @@ namespace App\Tests\Unit\Article\Command;
 use App\Article\Cluster\StoryArticle;
 use App\Article\Cluster\StoryCandidateSet;
 use App\Article\Cluster\StoryClustererInterface;
+use App\Article\Cluster\StoryClusterRefinerInterface;
+use App\Article\Cluster\StoryRefinement;
 use App\Article\Command\ClusterArticlesCommand;
 use App\Article\Entity\StoryCluster;
 use App\Article\Repository\StoryClusterRepositoryInterface;
+use App\Chat\Service\EmbeddingServiceInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\UsesClass;
@@ -22,6 +25,7 @@ use Symfony\Component\Console\Tester\CommandTester;
 #[UsesClass(StoryArticle::class)]
 #[UsesClass(StoryCandidateSet::class)]
 #[UsesClass(StoryCluster::class)]
+#[UsesClass(StoryRefinement::class)]
 final class ClusterArticlesCommandTest extends TestCase
 {
     public function testRunsTheRulesOverStoredArticlesOldestFirst(): void
@@ -55,7 +59,7 @@ final class ClusterArticlesCommandTest extends TestCase
                 return $clusterId;
             });
 
-        $tester = new CommandTester(new ClusterArticlesCommand($repository, $clusterer, new MockClock('2026-12-03 12:00:00')));
+        $tester = new CommandTester($this->command($repository, $clusterer, new MockClock('2026-12-03 12:00:00')));
 
         self::assertSame(Command::SUCCESS, $tester->execute([]));
         self::assertSame([2, 3, 1], $seen);
@@ -69,7 +73,7 @@ final class ClusterArticlesCommandTest extends TestCase
             ->with(self::equalTo(new \DateTimeImmutable('2026-12-01 12:00:00')))
             ->willReturn([]);
 
-        $tester = new CommandTester(new ClusterArticlesCommand($repository, $this->createStub(StoryClustererInterface::class), new MockClock('2026-12-03 12:00:00')));
+        $tester = new CommandTester($this->command($repository, $this->createStub(StoryClustererInterface::class), new MockClock('2026-12-03 12:00:00')));
 
         self::assertSame(Command::SUCCESS, $tester->execute([
             '--since' => '48h',
@@ -98,10 +102,51 @@ final class ClusterArticlesCommandTest extends TestCase
             return $article->clusterId;
         });
 
-        $tester = new CommandTester(new ClusterArticlesCommand($repository, $clusterer, new MockClock('2026-12-03 12:00:00')));
+        $tester = new CommandTester($this->command($repository, $clusterer, new MockClock('2026-12-03 12:00:00')));
 
         self::assertSame(Command::SUCCESS, $tester->execute([]));
         self::assertStringContainsString('3 articles checked, 0 joined a story. 3 stories in that time, 1 lifted by a new source.', $this->display($tester));
+    }
+
+    public function testRefinesEveryArticleOldestFirstWithTheConfiguredModelAndCountsTheChanges(): void
+    {
+        $repository = $this->createStub(StoryClusterRepositoryInterface::class);
+        $repository->method('findStoryArticles')->willReturn([
+            $this->article(1, '2026-12-03 10:00:00'),
+            $this->article(2, '2026-12-01 10:00:00'),
+            $this->article(3, '2026-12-02 10:00:00'),
+        ]);
+        $clusterer = $this->createStub(StoryClustererInterface::class);
+        $clusterer->method('cluster')->willReturn(null);
+        $refined = [];
+        $refiner = $this->createMock(StoryClusterRefinerInterface::class);
+        $refiner->expects(self::exactly(3))->method('refine')
+            ->willReturnCallback(static function (int $articleId, string $model) use (&$refined): StoryRefinement {
+                $refined[] = $articleId . ' ' . $model;
+
+                return match ($articleId) {
+                    2 => new StoryRefinement(joined: true),
+                    3 => new StoryRefinement(detached: true, joined: true),
+                    default => new StoryRefinement(),
+                };
+            });
+
+        $tester = new CommandTester(new ClusterArticlesCommand($repository, $clusterer, new MockClock('2026-12-03 12:00:00'), $refiner, $this->embeddings('embed-model')));
+
+        self::assertSame(Command::SUCCESS, $tester->execute([]));
+        self::assertSame(['2 embed-model', '3 embed-model', '1 embed-model'], $refined);
+        self::assertStringContainsString('Embeddings (embed-model): 2 joined a story, 1 left one.', $this->display($tester));
+    }
+
+    public function testSaysWhenNoEmbeddingModelIsConfigured(): void
+    {
+        $repository = $this->createStub(StoryClusterRepositoryInterface::class);
+        $repository->method('findStoryArticles')->willReturn([]);
+
+        $tester = new CommandTester($this->command($repository, $this->createStub(StoryClustererInterface::class), new MockClock(), ''));
+
+        self::assertSame(Command::SUCCESS, $tester->execute([]));
+        self::assertStringContainsString('Embeddings (no model): 0 joined a story, 0 left one.', $this->display($tester));
     }
 
     /**
@@ -121,12 +166,28 @@ final class ClusterArticlesCommandTest extends TestCase
         $repository = $this->createMock(StoryClusterRepositoryInterface::class);
         $repository->expects(self::never())->method('findStoryArticles');
 
-        $tester = new CommandTester(new ClusterArticlesCommand($repository, $this->createStub(StoryClustererInterface::class), new MockClock()));
+        $tester = new CommandTester($this->command($repository, $this->createStub(StoryClustererInterface::class), new MockClock()));
 
         self::assertSame(Command::INVALID, $tester->execute([
             '--since' => $since,
         ]));
         self::assertStringContainsString('--since takes a number of days or hours', $tester->getDisplay());
+    }
+
+    private function command(StoryClusterRepositoryInterface $repository, StoryClustererInterface $clusterer, MockClock $clock, string $model = 'embed-model'): ClusterArticlesCommand
+    {
+        $refiner = $this->createStub(StoryClusterRefinerInterface::class);
+        $refiner->method('refine')->willReturn(new StoryRefinement());
+
+        return new ClusterArticlesCommand($repository, $clusterer, $clock, $refiner, $this->embeddings($model));
+    }
+
+    private function embeddings(string $model): EmbeddingServiceInterface
+    {
+        $embeddings = $this->createStub(EmbeddingServiceInterface::class);
+        $embeddings->method('getModel')->willReturn($model);
+
+        return $embeddings;
     }
 
     /**

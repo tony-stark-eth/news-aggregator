@@ -67,6 +67,12 @@ interface StoryClusterRepositoryInterface
     public function merge(StoryCluster $from, StoryCluster $into): void;
 
     /**
+     * Takes the article out of the story. The story gets its counts, time span and lift recomputed, or, with fewer
+     * than two members left, is dissolved (the last member leaves, the story is deleted). Returns whether it remains.
+     */
+    public function detach(StoryCluster $cluster, int $articleId): bool;
+
+    /**
      * After articles were deleted: recomputes the counts, detaches the last member of clusters with fewer than two
      * members left and deletes those clusters. Returns the number of deleted clusters.
      */

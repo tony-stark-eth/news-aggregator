@@ -70,6 +70,14 @@ final class InMemoryStoryClusterRepository implements StoryClusterRepositoryInte
         return $this->members;
     }
 
+    /**
+     * @return list<StoryArticle> every remembered article, in the order remembered
+     */
+    public function articles(): array
+    {
+        return array_values($this->articles);
+    }
+
     public function loadedSince(): ?\DateTimeImmutable
     {
         return $this->since;
@@ -180,6 +188,32 @@ final class InMemoryStoryClusterRepository implements StoryClusterRepositoryInte
         }
 
         unset($this->clusters[(int) $from->getId()]);
+    }
+
+    public function detach(StoryCluster $cluster, int $articleId): bool
+    {
+        $this->calls[] = \sprintf('detach %d from %d', $articleId, (int) $cluster->getId());
+        if (($this->members[$articleId] ?? null) === $cluster->getId()) {
+            unset($this->members[$articleId]);
+        }
+
+        $members = $this->findMembers((int) $cluster->getId());
+        if (\count($members) < 2) {
+            foreach ($members as $member) {
+                unset($this->members[$member->id]);
+            }
+
+            unset($this->clusters[(int) $cluster->getId()]);
+
+            return false;
+        }
+
+        $seenAt = array_map(static fn (StoryArticle $member): \DateTimeImmutable => $member->seenAt, $members);
+        $cluster->respan(min($seenAt), max($seenAt));
+        $cluster->updateCounts(\count($members), \count(array_unique(array_map(static fn (StoryArticle $member): int => $member->sourceId, $members))));
+        $this->relift($cluster);
+
+        return true;
     }
 
     public function pruneAfterArticleRemoval(): int

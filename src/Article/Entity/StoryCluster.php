@@ -81,6 +81,15 @@ class StoryCluster
         $this->lastSeenAt = max($this->lastSeenAt, $seenAt);
     }
 
+    /**
+     * Sets the time span anew after a member left, from the report times of the members that stay.
+     */
+    public function respan(\DateTimeImmutable $firstSeenAt, \DateTimeImmutable $lastSeenAt): void
+    {
+        $this->firstSeenAt = min($firstSeenAt, $lastSeenAt);
+        $this->lastSeenAt = max($firstSeenAt, $lastSeenAt);
+    }
+
     public function getArticleCount(): int
     {
         return $this->articleCount;
