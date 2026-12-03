@@ -131,6 +131,8 @@ jobs:
           # 22.04: the oldest glibc still on GitHub runners, so the .deb and the AppImage run on older systems too
           - os: ubuntu-22.04
             bundles: deb,appimage
+            # linuxdeploy (AppImage) says nothing about a failure without it
+            flags: --verbose
             artifacts: |
               desktop/standalone/tauri/src-tauri/target/release/bundle/deb/*.deb
               desktop/standalone/tauri/src-tauri/target/release/bundle/appimage/*.AppImage
@@ -190,13 +192,14 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/app-v')
         run: node ../scripts/set-app-version.mjs "${GITHUB_REF_NAME#app-v}"
 
-      # tauri.release.conf.json adds the updater files (.sig, macOS .app.tar.gz), signed with the updater key
+      # tauri.release.conf.json adds the updater files (.sig, macOS .app.tar.gz), signed with the updater key; the
+      # bundler wants plugins.updater (public key, endpoint) for that even before the app has the updater plugin
       - name: Build the bundles
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ env.SIGN == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ env.SIGN == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
         run: >-
-          bunx tauri build --bundles ${{ matrix.bundles }}
+          bunx tauri build --bundles ${{ matrix.bundles }} ${{ matrix.flags }}
           ${{ env.SIGN == 'true' && '--config src-tauri/tauri.release.conf.json' || '' }}
 
       - name: Start the app (login page within 3 minutes)
