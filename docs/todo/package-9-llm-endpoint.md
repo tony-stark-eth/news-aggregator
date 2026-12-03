@@ -63,12 +63,15 @@ Done:
 
 Moved to step 5: the duration of each AI call per model.
 
-## Step 4: embeddings on the own endpoint
+## Step 4: embeddings on the own endpoint (done)
 
-- The `article.embedding` column is `vector(2048)`. `EmbeddingService` already refuses a vector of another size
-  per request, and the breaker pauses the model after five failures. Still open: say so once and clearly (settings
-  page or pipeline page) instead of only in the log, and document how to change the column for a model with
-  another dimension.
+- The `article.embedding` column is `vector(2048)`. `EmbeddingService` refuses a vector of another size, the breaker
+  pauses the model after five failures and now also keeps the size the model returned (`recordDimensionMismatch()`,
+  no expiry, cleared by the next success). The pipeline page shows it in the Embedding Pipeline block.
+- README "Embedding dimensions": change the column and `EmbeddingService::DIMENSIONS` together, reset
+  `embedding_model` and `embedding_requested_at`, let the backfill re-embed.
+- Not done: the size as an env variable with a command that alters the column. A Docker user cannot change the
+  constant today; worth it only if someone runs a model with another size.
 
 ## Step 5: call durations per model
 

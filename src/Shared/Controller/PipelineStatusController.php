@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Shared\Controller;
 
 use App\Article\Repository\ArticleRepositoryInterface;
+use App\Chat\Service\EmbeddingBreakerInterface;
+use App\Chat\Service\EmbeddingService;
 use App\Chat\Service\EmbeddingServiceInterface;
 use App\Shared\AI\Service\ModelQualityTrackerInterface;
 use App\Shared\AI\ValueObject\ModelQualityCategory;
@@ -25,6 +27,7 @@ final readonly class PipelineStatusController
         private ModelQualityTrackerInterface $modelQualityTracker,
         private ClockInterface $clock,
         private EmbeddingServiceInterface $embeddingService,
+        private EmbeddingBreakerInterface $embeddingBreaker,
     ) {
     }
 
@@ -52,6 +55,8 @@ final readonly class PipelineStatusController
             'backgroundQueueDepth' => $this->queueDepthService->getBackgroundQueueDepth(),
             'modelStats' => $this->modelQualityTracker->getStatsByCategory(ModelQualityCategory::Enrichment),
             'embeddingModel' => $this->embeddingService->getModel(),
+            'embeddingDimensionMismatch' => $this->embeddingBreaker->dimensionMismatch($this->embeddingService->getModel()),
+            'embeddingColumnDimensions' => EmbeddingService::DIMENSIONS,
             'embeddingStats' => $this->articleRepository->getEmbeddingStats($this->embeddingService->getModel()),
             'sentimentStats' => $this->articleRepository->getSentimentStats(),
             'sentimentDistribution' => $this->articleRepository->getSentimentDistribution(

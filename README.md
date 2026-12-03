@@ -284,8 +284,23 @@ AI_MODELS=qwen3:8b,llama3.2
 
 - The app calls `<AI_BASE_URL>/v1/chat/completions` (a trailing `/v1` in the URL is fine). `AI_MODELS` is the failover chain: the first model answers, the next ones take over on errors. Without a model the app stays rule-based.
 - The OpenRouter key, the free-model list, model discovery and `OPENROUTER_PAID_FALLBACK_MODEL` are not used; only `AI_API_KEY` is sent, and only to the own endpoint.
-- Embeddings use `AI_EMBEDDING_MODEL` at `<AI_BASE_URL>/v1/embeddings`. It must return 2048 dimensions (the `article.embedding` column); without it semantic search is off and the keyword search still works.
+- Embeddings use `AI_EMBEDDING_MODEL` at `<AI_BASE_URL>/v1/embeddings`. It must return 2048 dimensions (the `article.embedding` column, see [Embedding dimensions](#embedding-dimensions)); without it semantic search is off and the keyword search still works.
 - **Settings → AI & privacy** shows the endpoint host and the models.
+
+#### Embedding dimensions
+
+The `article.embedding` column is `vector(2048)`, the size of the default OpenRouter model. A model that returns another size (768 for `nomic-embed-text`, 1024 for `mxbai-embed-large`) cannot store its vectors: the request counts as failed, the model is paused for 15 minutes after five failures, and **Pipelines → Embedding Pipeline** names the model and the size it returned. Chat and search still work with keywords.
+
+To use such a model, change the column and the constant `EmbeddingService::DIMENSIONS` to the same size (this needs a build from source), then let the backfill embed every article again:
+
+```sql
+ALTER TABLE article ALTER COLUMN embedding TYPE vector(768) USING NULL;
+UPDATE article SET embedding_model = NULL, embedding_requested_at = NULL;
+```
+
+Write it as a migration by hand (`doctrine:migrations:diff` does not know the `vector` type). The backfill (`app:embed-articles`, every two minutes) then queues all articles.
+
+![Dimension warning on the pipeline page](docs/screenshots/pipelines-embedding-dimensions.png)
 
 ![Own endpoint on the settings page](docs/screenshots/settings-own-endpoint.png)
 

@@ -224,6 +224,14 @@
                     Model: <code class="font-mono">{{ embeddingModel }}</code>
                     · {{ backgroundQueueDepth }} embedding and sentiment jobs queued
                 </div>
+                {% if embeddingDimensionMismatch is not null %}
+                    <div role="alert" class="alert alert-warning text-sm mb-4 items-start" data-embedding-dimension-mismatch>
+                        <div>
+                            <p class="font-semibold"><code class="font-mono">{{ embeddingModel }}</code> returns {{ embeddingDimensionMismatch }} dimensions, the article column stores {{ embeddingColumnDimensions }}.</p>
+                            <p>No vector of this model can be stored, so semantic search stays off and Chat finds articles by keywords only. Pick an embedding model with {{ embeddingColumnDimensions }} dimensions, or change the column as the README describes under “Embedding dimensions”.</p>
+                        </div>
+                    </div>
+                {% endif %}
                 <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
                     {% include 'components/_stat_widget.html.twig' with {label: 'Total Articles', value: embeddingStats.total, color: 'base-content'} %}
                     {% include 'components/_stat_widget.html.twig' with {label: 'With Embeddings', value: embeddingStats.with_embedding, color: 'success'} %}

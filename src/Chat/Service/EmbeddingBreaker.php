@@ -17,6 +17,8 @@ final readonly class EmbeddingBreaker implements EmbeddingBreakerInterface
 
     private const string CACHE_KEY_PREFIX = 'embedding_breaker_';
 
+    private const string DIMENSIONS_KEY_PREFIX = 'embedding_dimensions_';
+
     private const int STATE_TTL_SECONDS = 3600;
 
     public function __construct(
@@ -62,7 +64,23 @@ final readonly class EmbeddingBreaker implements EmbeddingBreakerInterface
 
     public function recordSuccess(string $model): void
     {
-        $this->cache->deleteItem($this->key($model));
+        $this->cache->deleteItems([$this->key($model), $this->key($model, self::DIMENSIONS_KEY_PREFIX)]);
+    }
+
+    public function recordDimensionMismatch(string $model, int $dimensions): void
+    {
+        // No expiry: the mismatch stays until the model succeeds, also while it is paused
+        $item = $this->cache->getItem($this->key($model, self::DIMENSIONS_KEY_PREFIX));
+        $item->set($dimensions);
+        $this->cache->save($item);
+    }
+
+    public function dimensionMismatch(string $model): ?int
+    {
+        $item = $this->cache->getItem($this->key($model, self::DIMENSIONS_KEY_PREFIX));
+        $dimensions = $item->get();
+
+        return $item->isHit() && \is_int($dimensions) ? $dimensions : null;
     }
 
     /**
@@ -96,9 +114,9 @@ final readonly class EmbeddingBreaker implements EmbeddingBreakerInterface
         $this->cache->save($item);
     }
 
-    private function key(string $model): string
+    private function key(string $model, string $prefix = self::CACHE_KEY_PREFIX): string
     {
         // Model ids contain PSR-6 reserved characters ("/" and ":"), so hash them
-        return self::CACHE_KEY_PREFIX . hash('xxh128', $model);
+        return $prefix . hash('xxh128', $model);
     }
 }

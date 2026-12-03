@@ -6,6 +6,7 @@ namespace App\Tests\Unit\Shared\Controller;
 
 use App\Article\Repository\ArticleRepositoryInterface;
 use App\Article\ValueObject\EnrichmentThroughput;
+use App\Chat\Service\EmbeddingBreakerInterface;
 use App\Chat\Service\EmbeddingServiceInterface;
 use App\Shared\AI\Service\ModelQualityTrackerInterface;
 use App\Shared\AI\ValueObject\ModelQualityStatsMap;
@@ -43,6 +44,8 @@ final class PipelineStatusControllerTest extends TestCase
         $this->modelQualityTracker = $this->createMock(ModelQualityTrackerInterface::class);
         $embeddingService = $this->createStub(EmbeddingServiceInterface::class);
         $embeddingService->method('getModel')->willReturn('embed-model');
+        $embeddingBreaker = $this->createStub(EmbeddingBreakerInterface::class);
+        $embeddingBreaker->method('dimensionMismatch')->willReturnMap([['embed-model', 768]]);
 
         $this->controller = new PipelineStatusController(
             $this->controllerHelper,
@@ -52,6 +55,7 @@ final class PipelineStatusControllerTest extends TestCase
             $this->modelQualityTracker,
             new MockClock(new \DateTimeImmutable('2026-04-12 12:00:00')),
             $embeddingService,
+            $embeddingBreaker,
         );
     }
 
@@ -131,6 +135,8 @@ final class PipelineStatusControllerTest extends TestCase
                     && $params['enrichQueueDepth'] === 3
                     && $params['backgroundQueueDepth'] === 9
                     && $params['embeddingModel'] === 'embed-model'
+                    && $params['embeddingDimensionMismatch'] === 768
+                    && $params['embeddingColumnDimensions'] === 2048
                     && $embeddingStats['outdated'] === 30
                     && $params['throughput'] === $throughput;
             }))
