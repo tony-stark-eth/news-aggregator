@@ -38,7 +38,10 @@ Release APK certificate SHA-256: `95:D4:A6:61:F4:69:99:EB:57:DB:56:F8:BF:15:68:C
 - `latest.json` for the updater goes to a fixed release `app-updates` (`gh release upload --clobber`), because
   `releases/latest` points at the server release.
 
-## Step 3: updater in the desktop app (done, #345; the update itself is checked with the second release)
+## Step 3: updater in the desktop app (done, #345)
+
+Checked 2026-12-03: the 0.2.0 AppImage under Xvfb showed the dialog for 0.2.1 (`docs/screenshots/standalone-update-dialog.png`),
+installed it (the file's SHA-256 equals the release asset's), restarted and then reported "up to date".
 
 - `tauri-plugin-updater` (+ dialog/process): on start, check
   `https://github.com/tony-stark-eth/news-aggregator/releases/download/app-updates/latest.json`, ask, install,
@@ -46,7 +49,10 @@ Release APK certificate SHA-256: `95:D4:A6:61:F4:69:99:EB:57:DB:56:F8:BF:15:68:C
 - Android has no Tauri updater: README instructions for Obtainium (reads the GitHub releases).
 - Acceptance: an older build updates itself to a newer test release.
 
-## Step 4: README and the first release (in PR; `app-v0.2.0` tagged 2026-12-03)
+## Step 4: README and the first release (done, #346; releases `app-v0.2.0` and `app-v0.2.1`)
+
+Open for the user: install the release APK on the phone (uninstall the debug-signed preview first) and, if wanted,
+add the repository to Obtainium. Paid signing for Windows and macOS stays the user's decision.
 
 - README "No server needed": download links per platform, how to open an unsigned app on Windows and macOS,
   Obtainium for Android; `docs/desktop.md` updated.
