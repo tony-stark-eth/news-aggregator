@@ -13,7 +13,6 @@ use App\Chat\Service\ArticleChatService;
 use App\Chat\Service\ArticleChatServiceInterface;
 use App\Chat\Service\ChatModelResolver;
 use App\Chat\Service\ChatModelResolverInterface;
-use App\Chat\Service\EmbeddingService;
 use App\Chat\Service\StreamingChatService;
 use App\Chat\Service\StreamingChatServiceInterface;
 use App\Chat\Store\ConversationMessageStore;
@@ -48,10 +47,13 @@ use App\Notification\Mercure\AlertMercurePublisherInterface;
 use App\Notification\Service\AiAlertEvaluationService;
 use App\Notification\Service\NotificationDispatchService;
 use App\Shared\AI\Command\AiSmokeTestCommand;
-use App\Shared\AI\EventListener\MissingApiKeyWarningListener;
+use App\Shared\AI\Platform\AiEndpoint;
+use App\Shared\AI\Platform\AiPlatformFactory;
 use App\Shared\AI\Platform\ModelCooldownInterface;
 use App\Shared\AI\Platform\ModelFailoverPlatform;
+use App\Shared\AI\Service\ConfiguredModelDiscovery;
 use App\Shared\AI\Service\ModelDiscoveryService;
+use App\Shared\AI\Service\ModelDiscoveryServiceInterface;
 use App\Shared\Controller\AiStatsController;
 use App\Shared\Controller\SettingsController;
 use App\Shared\Controller\TestNotificationController;
@@ -67,6 +69,7 @@ use Symfony\AI\Agent\Toolbox\Toolbox;
 use Symfony\AI\Platform\Bridge\Generic\CompletionsModel;
 use Symfony\AI\Platform\Bridge\OpenRouter\ModelCatalog;
 use Symfony\AI\Platform\Capability;
+use Symfony\AI\Platform\PlatformInterface;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 
@@ -144,22 +147,38 @@ return static function (ContainerConfigurator $container): void {
             ],
         ]);
 
-    // Model failover platform: openrouter/free → specific :free models → optional paid fallback → exception
-    // Wraps the OpenRouter platform with model-level failover (complements FailoverPlatform's platform-level failover)
+    // Where AI requests go: OpenRouter by default, an own OpenAI-compatible endpoint with AI_BASE_URL
+    $services->set(AiEndpoint::class)
+        ->arg('$baseUrl', '%env(string:default::AI_BASE_URL)%')
+        ->arg('$apiKey', '%env(string:default::AI_API_KEY)%')
+        ->arg('$openRouterApiKey', '%env(string:default::OPENROUTER_API_KEY)%')
+        ->arg('$models', '%env(string:default::AI_MODELS)%')
+        ->arg('$embeddingModel', '%env(string:default::AI_EMBEDDING_MODEL)%')
+        ->arg('$openRouterEmbeddingModel', '%env(string:OPENROUTER_EMBEDDING_MODEL)%')
+        ->arg('$paidFallbackModel', '%env(string:OPENROUTER_PAID_FALLBACK_MODEL)%');
+
+    $services->set(AiPlatformFactory::class)
+        ->arg('$openRouterPlatform', service('ai.platform.openrouter'));
+
+    // The platform behind every AI call: the bundle's OpenRouter platform or the generic one of the own endpoint
+    $services->set('ai.platform.app', PlatformInterface::class)
+        ->factory([service(AiPlatformFactory::class), 'platform']);
+
+    // Model failover: openrouter/free → specific :free models → optional paid fallback, or the AI_MODELS chain
+    // Complements FailoverPlatform's platform-level failover with model-level failover
     $services->set('ai.platform.openrouter.failover', ModelFailoverPlatform::class)
-        ->arg('$innerPlatform', service('ai.platform.openrouter'))
-        ->arg('$fallbackModels', [
-            'minimax/minimax-m2.5:free',
-            'z-ai/glm-4.5-air:free',
-            'openai/gpt-oss-120b:free',
-            'qwen/qwen3.6-plus:free',
-            'nvidia/nemotron-3-super-120b-a12b:free',
-        ])
-        ->arg('$paidFallbackModel', '%env(string:OPENROUTER_PAID_FALLBACK_MODEL)%')
+        ->factory([service(AiPlatformFactory::class), 'failover'])
+        ->arg('$innerPlatform', service('ai.platform.app'))
         ->arg('$queueDepthService', service(QueueDepthServiceInterface::class))
         ->arg('$queueAccelerateThreshold', '%env(int:QUEUE_ACCELERATE_THRESHOLD)%')
         ->arg('$queueSkipFreeThreshold', '%env(int:QUEUE_SKIP_FREE_THRESHOLD)%')
         ->arg('$cooldown', service(ModelCooldownInterface::class));
+
+    // On an own endpoint the chat models are configured, not discovered
+    $services->alias(ModelDiscoveryServiceInterface::class, ModelDiscoveryService::class);
+    $services->set(ConfiguredModelDiscovery::class)
+        ->decorate(ModelDiscoveryServiceInterface::class)
+        ->arg('$inner', service('.inner'));
 
     // All AI services use the failover-wrapped platform
     $services->set(AiCategorizationService::class)
@@ -217,19 +236,9 @@ return static function (ContainerConfigurator $container): void {
     $services->set(ModelDiscoveryService::class)
         ->arg('$blockedModels', '%env(string:OPENROUTER_BLOCKED_MODELS)%');
 
-    // Wire OpenRouter API key and the single embedding model for embedding requests
-    $services->set(EmbeddingService::class)
-        ->arg('$model', '%env(string:OPENROUTER_EMBEDDING_MODEL)%')
-        ->arg('$openRouterApiKey', '%env(string:OPENROUTER_API_KEY)%');
-
-    // Warns at worker start when the enrichment worker runs without an API key
-    $services->set(MissingApiKeyWarningListener::class)
-        ->arg('$openRouterApiKey', '%env(string:OPENROUTER_API_KEY)%');
-
-    // Wire AI stats controller with blocked models and paid fallback model
+    // Wire AI stats controller with blocked models
     $services->set(AiStatsController::class)
-        ->arg('$blockedModels', '%env(string:OPENROUTER_BLOCKED_MODELS)%')
-        ->arg('$paidFallbackModel', '%env(string:OPENROUTER_PAID_FALLBACK_MODEL)%');
+        ->arg('$blockedModels', '%env(string:OPENROUTER_BLOCKED_MODELS)%');
 
     // SettingsService: hybrid env-var defaults + DB overrides
     $services->set(SettingsService::class)
@@ -242,10 +251,7 @@ return static function (ContainerConfigurator $container): void {
 
     // Wire env vars for SettingsController
     $services->set(SettingsController::class)
-        ->arg('$openrouterApiKey', '%env(string:default::OPENROUTER_API_KEY)%')
-        ->arg('$notifierDsn', '%env(string:default::NOTIFIER_CHATTER_DSN)%')
-        ->arg('$paidFallbackModel', '%env(string:OPENROUTER_PAID_FALLBACK_MODEL)%')
-        ->arg('$embeddingModel', '%env(string:OPENROUTER_EMBEDDING_MODEL)%');
+        ->arg('$notifierDsn', '%env(string:default::NOTIFIER_CHATTER_DSN)%');
 
     // Wire notifier DSN for the notification log (explains why matches are "skipped")
     $services->set(NotificationLogController::class)
@@ -292,20 +298,16 @@ return static function (ContainerConfigurator $container): void {
 
     // Chat: ArticleChatService uses inner OpenRouter platform for tool-calling agent
     $services->set(ArticleChatService::class)
-        ->arg('$innerPlatform', service('ai.platform.openrouter'))
+        ->arg('$innerPlatform', service('ai.platform.app'))
         ->arg('$toolbox', service('chat.toolbox'));
 
     $services->alias(ArticleChatServiceInterface::class, ArticleChatService::class);
-
-    // Chat: model resolver with paid fallback for rate-limited free models
-    $services->set(ChatModelResolver::class)
-        ->arg('$paidFallbackModel', '%env(string:OPENROUTER_PAID_FALLBACK_MODEL)%');
 
     $services->alias(ChatModelResolverInterface::class, ChatModelResolver::class);
 
     // Chat: streaming service uses platform directly (bypasses Agent for real SSE streaming)
     $services->set(StreamingChatService::class)
-        ->arg('$platform', service('ai.platform.openrouter'));
+        ->arg('$platform', service('ai.platform.app'));
 
     $services->alias(StreamingChatServiceInterface::class, StreamingChatService::class);
 

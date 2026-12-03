@@ -46,19 +46,34 @@ models change anyway.
 
 ## Step 3: OpenAI-compatible endpoint
 
-- `AI_BASE_URL` (default: OpenRouter), an optional `AI_API_KEY` (falls back to `OPENROUTER_API_KEY`), and model
-  names for enrichment, chat and embeddings, all set in the environment.
-- With a base URL and no key, `AiAvailabilityInterface` counts AI as available, and the settings page shows the
-  endpoint.
-- The failover chain uses the configured models only. The OpenRouter free list stays the default.
-- Tests run against a fake OpenAI-compatible server (no real model needed).
+Done:
+
+- `AiEndpoint` reads `AI_BASE_URL`, `AI_API_KEY`, `AI_MODELS` and `AI_EMBEDDING_MODEL`. Without a base URL everything
+  stays on OpenRouter as before.
+- On an own endpoint `AI_MODELS` is the failover chain. It replaces `openrouter/free`, the free list, model discovery
+  (`ConfiguredModelDiscovery`) and the paid fallback. Only `AI_API_KEY` is sent; the OpenRouter key never goes to
+  another host (deviation from the first plan, which let `AI_API_KEY` fall back to it).
+- `AiPlatformFactory` builds `ai.platform.app` (generic OpenAI-compatible platform of symfony/ai) and the failover
+  chain. Chat and streaming chat use it too.
+- AI counts as available with a base URL and at least one model; the settings page shows the endpoint host and the
+  models.
+- Embeddings go to `<AI_BASE_URL>/v1/embeddings` with `AI_EMBEDDING_MODEL`; without it there are no embedding jobs.
+- Tests run against a fake OpenAI-compatible server (`MockHttpClient` in `AiPlatformFactoryTest`).
+- README section "Own model" (moved here from step 4).
+
+Moved to step 5: the duration of each AI call per model.
 
 ## Step 4: embeddings on the own endpoint
 
-- The `article.embedding` column is `vector(2048)`. A model with another dimension is refused with a clear error
-  (checked on the first answer) instead of failing on every insert.
-- README section "Own model": an Ollama example, models that fit 2048 dimensions or the steps to change the
-  column, and the limits.
+- The `article.embedding` column is `vector(2048)`. `EmbeddingService` already refuses a vector of another size
+  per request, and the breaker pauses the model after five failures. Still open: say so once and clearly (settings
+  page or pipeline page) instead of only in the log, and document how to change the column for a model with
+  another dimension.
+
+## Step 5: call durations per model
+
+- Record how long each AI call takes, per model and category, and show it on `/stats/ai`. Enrichment, chat and
+  embeddings record quality in seven places; the failover platform is the one place that sees every completion call.
 
 ## Open questions (no owner decision needed now)
 

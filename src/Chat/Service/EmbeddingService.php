@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Chat\Service;
 
+use App\Shared\AI\Platform\AiEndpoint;
 use App\Shared\AI\Service\ModelQualityTrackerInterface;
 use App\Shared\AI\ValueObject\ModelQualityCategory;
 use Psr\Log\LoggerInterface;
@@ -21,27 +22,25 @@ final readonly class EmbeddingService implements EmbeddingServiceInterface
         private EmbeddingBreakerInterface $breaker,
         private ModelQualityTrackerInterface $qualityTracker,
         private LoggerInterface $logger,
-        private string $model,
-        #[\SensitiveParameter]
-        private string $openRouterApiKey = '',
+        private AiEndpoint $endpoint,
     ) {
     }
 
     public function getModel(): string
     {
-        return $this->model;
+        return $this->endpoint->embeddingModel();
     }
 
     public function embed(string $text): ?array
     {
-        if ($this->openRouterApiKey === '') {
-            $this->logger->debug('Embedding skipped: no OpenRouter API key configured');
+        if (! $this->endpoint->isConfigured() || $this->getModel() === '') {
+            $this->logger->debug('Embedding skipped: no AI endpoint or no embedding model configured');
 
             return null;
         }
 
         $trimmed = trim($text);
-        if ($trimmed === '' || $this->breaker->isPaused($this->model)) {
+        if ($trimmed === '' || $this->breaker->isPaused($this->getModel())) {
             return null;
         }
 
@@ -54,12 +53,13 @@ final readonly class EmbeddingService implements EmbeddingServiceInterface
     private function request(string $text): ?array
     {
         try {
-            $response = $this->httpClient->request('POST', 'https://openrouter.ai/api/v1/embeddings', [
-                'headers' => [
-                    'Authorization' => 'Bearer ' . $this->openRouterApiKey,
-                ],
+            $apiKey = $this->endpoint->apiKey();
+            $response = $this->httpClient->request('POST', $this->endpoint->baseUrl() . '/v1/embeddings', [
+                'headers' => $apiKey !== '' ? [
+                    'Authorization' => 'Bearer ' . $apiKey,
+                ] : [],
                 'json' => [
-                    'model' => $this->model,
+                    'model' => $this->getModel(),
                     'input' => $text,
                 ],
             ]);
@@ -93,10 +93,10 @@ final readonly class EmbeddingService implements EmbeddingServiceInterface
      */
     private function recordSuccess(array $embedding): array
     {
-        $this->breaker->recordSuccess($this->model);
-        $this->qualityTracker->recordAcceptance($this->model, ModelQualityCategory::Embedding);
+        $this->breaker->recordSuccess($this->getModel());
+        $this->qualityTracker->recordAcceptance($this->getModel(), ModelQualityCategory::Embedding);
         $this->logger->debug('Generated embedding via {model} ({dimensions}d)', [
-            'model' => $this->model,
+            'model' => $this->getModel(),
             'dimensions' => \count($embedding),
         ]);
 
@@ -105,10 +105,10 @@ final readonly class EmbeddingService implements EmbeddingServiceInterface
 
     private function recordFailure(string $reason): null
     {
-        $this->breaker->recordFailure($this->model);
-        $this->qualityTracker->recordRejection($this->model, ModelQualityCategory::Embedding);
+        $this->breaker->recordFailure($this->getModel());
+        $this->qualityTracker->recordRejection($this->getModel(), ModelQualityCategory::Embedding);
         $this->logger->warning('Embedding request failed for {model}: {error}', [
-            'model' => $this->model,
+            'model' => $this->getModel(),
             'error' => $reason,
         ]);
 

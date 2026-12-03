@@ -4,18 +4,20 @@ declare(strict_types=1);
 
 namespace App\Shared\AI\Service;
 
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use App\Shared\AI\Platform\AiEndpoint;
 
+/**
+ * AI is available with an OpenRouter key, or with an own endpoint (AI_BASE_URL) and at least one model.
+ */
 final readonly class ApiKeyAiAvailability implements AiAvailabilityInterface
 {
     public function __construct(
-        #[Autowire('%env(string:default::OPENROUTER_API_KEY)%')]
-        private string $openRouterApiKey,
+        private AiEndpoint $endpoint,
     ) {
     }
 
     public function isAvailable(): bool
     {
-        return trim($this->openRouterApiKey) !== '';
+        return $this->endpoint->isConfigured();
     }
 }

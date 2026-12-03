@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Own OpenAI-compatible endpoint (package 9 step 3): `AI_BASE_URL` sends enrichment, chat, alerts, digests and embeddings to an own server such as Ollama, LM Studio, vLLM or llama.cpp, with `AI_MODELS` as the failover chain, an optional `AI_API_KEY` and `AI_EMBEDDING_MODEL`. The OpenRouter key never goes to that host. The settings page shows the endpoint and its models.
 - Throughput on the Pipeline Status page (package 9 step 2, #112): articles enriched in the last 24 hours, per hour, and the median and 90th-percentile wait from the fetch to the end of the AI enrichment. Articles remember when their enrichment completed (`article.enriched_at`, migration `Version20261203100000`).
 - Dependabot watches the Cargo crates of both Tauri apps and the Bun packages (Tailwind build, shell start page, php-wasm runtime), monthly and grouped.
 - `docs/desktop.md`: findings of the Tauri spike (package 8d): the thin shell and the standalone app compared, certificates, notifications, upkeep, update path, security notes, and the recommendation to keep Tauri instead of a Perry rewrite.

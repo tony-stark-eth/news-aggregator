@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Shared\AI\EventListener;
 
 use App\Shared\AI\EventListener\MissingApiKeyWarningListener;
+use App\Shared\AI\Platform\AiEndpoint;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -23,7 +24,7 @@ final class MissingApiKeyWarningListenerTest extends TestCase
             ->method('warning')
             ->with(self::stringContains('OPENROUTER_API_KEY is empty'));
 
-        new MissingApiKeyWarningListener($logger, '')->onWorkerStarted($this->workerStarted('async_enrich'));
+        new MissingApiKeyWarningListener($logger, new AiEndpoint(openRouterApiKey: ''))->onWorkerStarted($this->workerStarted('async_enrich'));
     }
 
     public function testTheWarningAlsoFiresWhenEnrichmentIsOneOfSeveralTransports(): void
@@ -31,7 +32,7 @@ final class MissingApiKeyWarningListenerTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('warning');
 
-        new MissingApiKeyWarningListener($logger, '')->onWorkerStarted($this->workerStarted('async', 'async_enrich'));
+        new MissingApiKeyWarningListener($logger, new AiEndpoint(openRouterApiKey: ''))->onWorkerStarted($this->workerStarted('async', 'async_enrich'));
     }
 
     public function testAConfiguredKeyLogsNothing(): void
@@ -39,7 +40,7 @@ final class MissingApiKeyWarningListenerTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::never())->method('warning');
 
-        new MissingApiKeyWarningListener($logger, 'sk-or-test')->onWorkerStarted($this->workerStarted('async_enrich'));
+        new MissingApiKeyWarningListener($logger, new AiEndpoint(openRouterApiKey: 'sk-or-test'))->onWorkerStarted($this->workerStarted('async_enrich'));
     }
 
     public function testWorkersOfOtherQueuesStayQuiet(): void
@@ -47,7 +48,7 @@ final class MissingApiKeyWarningListenerTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::never())->method('warning');
 
-        new MissingApiKeyWarningListener($logger, '')->onWorkerStarted($this->workerStarted('async', 'async_fulltext'));
+        new MissingApiKeyWarningListener($logger, new AiEndpoint(openRouterApiKey: ''))->onWorkerStarted($this->workerStarted('async', 'async_fulltext'));
     }
 
     private function workerStarted(string ...$transports): WorkerStartedEvent

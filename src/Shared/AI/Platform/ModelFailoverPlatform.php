@@ -51,6 +51,8 @@ final readonly class ModelFailoverPlatform implements PlatformInterface
      * @param int $queueAccelerateThreshold Above this depth, try primary free model only then skip to paid
      * @param int $queueSkipFreeThreshold Above this depth, skip free models entirely and use paid directly
      * @param ?ModelCooldownInterface $cooldown Skips rate-limited models across requests and processes
+     * @param string $primaryModel When set, replaces the model the caller asks for: an own endpoint (AiEndpoint)
+     *                             does not know OpenRouter's model names
      */
     public function __construct(
         private PlatformInterface $innerPlatform,
@@ -61,6 +63,7 @@ final readonly class ModelFailoverPlatform implements PlatformInterface
         private int $queueAccelerateThreshold = 20,
         private int $queueSkipFreeThreshold = 50,
         private ?ModelCooldownInterface $cooldown = null,
+        private string $primaryModel = '',
     ) {
         if ($this->paidFallbackModel !== '') {
             $fallbackModels[] = $this->paidFallbackModel;
@@ -71,7 +74,8 @@ final readonly class ModelFailoverPlatform implements PlatformInterface
     public function invoke(Model|string $model, object|array|string $input, array $options = []): DeferredResult
     {
         // The chain is a list of model names, so a Model object contributes its name
-        $modelsToTry = $this->resolveModelChain($model instanceof Model ? $model->getName() : $model);
+        $requestedModel = $model instanceof Model ? $model->getName() : $model;
+        $modelsToTry = $this->resolveModelChain($this->primaryModel !== '' ? $this->primaryModel : $requestedModel);
         $lastException = new RateLimitExceededException(null, 'Every model of the failover chain is cooling down after a rate limit.');
         $freeTierLimited = false;
 

@@ -120,29 +120,46 @@
                     <p class="{{ intro }}">What the AI does, which models it uses and what leaves this server.</p>
                 </div>
                 <div class="{{ card }}">
-                    <div>
-                        <p class="{{ field_label }} mb-1">OpenRouter</p>
-                        {{ _self.status(hasOpenrouterKey, 'connected', 'not configured, rule-based only') }}
-                        {% if not hasOpenrouterKey %}
-                            <p class="{{ help }}">Without a key the app still categorises, summarises and scores articles with rules. Set <span class="font-mono">OPENROUTER_API_KEY</span> in <span class="font-mono">.env.local</span> to add AI summaries, translations, sentiment and Chat.</p>
+                    <div data-ai-endpoint>
+                        {% if ownEndpoint %}
+                            <p class="{{ field_label }} mb-1">Own endpoint <span class="font-mono font-normal">{{ endpointHost }}</span></p>
+                            {{ _self.status(aiConfigured, 'configured', 'no model set, rule-based only') }}
+                            {% if not aiConfigured %}
+                                <p class="{{ help }}">Name at least one model of the endpoint in <span class="font-mono">AI_MODELS</span> (comma-separated, the first one is tried first).</p>
+                            {% endif %}
+                        {% else %}
+                            <p class="{{ field_label }} mb-1">OpenRouter</p>
+                            {{ _self.status(aiConfigured, 'connected', 'not configured, rule-based only') }}
+                            {% if not aiConfigured %}
+                                <p class="{{ help }}">Without a key the app still categorises, summarises and scores articles with rules. Set <span class="font-mono">OPENROUTER_API_KEY</span> in <span class="font-mono">.env.local</span> to add AI summaries, translations, sentiment and Chat, or point <span class="font-mono">AI_BASE_URL</span> at an own OpenAI-compatible endpoint.</p>
+                            {% endif %}
                         {% endif %}
                     </div>
                     <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
-                        <dt class="text-secondary">Main model</dt>
-                        <dd class="font-mono text-base-content break-all">openrouter/free <span class="text-secondary">(free models, picked by OpenRouter)</span></dd>
-                        <dt class="text-secondary">Paid fallback</dt>
-                        <dd class="font-mono text-base-content break-all">{{ paidFallbackModel ?: 'none, free models only' }}</dd>
+                        {% if ownEndpoint %}
+                            <dt class="text-secondary">Models</dt>
+                            <dd class="font-mono text-base-content break-all">{{ aiModels ? aiModels|join(' → ') : 'none' }}</dd>
+                        {% else %}
+                            <dt class="text-secondary">Main model</dt>
+                            <dd class="font-mono text-base-content break-all">openrouter/free <span class="text-secondary">(free models, picked by OpenRouter)</span></dd>
+                            <dt class="text-secondary">Paid fallback</dt>
+                            <dd class="font-mono text-base-content break-all">{{ paidFallbackModel ?: 'none, free models only' }}</dd>
+                        {% endif %}
                         <dt class="text-secondary">Embeddings</dt>
-                        <dd class="font-mono text-base-content break-all">{{ embeddingModel }}</dd>
+                        <dd class="font-mono text-base-content break-all">{{ embeddingModel ?: 'none, keyword search only' }}</dd>
                     </dl>
                     <div class="rounded-btn border border-base-300 bg-base-200 p-4 text-sm" data-privacy-summary>
-                        <p class="font-medium text-base-content mb-2">What is sent to OpenRouter</p>
+                        <p class="font-medium text-base-content mb-2">What is sent to {{ ownEndpoint ? endpointHost : 'OpenRouter' }}</p>
                         <ul class="list-disc pl-5 space-y-1 text-secondary">
                             <li>Title, summary and text of each article, for summaries, keywords, sentiment, translations and embeddings.</li>
                             <li>Your Chat questions, with the articles that match them.</li>
                             <li>Title and summary of articles that match an AI alert rule’s keywords, and of the articles in each digest.</li>
                         </ul>
-                        <p class="mt-2 text-secondary">Your account, bookmarks and read state stay on this server. Some providers of free models log prompts; the OpenRouter model pages say which.</p>
+                        {% if ownEndpoint %}
+                            <p class="mt-2 text-secondary">Your account, bookmarks and read state stay on this server. Nothing is sent to OpenRouter.</p>
+                        {% else %}
+                            <p class="mt-2 text-secondary">Your account, bookmarks and read state stay on this server. Some providers of free models log prompts; the OpenRouter model pages say which.</p>
+                        {% endif %}
                     </div>
                     <a href="{{ path('app_ai_stats') }}" class="link link-primary text-sm">Model quality and usage →</a>
                 </div>

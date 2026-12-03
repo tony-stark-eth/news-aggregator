@@ -8,6 +8,7 @@ use App\Article\Entity\Article;
 use App\Article\ValueObject\Url;
 use App\Chat\EventListener\ArticleEmbeddingListener;
 use App\Chat\Message\GenerateEmbeddingMessage;
+use App\Shared\AI\Platform\AiEndpoint;
 use App\Shared\AI\Service\ApiKeyAiAvailability;
 use App\Source\Entity\Source;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -29,7 +30,7 @@ final class ArticleEmbeddingListenerTest extends TestCase
         $bus = $this->createMock(MessageBusInterface::class);
         $bus->expects(self::never())->method('dispatch');
 
-        $listener = new ArticleEmbeddingListener($bus, $this->createStub(LoggerInterface::class), new ApiKeyAiAvailability(''));
+        $listener = new ArticleEmbeddingListener($bus, $this->createStub(LoggerInterface::class), new ApiKeyAiAvailability(new AiEndpoint(openRouterApiKey: '')));
         $listener->postPersist($this->createArticleWithId(42));
         $listener->postUpdate($this->createArticleWithId(43));
     }
@@ -46,7 +47,7 @@ final class ArticleEmbeddingListenerTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::never())->method('warning');
 
-        $listener = new ArticleEmbeddingListener($bus, $logger, new ApiKeyAiAvailability('sk-test'));
+        $listener = new ArticleEmbeddingListener($bus, $logger, new ApiKeyAiAvailability(new AiEndpoint(openRouterApiKey: 'sk-test')));
         $listener->postPersist($article);
     }
 
@@ -62,7 +63,7 @@ final class ArticleEmbeddingListenerTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::never())->method('warning');
 
-        $listener = new ArticleEmbeddingListener($bus, $logger, new ApiKeyAiAvailability('sk-test'));
+        $listener = new ArticleEmbeddingListener($bus, $logger, new ApiKeyAiAvailability(new AiEndpoint(openRouterApiKey: 'sk-test')));
         $listener->postUpdate($article);
     }
 
@@ -76,7 +77,7 @@ final class ArticleEmbeddingListenerTest extends TestCase
 
         $logger = $this->createStub(LoggerInterface::class);
 
-        $listener = new ArticleEmbeddingListener($bus, $logger, new ApiKeyAiAvailability('sk-test'));
+        $listener = new ArticleEmbeddingListener($bus, $logger, new ApiKeyAiAvailability(new AiEndpoint(openRouterApiKey: 'sk-test')));
         $listener->postPersist($article);
     }
 
@@ -91,7 +92,7 @@ final class ArticleEmbeddingListenerTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::never())->method('warning');
 
-        $listener = new ArticleEmbeddingListener($bus, $logger, new ApiKeyAiAvailability('sk-test'));
+        $listener = new ArticleEmbeddingListener($bus, $logger, new ApiKeyAiAvailability(new AiEndpoint(openRouterApiKey: 'sk-test')));
         $listener->postPersist($article);
     }
 
@@ -112,7 +113,7 @@ final class ArticleEmbeddingListenerTest extends TestCase
                     && $ctx['error'] === 'Queue down'),
             );
 
-        $listener = new ArticleEmbeddingListener($bus, $logger, new ApiKeyAiAvailability('sk-test'));
+        $listener = new ArticleEmbeddingListener($bus, $logger, new ApiKeyAiAvailability(new AiEndpoint(openRouterApiKey: 'sk-test')));
         $listener->postPersist($article);
     }
 
@@ -131,7 +132,7 @@ final class ArticleEmbeddingListenerTest extends TestCase
                 self::callback(static fn (array $ctx): bool => $ctx['event'] === 'postUpdate'),
             );
 
-        $listener = new ArticleEmbeddingListener($bus, $logger, new ApiKeyAiAvailability('sk-test'));
+        $listener = new ArticleEmbeddingListener($bus, $logger, new ApiKeyAiAvailability(new AiEndpoint(openRouterApiKey: 'sk-test')));
         $listener->postUpdate($article);
     }
 

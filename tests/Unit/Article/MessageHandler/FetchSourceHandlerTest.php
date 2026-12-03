@@ -19,6 +19,7 @@ use App\Article\ValueObject\FullTextStatus;
 use App\Article\ValueObject\PersistItemResult;
 use App\Article\ValueObject\Url;
 use App\Enrichment\Service\RuleBasedEnrichmentServiceInterface;
+use App\Shared\AI\Platform\AiEndpoint;
 use App\Shared\AI\Service\ApiKeyAiAvailability;
 use App\Shared\Entity\Category;
 use App\Source\Entity\Source;
@@ -635,7 +636,7 @@ final class FetchSourceHandlerTest extends TestCase
             $messageBus,
             $this->clock,
             $logger ?? new NullLogger(),
-            new ApiKeyAiAvailability($apiKey),
+            new ApiKeyAiAvailability(new AiEndpoint(openRouterApiKey: $apiKey)),
             $fullTextEnabled,
         );
     }

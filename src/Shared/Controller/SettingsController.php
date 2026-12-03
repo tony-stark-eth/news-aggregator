@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Shared\Controller;
 
+use App\Shared\AI\Platform\AiEndpoint;
 use App\Shared\Service\SettingsServiceInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\ControllerHelper;
 use Symfony\Component\HttpFoundation\Request;
@@ -15,10 +16,8 @@ final readonly class SettingsController
     public function __construct(
         private ControllerHelper $controller,
         private SettingsServiceInterface $settingsService,
-        private string $openrouterApiKey,
+        private AiEndpoint $endpoint,
         private string $notifierDsn,
-        private string $paidFallbackModel,
-        private string $embeddingModel,
     ) {
     }
 
@@ -26,11 +25,14 @@ final readonly class SettingsController
     public function index(): Response
     {
         return $this->controller->render('settings/index.html.twig', [
-            'hasOpenrouterKey' => $this->openrouterApiKey !== '',
+            'aiConfigured' => $this->endpoint->isConfigured(),
+            'ownEndpoint' => $this->endpoint->isOwn(),
+            'endpointHost' => $this->endpoint->displayHost(),
+            'aiModels' => $this->endpoint->configuredModels(),
             'hasNotifierDsn' => $this->notifierDsn !== '' && $this->notifierDsn !== 'null://null',
             'settings' => $this->settingsService->getAll(),
-            'paidFallbackModel' => $this->paidFallbackModel,
-            'embeddingModel' => $this->embeddingModel,
+            'paidFallbackModel' => $this->endpoint->paidFallbackModel(),
+            'embeddingModel' => $this->endpoint->embeddingModel(),
         ]);
     }
 
