@@ -6,6 +6,8 @@
 
 Self-hosted, AI-enhanced RSS/Atom news aggregator built with Symfony 8 + FrankenPHP. Run it on your server with Docker, **or without any server as an app on Android and the desktop**: the whole application runs as PHP in WebAssembly with SQLite inside a [Tauri 2](https://tauri.app) app ([standalone app](#no-server-needed-the-standalone-app-preview)).
 
+**Download the newest app:** [Android (APK)](https://github.com/tony-stark-eth/news-aggregator/releases/download/app-updates/News-Aggregator-Standalone_arm64.apk) · [Windows](https://github.com/tony-stark-eth/news-aggregator/releases/download/app-updates/News-Aggregator-Standalone_x64-setup.exe) ([MSI](https://github.com/tony-stark-eth/news-aggregator/releases/download/app-updates/News-Aggregator-Standalone_x64_en-US.msi)) · [macOS (Apple silicon)](https://github.com/tony-stark-eth/news-aggregator/releases/download/app-updates/News-Aggregator-Standalone_aarch64.dmg) · [Linux (AppImage)](https://github.com/tony-stark-eth/news-aggregator/releases/download/app-updates/News-Aggregator-Standalone_amd64.AppImage) ([.deb](https://github.com/tony-stark-eth/news-aggregator/releases/download/app-updates/News-Aggregator-Standalone_amd64.deb)) — no server needed, details [below](#no-server-needed-the-standalone-app-preview).
+
 ![News Aggregator: self-hosted, AI-enhanced RSS and Atom reader](docs/social-preview.png)
 
 | ![Feed with the reader pane, light theme](docs/screenshots/readme-reader-light.png) | <img src="docs/screenshots/readme-mobile.png" alt="Feed on a phone with the bottom tab bar" width="220"> |
@@ -28,14 +30,14 @@ No web server, no Docker, no database to set up: the standalone app carries the 
 |---|---|
 | Android (arm64): fetched on the phone, no server | Linux desktop app, no server |
 
-**Download** from the newest [`app-v*` release](https://github.com/tony-stark-eth/news-aggregator/releases?q=app-v&expanded=true) (first one: [`app-v0.2.0`](https://github.com/tony-stark-eth/news-aggregator/releases/tag/app-v0.2.0)) and sign in with `demo@localhost` / `standalone-demo`:
+**Download** the newest build below (the links always point at the latest [`app-v*` release](https://github.com/tony-stark-eth/news-aggregator/releases?q=app-v&expanded=true), copied to the fixed release `app-updates` under names without the version) and sign in with `demo@localhost` / `standalone-demo`:
 
 | Platform | File | Notes |
 |---|---|---|
-| Android (arm64) | `…_arm64.apk`, about 50 MB | Allow installs from your browser or file manager. [Obtainium](https://github.com/ImranR98/Obtainium) can watch this repository's `app-v*` releases and install updates. |
-| Windows (x64) | `…_x64-setup.exe` or `…_x64_en-US.msi`, about 45 MB | Not signed for Windows: SmartScreen shows "Windows protected your PC", click **More info** → **Run anyway**. |
-| macOS (Apple silicon) | `…_aarch64.dmg`, about 38 MB | Not signed for macOS: the first time, right-click the app → **Open** → **Open** (or `xattr -dr com.apple.quarantine "/Applications/News Aggregator Standalone.app"`). |
-| Linux (x86_64) | `…_amd64.AppImage` (updates itself) or `…_amd64.deb` | `chmod +x` the AppImage and start it; the `.deb` installs with `sudo apt install ./…deb`. |
+| Android (arm64) | [APK](https://github.com/tony-stark-eth/news-aggregator/releases/download/app-updates/News-Aggregator-Standalone_arm64.apk), about 50 MB | Allow installs from your browser or file manager. [Obtainium](https://github.com/ImranR98/Obtainium) can watch this repository's `app-v*` releases and install updates. |
+| Windows (x64) | [Setup (.exe)](https://github.com/tony-stark-eth/news-aggregator/releases/download/app-updates/News-Aggregator-Standalone_x64-setup.exe) or [MSI](https://github.com/tony-stark-eth/news-aggregator/releases/download/app-updates/News-Aggregator-Standalone_x64_en-US.msi), about 45 MB | Not signed for Windows: SmartScreen shows "Windows protected your PC", click **More info** → **Run anyway**. |
+| macOS (Apple silicon) | [DMG](https://github.com/tony-stark-eth/news-aggregator/releases/download/app-updates/News-Aggregator-Standalone_aarch64.dmg), about 38 MB | Not signed for macOS: the first time, right-click the app → **Open** → **Open** (or `xattr -dr com.apple.quarantine "/Applications/News Aggregator Standalone.app"`). |
+| Linux (x86_64) | [AppImage](https://github.com/tony-stark-eth/news-aggregator/releases/download/app-updates/News-Aggregator-Standalone_amd64.AppImage) (updates itself) or [.deb](https://github.com/tony-stark-eth/news-aggregator/releases/download/app-updates/News-Aggregator-Standalone_amd64.deb) | `chmod +x` the AppImage and start it; the `.deb` installs with `sudo apt install ./…deb`. |
 
 - **Updates:** the desktop app checks on start for a newer release and asks before it installs it ([dialog](docs/screenshots/standalone-update-dialog.png)). Releases and updates are signed (updater key, Android release key), so an update installs only if it comes from this project. The Linux `.deb` updates with the next `.deb`.
 - **Preview:** enrichment is rule-based only (the app has no setting for an AI key yet), and alert matches only go to the notification log (no push). The earlier [debug-signed APK](https://github.com/tony-stark-eth/news-aggregator/releases/tag/apk-preview-2026-12-03) cannot update to a release: uninstall it first. Building from source: [Desktop app](#desktop-app-experimental); measurements and limits: [`docs/desktop.md`](docs/desktop.md).

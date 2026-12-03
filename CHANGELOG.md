@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- README: direct download links for the newest standalone app (APK, Windows setup and MSI, macOS DMG, Linux AppImage and .deb) at the top and in the download table. The release job copies the installers without the version in their names to the fixed release `app-updates`, so the links always get the latest `app-v*` build.
 - MCP server for assistants (package 13 step 1): `/mcp` (streamable HTTP, `symfony/mcp-bundle` 0.15 with `nyholm/psr7`) behind the stateless firewall `mcp`, which signs in with the API tokens of the feeds (Bearer header only). Read tools in `App\Mcp\Tool\ArticleTools`: `search_articles` (the chat's hybrid search), `latest_articles` (category, unread only, bookmarked only) and `get_article` (text and the user's read and bookmark state); lists leave out muted articles. Articles as compact JSON (`App\Mcp\McpArticle`). README: "Assistants (MCP)" with the setup for Claude Code and Claude Desktop.
 - MCP write tools (package 13 step 2): `bookmark_article` (set or remove, idempotent) and `mark_read` (up to 50 ids) in `App\Mcp\Tool\ArticleStateTools`, `list_alert_rules` and `create_alert_rule` (keywords required, optional AI severity check) in `App\Mcp\Tool\AlertRuleTools`; they only touch the token user's own state. `App\Notification\ValueObject\AlertRuleInput` validates alert rules for the form and the tool alike.
 

@@ -1,5 +1,6 @@
 // Release job of .github/workflows/standalone.yml: collects the downloaded build artifacts into <out>/assets (names
-// without spaces, which GitHub would turn into dots), writes <out>/latest.json for the Tauri updater and
+// without spaces, which GitHub would turn into dots), copies the installers without the version into <out>/latest
+// (the README links them on the fixed release app-updates), writes <out>/latest.json for the Tauri updater and
 // <out>/NOTES.md. Usage: node release-files.mjs <artifacts dir> <out dir> <tag app-vX.Y.Z> <owner/repo>
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
@@ -34,6 +35,21 @@ for (const path of files(source)) {
   }
   copyFileSync(path, join(assets, name));
   names.push(name);
+}
+
+// The installers once more without the version, so a link to them on the fixed release app-updates always gets the
+// newest build: News-Aggregator-Standalone_arm64.apk, _x64-setup.exe, _x64_en-US.msi, _aarch64.dmg, _amd64.AppImage,
+// _amd64.deb
+const installerFiles = ['.apk', '-setup.exe', '.msi', '.dmg', '.AppImage', '.deb'];
+const latest = join(out, 'latest');
+mkdirSync(latest, { recursive: true });
+for (const suffix of installerFiles) {
+  const name = names.find((candidate) => candidate.endsWith(suffix));
+  if (!name || !name.includes(`_${version}_`)) {
+    console.error(`No ${suffix} file with the version ${version} in its name`);
+    process.exit(1);
+  }
+  copyFileSync(join(assets, name), join(latest, name.replace(`_${version}_`, '_')));
 }
 
 // The updater's platform keys (https://v2.tauri.app/plugin/updater/): which file installs the update on each
