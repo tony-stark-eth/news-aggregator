@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Article\Repository;
 
 use App\Article\Entity\Article;
+use App\Article\ValueObject\EnrichmentThroughput;
 use App\User\Entity\User;
 
 interface ArticleRepositoryInterface
@@ -90,6 +91,13 @@ interface ArticleRepositoryInterface
      * @return array{total: int, ai: int, rule_based: int, pending: int, complete: int, no_method: int}
      */
     public function getEnrichmentStats(): array;
+
+    /**
+     * Articles whose enrichment completed in the $hours before $now.
+     *
+     * @param positive-int $hours
+     */
+    public function getEnrichmentThroughput(\DateTimeImmutable $now, int $hours): EnrichmentThroughput;
 
     /**
      * with_embedding counts vectors of $model, outdated counts vectors of other models.

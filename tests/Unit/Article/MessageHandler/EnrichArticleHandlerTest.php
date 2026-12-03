@@ -19,6 +19,7 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+use Symfony\Component\Clock\MockClock;
 
 #[CoversClass(EnrichArticleHandler::class)]
 #[UsesClass(EnrichArticleMessage::class)]
@@ -26,6 +27,8 @@ use Psr\Log\NullLogger;
 #[UsesClass(FeedItem::class)]
 final class EnrichArticleHandlerTest extends TestCase
 {
+    private const string NOW = '2026-12-03 10:00:00';
+
     public function testEnrichesArticleAndSetsStatusComplete(): void
     {
         $article = $this->createArticleWithStatus(EnrichmentStatus::Pending);
@@ -59,10 +62,11 @@ final class EnrichArticleHandlerTest extends TestCase
                 self::callback(static fn (array $ctx): bool => $ctx['id'] === 42),
             );
 
-        $handler = new EnrichArticleHandler($articleRepository, $enrichment, $mercure, $logger);
+        $handler = new EnrichArticleHandler($articleRepository, $enrichment, $mercure, $logger, new MockClock(self::NOW));
         ($handler)(new EnrichArticleMessage(42));
 
         self::assertSame(EnrichmentStatus::Complete, $article->getEnrichmentStatus());
+        self::assertEquals(new \DateTimeImmutable(self::NOW), $article->getEnrichedAt());
     }
 
     public function testSkipsWhenArticleNotFound(): void
@@ -88,7 +92,7 @@ final class EnrichArticleHandlerTest extends TestCase
                 self::callback(static fn (array $ctx): bool => $ctx['id'] === 99),
             );
 
-        $handler = new EnrichArticleHandler($articleRepository, $enrichment, $mercure, $logger);
+        $handler = new EnrichArticleHandler($articleRepository, $enrichment, $mercure, $logger, new MockClock(self::NOW));
         ($handler)(new EnrichArticleMessage(99));
     }
 
@@ -117,7 +121,7 @@ final class EnrichArticleHandlerTest extends TestCase
                 self::callback(static fn (array $ctx): bool => $ctx['id'] === 42),
             );
 
-        $handler = new EnrichArticleHandler($articleRepository, $enrichment, $mercure, $logger);
+        $handler = new EnrichArticleHandler($articleRepository, $enrichment, $mercure, $logger, new MockClock(self::NOW));
         ($handler)(new EnrichArticleMessage(42));
     }
 
@@ -138,7 +142,7 @@ final class EnrichArticleHandlerTest extends TestCase
         $mercure = $this->createMock(MercurePublisherServiceInterface::class);
         $mercure->expects(self::never())->method('publishEnrichmentComplete');
 
-        $handler = new EnrichArticleHandler($articleRepository, $enrichment, $mercure, new NullLogger());
+        $handler = new EnrichArticleHandler($articleRepository, $enrichment, $mercure, new NullLogger(), new MockClock(self::NOW));
         ($handler)(new EnrichArticleMessage(42));
     }
 
@@ -161,7 +165,7 @@ final class EnrichArticleHandlerTest extends TestCase
 
         $mercure = $this->createStub(MercurePublisherServiceInterface::class);
 
-        $handler = new EnrichArticleHandler($articleRepository, $enrichment, $mercure, new NullLogger());
+        $handler = new EnrichArticleHandler($articleRepository, $enrichment, $mercure, new NullLogger(), new MockClock(self::NOW));
         ($handler)(new EnrichArticleMessage(42));
     }
 

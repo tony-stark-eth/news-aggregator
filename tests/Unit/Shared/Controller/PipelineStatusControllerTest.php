@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Shared\Controller;
 
 use App\Article\Repository\ArticleRepositoryInterface;
+use App\Article\ValueObject\EnrichmentThroughput;
 use App\Chat\Service\EmbeddingServiceInterface;
 use App\Shared\AI\Service\ModelQualityTrackerInterface;
 use App\Shared\AI\ValueObject\ModelQualityStatsMap;
@@ -96,6 +97,10 @@ final class PipelineStatusControllerTest extends TestCase
             'unscored' => 60,
             'waiting' => 40,
         ]);
+        $throughput = new EnrichmentThroughput(24, 48, 12, 300, 900);
+        $this->articleRepository->expects(self::once())->method('getEnrichmentThroughput')
+            ->with(new \DateTimeImmutable('2026-04-12 12:00:00'), 24)
+            ->willReturn($throughput);
         $this->articleRepository->method('getSentimentDistribution')->willReturn([
             'average' => 0.15,
             'positive' => 20,
@@ -111,7 +116,7 @@ final class PipelineStatusControllerTest extends TestCase
         $expectedResponse = new Response('ok');
         $this->controllerHelper->expects(self::once())
             ->method('render')
-            ->with('settings/pipelines.html.twig', self::callback(static function (array $params): bool {
+            ->with('settings/pipelines.html.twig', self::callback(static function (array $params) use ($throughput): bool {
                 /** @var array{total: int, enabled: int} $feedStats */
                 $feedStats = $params['feedStats'];
                 /** @var array{successRate: float} $fullTextStats */
@@ -126,7 +131,8 @@ final class PipelineStatusControllerTest extends TestCase
                     && $params['enrichQueueDepth'] === 3
                     && $params['backgroundQueueDepth'] === 9
                     && $params['embeddingModel'] === 'embed-model'
-                    && $embeddingStats['outdated'] === 30;
+                    && $embeddingStats['outdated'] === 30
+                    && $params['throughput'] === $throughput;
             }))
             ->willReturn($expectedResponse);
 
@@ -175,6 +181,7 @@ final class PipelineStatusControllerTest extends TestCase
             'unscored' => 0,
             'waiting' => 0,
         ]);
+        $this->articleRepository->method('getEnrichmentThroughput')->willReturn(new EnrichmentThroughput(24, 0, 0, null, null));
         $this->articleRepository->method('getSentimentDistribution')->willReturn([
             'average' => 0.0,
             'positive' => 0,

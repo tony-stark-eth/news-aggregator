@@ -20,6 +20,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'idx_article_url', columns: ['url'])]
 #[ORM\Index(name: 'idx_article_sentiment_score', columns: ['sentiment_score'])]
 #[ORM\Index(name: 'idx_article_embedding_model', columns: ['embedding_model'])]
+#[ORM\Index(name: 'idx_article_enriched_at', columns: ['enriched_at'])]
 class Article
 {
     #[ORM\Id]
@@ -120,6 +121,12 @@ class Article
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $fetchedAt;
+
+    /**
+     * When the enrichment completed; the pipeline page measures throughput and waiting time from it.
+     */
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $enrichedAt = null;
 
     public function __construct(
         string $title,
@@ -274,6 +281,21 @@ class Article
     public function resetEnrichmentStatus(): void
     {
         $this->enrichmentStatus = null;
+        $this->enrichedAt = null;
+    }
+
+    /**
+     * Pending -> Complete, remembering when.
+     */
+    public function completeEnrichment(\DateTimeImmutable $at): void
+    {
+        $this->setEnrichmentStatus(EnrichmentStatus::Complete);
+        $this->enrichedAt = $at;
+    }
+
+    public function getEnrichedAt(): ?\DateTimeImmutable
+    {
+        return $this->enrichedAt;
     }
 
     public function getPublishedAt(): ?\DateTimeImmutable

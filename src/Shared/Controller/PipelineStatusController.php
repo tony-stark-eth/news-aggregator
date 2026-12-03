@@ -47,6 +47,7 @@ final readonly class PipelineStatusController
             'sources' => $this->sourceRepository->findAllOrderedByHealth(),
             'fullTextStats' => $this->buildFullTextStats(),
             'enrichmentStats' => $this->articleRepository->getEnrichmentStats(),
+            'throughput' => $this->articleRepository->getEnrichmentThroughput($this->clock->now(), 24),
             'enrichQueueDepth' => $this->queueDepthService->getEnrichQueueDepth(),
             'backgroundQueueDepth' => $this->queueDepthService->getBackgroundQueueDepth(),
             'modelStats' => $this->modelQualityTracker->getStatsByCategory(ModelQualityCategory::Enrichment),

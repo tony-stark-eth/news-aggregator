@@ -398,6 +398,7 @@ final class FetchSourceHandlerTest extends TestCase
 
         self::assertCount(1, $saved);
         self::assertSame(EnrichmentStatus::Complete, $saved[0]->getEnrichmentStatus());
+        self::assertEquals($this->clock->now(), $saved[0]->getEnrichedAt());
     }
 
     public function testQueuesFullTextWithoutAiWhenFullTextIsEnabled(): void

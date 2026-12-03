@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Article\Repository;
 
 use App\Article\Entity\Article;
+use App\Article\ValueObject\EnrichmentThroughput;
+use App\Shared\ValueObject\EnrichmentMethod;
 use App\User\Entity\User;
 use App\User\Entity\UserArticleBookmark;
 use App\User\Entity\UserArticleRead;
@@ -13,6 +15,7 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Types\Types;
+use Doctrine\ORM\AbstractQuery;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -342,6 +345,21 @@ final class ArticleRepository extends ServiceEntityRepository implements Article
             'skipped' => (int) $result['skipped'],
             'no_status' => (int) $result['no_status'],
         ];
+    }
+
+    public function getEnrichmentThroughput(\DateTimeImmutable $now, int $hours): EnrichmentThroughput
+    {
+        /** @var list<array{fetchedAt: \DateTimeImmutable, enrichedAt: \DateTimeImmutable, enrichmentMethod: ?EnrichmentMethod}> $timings */
+        $timings = $this->createQueryBuilder('a')
+            ->select('a.fetchedAt', 'a.enrichedAt', 'a.enrichmentMethod')
+            ->where('a.enrichedAt > :since')
+            ->andWhere('a.enrichedAt <= :now')
+            ->setParameter('since', $now->modify(\sprintf('-%d hours', $hours)))
+            ->setParameter('now', $now)
+            ->getQuery()
+            ->toIterable(hydrationMode: AbstractQuery::HYDRATE_ARRAY);
+
+        return EnrichmentThroughput::fromTimings($hours, $timings);
     }
 
     public function getEnrichmentStats(): array

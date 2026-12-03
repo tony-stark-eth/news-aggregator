@@ -162,6 +162,18 @@
                     </div>
                 {% endif %}
 
+                {# Waiting time from fetch to AI enrichment; rule-based articles complete while they are fetched #}
+                <h4 class="font-semibold mt-4 mb-2" data-throughput>Last {{ throughput.hours }} hours</h4>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    {% include 'components/_stat_widget.html.twig' with {label: 'Enriched', value: throughput.total, color: 'base-content'} %}
+                    {% include 'components/_stat_widget.html.twig' with {label: 'Per Hour', value: throughput.perHour, color: 'base-content'} %}
+                    {% include 'components/_stat_widget.html.twig' with {label: 'AI Wait (Median)', value: throughput.medianWaitSeconds|duration_short, color: 'info'} %}
+                    {% include 'components/_stat_widget.html.twig' with {label: 'AI Wait (90 %)', value: throughput.p90WaitSeconds|duration_short, color: 'info'} %}
+                </div>
+                <div class="text-xs text-secondary mt-1">
+                    {{ throughput.ai }} of {{ throughput.total }} by AI; the waiting time runs from the fetch to the end of the AI enrichment.
+                </div>
+
                 {% if modelStats.count > 0 %}
                     <h4 class="font-semibold mt-4 mb-2">Model Usage</h4>
                     <div class="overflow-x-auto">
