@@ -20,6 +20,11 @@ interface ApiTokenRepositoryInterface
 
     public function findOneByToken(#[\SensitiveParameter] string $token): ?ApiToken;
 
+    /**
+     * The token whose Fever key (md5 of "<email>:<token>", lower-case hex) is $feverKey.
+     */
+    public function findOneByFeverKey(#[\SensitiveParameter] string $feverKey): ?ApiToken;
+
     public function save(ApiToken $apiToken, bool $flush = false): void;
 
     public function remove(ApiToken $apiToken, bool $flush = false): void;

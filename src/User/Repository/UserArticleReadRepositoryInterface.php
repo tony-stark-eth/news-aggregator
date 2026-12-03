@@ -21,6 +21,8 @@ interface UserArticleReadRepositoryInterface
 
     public function save(UserArticleRead $read, bool $flush = false): void;
 
+    public function remove(UserArticleRead $read, bool $flush = false): void;
+
     /**
      * Count unread articles per category for a user, without the articles the mute rules of the user hide.
      *

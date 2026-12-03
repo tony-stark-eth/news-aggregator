@@ -129,6 +129,62 @@ final class ApiTokensPageTest extends WebTestCase
         self::assertNotNull($client->getResponse()->headers->get('Mcp-Session-Id'));
     }
 
+    public function testReaderAppsGetServerUserNameAndAPasswordThatSignsInOverFever(): void
+    {
+        [$client, $user] = $this->loggedInClient();
+        $tokens = self::getContainer()->get(ApiTokenRepositoryInterface::class);
+        $before = \count($tokens->findByUser($user));
+
+        $crawler = $client->request('GET', '/api-tokens');
+        self::assertSelectorTextContains('[data-connect-reader-app] h2', 'Reader apps');
+        $headers = $crawler->filter('[data-connect-reader-app-create]')->attr('hx-headers');
+        self::assertIsString($headers);
+        /** @var array{'X-CSRF-Token': string} $decoded */
+        $decoded = json_decode($headers, true, flags: \JSON_THROW_ON_ERROR);
+
+        $client->request('POST', '/api-tokens/connect-reader-app', server: [
+            'HTTP_HX_REQUEST' => 'true',
+            'HTTP_X_CSRF_TOKEN' => 'wrong',
+        ]);
+        self::assertResponseStatusCodeSame(403);
+        self::assertCount($before, $tokens->findByUser($user));
+
+        $crawler = $client->request('POST', '/api-tokens/connect-reader-app', server: [
+            'HTTP_HX_REQUEST' => 'true',
+            'HTTP_X_CSRF_TOKEN' => $decoded['X-CSRF-Token'],
+        ]);
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString('no-store', (string) $client->getResponse()->headers->get('Cache-Control'));
+        self::assertCount($before + 1, $tokens->findByUser($user));
+        $fields = [];
+        foreach ($crawler->filter('[data-connect-reader-app-field]') as $input) {
+            self::assertInstanceOf(\DOMElement::class, $input);
+            $fields[$input->getAttribute('data-connect-reader-app-field')] = $input->getAttribute('value');
+        }
+
+        self::assertSame(['url', 'user', 'password'], array_keys($fields));
+        self::assertMatchesRegularExpression('#^https?://[^/]+/fever/$#', $fields['url']);
+        self::assertSame($user->getEmail(), $fields['user']);
+        self::assertMatchesRegularExpression('/^na_[0-9a-f]{40}$/', $fields['password']);
+        self::assertSelectorTextContains('[data-connect-reader-app-issued]', 'Reeder');
+        self::assertCount(3, $crawler->filter('[data-connect-reader-app-issued] button[data-copy]'));
+
+        $client->getCookieJar()->clear();
+        $client->request('POST', '/fever/?api', [
+            'api_key' => md5($fields['user'] . ':' . $fields['password']),
+        ]);
+        self::assertResponseIsSuccessful();
+        /** @var array{auth?: int} $answer */
+        $answer = json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertSame(1, $answer['auth'] ?? null);
+
+        foreach ($tokens->findByUser($user) as $apiToken) {
+            if ($apiToken->getFeverKey() !== null) {
+                $tokens->remove($apiToken, flush: true);
+            }
+        }
+    }
+
     public function testAnEmptyNameOrAForgedFormIssuesNothing(): void
     {
         [$client, $user] = $this->loggedInClient();

@@ -54,6 +54,23 @@
             </div>
         </section>
 
+        <section class="card bg-base-100 shadow-sm" aria-labelledby="connect-reader-app-title" data-connect-reader-app>
+            <div class="card-body gap-3">
+                <h2 id="connect-reader-app-title" class="text-lg font-semibold">Reader apps</h2>
+                <p class="text-sm">
+                    Read your articles in Reeder, Unread, Fiery Feeds, ReadKit or Read You: they sync sources, categories, read state and bookmarks over the Fever API, with the AI summary on top of each article and your mute rules applied.
+                </p>
+                <div data-connect-reader-app-result>
+                    <button type="button" class="btn btn-primary btn-sm h-11 lg:h-8 min-h-0"
+                            hx-post="{{ path('app_api_tokens_connect_reader_app') }}"
+                            hx-headers='{"X-CSRF-Token": "{{ csrf_token('connect_reader_app') }}"}'
+                            hx-target="closest [data-connect-reader-app-result]"
+                            hx-swap="innerHTML"
+                            data-connect-reader-app-create>Create a token and show the sign-in</button>
+                </div>
+            </div>
+        </section>
+
         <section class="card bg-base-100 shadow-sm" aria-labelledby="api-token-add-title" data-api-token-add>
             <div class="card-body gap-3">
                 <h2 id="api-token-add-title" class="text-lg font-semibold">New token</h2>

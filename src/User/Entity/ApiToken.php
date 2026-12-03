@@ -9,13 +9,14 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
 /**
- * A read-only token for the outgoing feeds (/feeds/*). Only the SHA-256 hash is kept; the token itself is shown once,
- * when it is issued.
+ * A token for the outgoing feeds (/feeds/*), the MCP server and reader apps. Only the SHA-256 hash is kept; the token
+ * itself is shown once, when it is issued. A token for reader apps also keeps its Fever key (see issueForReaderApps()).
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'api_token')]
 #[ORM\Index(name: 'idx_api_token_user', columns: ['user_id'])]
 #[ORM\UniqueConstraint(name: 'uniq_api_token_hash', columns: ['token_hash'])]
+#[ORM\UniqueConstraint(name: 'uniq_api_token_fever_key', columns: ['fever_key'])]
 class ApiToken
 {
     public const string PREFIX = 'na_';
@@ -51,6 +52,12 @@ class ApiToken
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $lastUsedAt = null;
 
+    /**
+     * md5("<email>:<token>"), the `api_key` a Fever client sends; null for tokens not issued for reader apps.
+     */
+    #[ORM\Column(length: 32, nullable: true)]
+    private ?string $feverKey = null;
+
     private function __construct(User $user, string $name, string $token, \DateTimeImmutable $createdAt)
     {
         $this->user = $user;
@@ -73,6 +80,23 @@ class ApiToken
         $token = self::PREFIX . bin2hex(random_bytes(20));
 
         return new IssuedApiToken(new self($user, $name, $token, $createdAt), $token);
+    }
+
+    /**
+     * A token for reader apps: the app asks for a user name (the account's email, exactly as shown) and a password (the
+     * token). Fever clients send md5("<user name>:<password>") without changing the case, so that is what is stored.
+     */
+    public static function issueForReaderApps(User $user, string $name, \DateTimeImmutable $createdAt): IssuedApiToken
+    {
+        $issued = self::issue($user, $name, $createdAt);
+        $issued->apiToken->feverKey = self::feverKey($user->getEmail(), $issued->token);
+
+        return $issued;
+    }
+
+    public static function feverKey(string $userName, #[\SensitiveParameter] string $token): string
+    {
+        return md5($userName . ':' . $token);
     }
 
     public static function hash(string $token): string
@@ -131,5 +155,10 @@ class ApiToken
     public function getLastUsedAt(): ?\DateTimeImmutable
     {
         return $this->lastUsedAt;
+    }
+
+    public function getFeverKey(): ?string
+    {
+        return $this->feverKey;
     }
 }
