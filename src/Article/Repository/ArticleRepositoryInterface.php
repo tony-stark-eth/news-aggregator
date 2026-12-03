@@ -43,6 +43,13 @@ interface ArticleRepositoryInterface
     public function findByIds(array $ids, ?User $mutedFor = null): array;
 
     /**
+     * Articles fetched since $since that a mute rule of the user hides, newest first.
+     *
+     * @return list<Article>
+     */
+    public function findMuted(User $user, \DateTimeImmutable $since, int $limit): array;
+
+    /**
      * Without the articles the mute rules of $mutedFor hide, when given (MuteRuleRepository::notMutedCondition()).
      *
      * @return list<Article>

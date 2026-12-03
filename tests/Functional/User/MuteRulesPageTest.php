@@ -42,7 +42,8 @@ final class MuteRulesPageTest extends WebTestCase
         $crawler = $client->followRedirect();
 
         self::assertSelectorTextContains('[data-mute-rules] [data-cell="primary"]', 'functional mute');
-        self::assertSelectorNotExists('[data-empty-state]');
+        self::assertSelectorTextContains('[data-mute-hidden]', 'Your rules hid nothing in the last 7 days.');
+        self::assertSelectorTextNotContains('main', 'Nothing is muted.');
 
         $id = $crawler->filter('[data-mute-rule]')->attr('data-mute-rule');
         self::assertIsString($id);
@@ -56,7 +57,8 @@ final class MuteRulesPageTest extends WebTestCase
         self::assertResponseRedirects('/mute-rules');
         $client->followRedirect();
 
-        self::assertSelectorExists('[data-empty-state]');
+        self::assertSelectorTextContains('[data-empty-state]', 'Nothing is muted.');
+        self::assertSelectorNotExists('[data-mute-hidden]');
     }
 
     public function testASourceIsMutedFromTheCardAndUnmutedWithUndo(): void
@@ -96,8 +98,13 @@ final class MuteRulesPageTest extends WebTestCase
             self::assertSelectorTextContains('[data-mute-toast]', 'Muted source "Card Mute Feed".');
             self::assertSelectorExists(\sprintf('[data-mute-toast][data-mute-target="source:%d"]', (int) $source->getId()));
             self::assertCount(1, $rules->findByUser($user));
-
             $undo = $client->getCrawler()->filter('[data-mute-undo]');
+
+            $client->request('GET', '/mute-rules');
+            $row = \sprintf('[data-mute-hidden-article="%d"]', (int) $article->getId());
+            self::assertSelectorTextContains($row . ' [data-cell="primary"]', 'Card mute article');
+            self::assertSelectorTextContains($row . ' [data-mute-hidden-by]', 'Card Mute Feed');
+
             $client->request('POST', (string) $undo->attr('hx-post'), server: [
                 'HTTP_HX_REQUEST' => 'true',
                 'HTTP_X_CSRF_TOKEN' => $this->token($undo->attr('hx-headers')),

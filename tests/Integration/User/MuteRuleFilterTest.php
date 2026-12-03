@@ -125,6 +125,23 @@ final class MuteRuleFilterTest extends KernelTestCase
         ], $counts['categories']);
     }
 
+    public function testTheMutedArticlesOfTheLastDaysAreFoundNewestFirst(): void
+    {
+        $this->createArticles();
+        $old = new Article('Old election', 'https://example.com/mute/old', $this->techSource, new \DateTimeImmutable('2026-11-20 09:00:00'));
+        $this->em->persist($old);
+        $this->em->flush();
+        $this->mute(MuteRule::forKeyword($this->user, 'election', new \DateTimeImmutable(self::NOW)));
+        $this->mute(MuteRule::forCategory($this->user, $this->sport, new \DateTimeImmutable(self::NOW)));
+
+        $titles = static fn (array $articles): array => array_map(static fn (Article $article): string => $article->getTitle(), $articles);
+        $since = new \DateTimeImmutable('2026-11-26 09:00:00');
+
+        self::assertSame(['ELECTION night', 'Quiet day', 'Match report'], $titles($this->articles->findMuted($this->user, $since, 10)));
+        self::assertSame(['ELECTION night'], $titles($this->articles->findMuted($this->user, $since, 1)));
+        self::assertSame([], $this->articles->findMuted($this->otherUser, $since, 10));
+    }
+
     public function testRulesAreListedNewestFirstAndOnlyForTheirUser(): void
     {
         $older = MuteRule::forKeyword($this->user, 'older', new \DateTimeImmutable('2026-12-01 09:00:00'));

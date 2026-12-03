@@ -85,6 +85,51 @@
                     </tbody>
                 </table>
             </div>
+
+            <section class="flex flex-col gap-3 min-w-0" aria-labelledby="mute-hidden-title" data-mute-hidden>
+                <div>
+                    <h2 id="mute-hidden-title" class="text-lg font-semibold">Hidden in the last {{ hiddenDays }} days</h2>
+                    <p class="text-sm text-base-content mt-1">
+                        {% if hidden|length >= hiddenLimit %}The latest {{ hiddenLimit }} articles your rules hid{% else %}{{ hidden|length }} {{ hidden|length == 1 ? 'article' : 'articles' }} your rules hid{% endif %}, with the rule that hid each. A rule that hides more than you meant shows up here.
+                    </p>
+                </div>
+                {% if hidden is empty %}
+                    {% include 'components/_empty_state.html.twig' with {
+                        message: 'Your rules hid nothing in the last ' ~ hiddenDays ~ ' days.',
+                    } %}
+                {% else %}
+                    <div class="overflow-x-auto bg-base-100 rounded-box shadow-sm">
+                        <table class="table table-stack" data-mute-hidden-articles>
+                            <thead>
+                                <tr>
+                                    <th>Article</th>
+                                    <th>Source</th>
+                                    <th>Fetched</th>
+                                    <th>Hidden by</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for entry in hidden %}
+                                    <tr data-mute-hidden-article="{{ entry.article.id }}">
+                                        <td data-cell="primary" class="min-w-0">
+                                            <a href="{{ entry.article.url }}" target="_blank" rel="noopener" class="link link-hover font-medium break-words">{{ entry.article.title }}<span class="sr-only"> (opens in a new tab)</span></a>
+                                        </td>
+                                        <td data-label="Source">{{ entry.article.source.name }}</td>
+                                        <td data-label="Fetched"><time datetime="{{ entry.article.fetchedAt|date('c') }}" class="timeago whitespace-nowrap">{{ entry.article.fetchedAt|date('Y-m-d H:i') }}</time></td>
+                                        <td data-label="Hidden by" class="min-w-40" data-mute-hidden-by>
+                                            {% if entry.rule %}
+                                                <span class="badge badge-outline badge-sm mr-1">{{ entry.rule.kind.label }}</span> <span class="break-words">{{ entry.rule.label }}</span>
+                                            {% else %}
+                                                <span class="text-secondary">A keyword rule</span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% endif %}
+            </section>
         {% endif %}
     </div>
 {% endblock %}

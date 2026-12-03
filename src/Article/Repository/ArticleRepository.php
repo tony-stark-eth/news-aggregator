@@ -134,6 +134,24 @@ final class ArticleRepository extends ServiceEntityRepository implements Article
         return $qb->getQuery()->getResult();
     }
 
+    public function findMuted(User $user, \DateTimeImmutable $since, int $limit): array
+    {
+        /** @var list<Article> */
+        return $this->createQueryBuilder('a')
+            ->addSelect('s', 'c')
+            ->join('a.source', 's')
+            ->leftJoin('a.category', 'c')
+            ->where('a.fetchedAt >= :since')
+            ->andWhere(MuteRuleRepository::mutedCondition('a', 'muteUser'))
+            ->setParameter('since', $since)
+            ->setParameter('muteUser', $user)
+            ->orderBy('a.fetchedAt', 'DESC')
+            ->addOrderBy('a.id', 'DESC')
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult();
+    }
+
     /**
      * @return list<Article>
      */
