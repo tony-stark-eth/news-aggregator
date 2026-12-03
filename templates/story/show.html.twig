@@ -1,0 +1,15 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ coverage.lead ? coverage.lead.headline : 'Story' }}{% endblock %}
+
+{% block body %}
+    <div class="max-w-3xl">
+        <a href="{{ path('app_dashboard') }}" class="inline-flex items-center gap-1 min-h-11 lg:min-h-0 mb-2 text-sm text-secondary hover:text-base-content">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" class="w-4 h-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 18l-6-6 6-6"/></svg>
+            Feed
+        </a>
+        <div class="rounded-box border border-base-300 bg-base-100 p-4 sm:p-6">
+            {% include 'story/_story.html.twig' %}
+        </div>
+    </div>
+{% endblock %}

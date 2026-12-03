@@ -142,6 +142,22 @@ final class ArticleRepository extends ServiceEntityRepository implements Article
         return $qb->getQuery()->getResult();
     }
 
+    public function findStoryMembers(int $clusterId, ?User $mutedFor = null): array
+    {
+        $qb = $this->createQueryBuilder('a')
+            ->addSelect('s', 'c', 'COALESCE(a.publishedAt, a.fetchedAt) AS HIDDEN reportedAt')
+            ->join('a.source', 's')
+            ->leftJoin('a.category', 'c')
+            ->where('a.cluster = :cluster')
+            ->setParameter('cluster', $clusterId)
+            ->orderBy('reportedAt', 'ASC')
+            ->addOrderBy('a.id', 'ASC');
+        $this->excludeMuted($qb, $mutedFor);
+
+        /** @var list<Article> */
+        return $qb->getQuery()->getResult();
+    }
+
     public function findMuted(User $user, \DateTimeImmutable $since, int $limit): array
     {
         /** @var list<Article> */

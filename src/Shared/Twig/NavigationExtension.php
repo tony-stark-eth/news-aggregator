@@ -15,6 +15,8 @@ final class NavigationExtension extends AbstractExtension implements GlobalsInte
      * Route name (or prefix of a route family, e.g. app_sources for app_sources_edit) => sidebar item.
      */
     private const array ITEMS = [
+        // The story page (and its "Mark story read") belongs to the feed its badge was on
+        'app_story' => 'dashboard',
         'app_search' => 'search',
         'app_chat' => 'chat',
         'app_alerts' => 'alerts',

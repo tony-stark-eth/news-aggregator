@@ -5,6 +5,9 @@
  * - from 1280px, when the page has a reader pane (#reader-pane), into the pane next to the feed;
  * - otherwise inline below the card, where the button becomes "Close" and the card footer stays in view.
  *
+ * A story's "N sources" badge ([data-story-open], a link to /stories/{id}) opens story/_story.html.twig in the pane
+ * the same way; without the pane it stays a link to the story page.
+ *
  * Keys (not while typing in a field): j / k move to the next / previous card (and open it when the reader
  * is open), o opens or closes the reader of the current card, Escape closes the reader.
  */
@@ -78,6 +81,7 @@ function closePane(): void {
     body.innerHTML = '';
     empty?.classList.remove('hidden');
     element.removeAttribute('data-reader-article');
+    element.removeAttribute('data-reader-story');
     markCurrent(null);
 }
 
@@ -92,7 +96,24 @@ function close(): void {
 
 function isOpen(): boolean {
     return document.querySelector('[data-article-card].is-expanded') !== null
-        || document.getElementById('reader-pane')?.hasAttribute('data-reader-article') === true;
+        || document.getElementById('reader-pane')?.hasAttribute('data-reader-article') === true
+        || document.getElementById('reader-pane')?.hasAttribute('data-reader-story') === true;
+}
+
+/** Shows $url (an article or a story) in the reader pane for $card; $attribute names what the pane shows. */
+async function showInPane(target: HTMLElement, card: HTMLElement, url: string, attribute: string): Promise<void> {
+    const body = document.getElementById('reader-pane-body');
+    if (!body) {
+        return;
+    }
+    markCurrent(card);
+    target.removeAttribute('data-reader-article');
+    target.removeAttribute('data-reader-story');
+    target.setAttribute(attribute, card.dataset.articleId ?? '');
+    document.getElementById('reader-pane-empty')?.classList.add('hidden');
+    body.innerHTML = await load(url);
+    target.scrollTop = 0;
+    body.querySelector<HTMLElement>('[data-reader-title]')?.focus({ preventScroll: true });
 }
 
 async function open(card: HTMLElement): Promise<void> {
@@ -107,16 +128,7 @@ async function open(card: HTMLElement): Promise<void> {
 
     const target = pane();
     if (target) {
-        const body = document.getElementById('reader-pane-body');
-        if (!body) {
-            return;
-        }
-        markCurrent(card);
-        target.setAttribute('data-reader-article', card.dataset.articleId ?? '');
-        document.getElementById('reader-pane-empty')?.classList.add('hidden');
-        body.innerHTML = await load(url);
-        target.scrollTop = 0;
-        body.querySelector<HTMLElement>('[data-reader-title]')?.focus({ preventScroll: true });
+        await showInPane(target, card, url, 'data-reader-article');
 
         return;
     }
@@ -174,6 +186,20 @@ function step(direction: 1 | -1): void {
 document.addEventListener('click', (event: Event) => {
     const target = event.target as HTMLElement;
 
+    // A story in the pane; a new tab or window (modifier keys, middle button) stays the browser's
+    const story = target.closest<HTMLAnchorElement>('a[data-story-open]');
+    if (story) {
+        const card = story.closest<HTMLElement>('[data-article-card]');
+        const mouse = event as MouseEvent;
+        const readerPane = pane();
+        if (card && readerPane && !mouse.ctrlKey && !mouse.metaKey && !mouse.shiftKey && !mouse.altKey) {
+            event.preventDefault();
+            void showInPane(readerPane, card, story.href, 'data-reader-story');
+        }
+
+        return;
+    }
+
     const opener = target.closest<HTMLElement>('[data-reader-open]');
     if (opener) {
         const card = opener.closest<HTMLElement>('[data-article-card]');
@@ -189,7 +215,8 @@ document.addEventListener('click', (event: Event) => {
         return;
     }
 
-    if (target.closest('[data-reader-close]')) {
+    // A member of a story closes its own reader (story-page.ts)
+    if (target.closest('[data-reader-close]') && !target.closest('[data-story-member]')) {
         close();
         return;
     }

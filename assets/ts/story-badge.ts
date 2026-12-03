@@ -11,8 +11,10 @@ export interface StoryUpdate {
     articleIds: number[];
 }
 
+const LINK_CLASS = 'group inline-flex items-center min-h-11 lg:min-h-0 rounded-full';
+
 const BADGE_CLASS =
-    'inline-flex items-center gap-1 h-6 px-2 rounded-full border border-base-300 text-xs text-secondary whitespace-nowrap';
+    'inline-flex items-center gap-1 h-6 px-2 rounded-full border border-base-300 text-xs text-secondary whitespace-nowrap group-hover:border-primary group-hover:text-base-content';
 
 const BADGE_ICON =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" class="w-3.5 h-3.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h9a1 1 0 011 1v8a1 1 0 01-1 1H4a1 1 0 01-1-1V8a1 1 0 011-1zM7 4h9a1 1 0 011 1v8"/></svg>';
@@ -61,6 +63,7 @@ function renderBadge(card: HTMLElement, update: StoryUpdate): void {
     }
 
     badge.dataset.cardCluster = String(update.clusterId);
+    badge.setAttribute('href', `/stories/${update.clusterId}`);
     badge.title = `${update.sourceCount} sources report this story`;
     const count = badge.querySelector<HTMLElement>('[data-card-cluster-count]');
     if (count) {
@@ -74,14 +77,19 @@ function addBadge(card: HTMLElement): HTMLElement | null {
         return null;
     }
 
-    const badge = document.createElement('span');
-    badge.className = BADGE_CLASS;
+    // The link with the story page's URL around the chip, as components/_article_card.html.twig renders it
+    const badge = document.createElement('a');
+    badge.className = LINK_CLASS;
+    badge.setAttribute('data-story-open', '');
+    const chip = document.createElement('span');
+    chip.className = BADGE_CLASS;
     // A fixed icon, no data from the event
-    badge.innerHTML = BADGE_ICON;
+    chip.innerHTML = BADGE_ICON;
     const count = document.createElement('span');
     count.className = 'font-mono text-base-content';
     count.setAttribute('data-card-cluster-count', '');
-    badge.append(count, ' sources');
+    chip.append(count, ' sources');
+    badge.append(chip);
     footer.prepend(badge);
 
     return badge;

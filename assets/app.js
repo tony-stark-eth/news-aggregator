@@ -15,6 +15,7 @@ import './js/article-filter.js';
 import './js/language-selector.js';
 import './js/mercure-updates.js';
 import './js/article-reader.js';
+import './js/story-page.js';
 import './js/sidebar-collapse.js';
 import './js/source-filter.js';
 import './js/sentiment-slider.js';

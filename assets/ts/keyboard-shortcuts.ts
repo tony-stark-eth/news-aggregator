@@ -3,7 +3,8 @@
  * j / k / o / Esc belong to article-reader.ts):
  * - ? opens the list, / goes to the search field,
  * - g then a key goes to a page (the targets come from the [data-shortcut-go] links of the list),
- * - b bookmarks and v opens the original of the current card (the focused one, else the one j / k chose).
+ * - b bookmarks and v opens the original of the current card (the focused one, else the one j / k chose),
+ *   s opens its story (the "N sources" badge; article-reader.ts puts it in the reader pane from 1280px).
  *
  * Not while typing in a field, and not with Ctrl, Alt or Meta, so browser shortcuts stay as they are.
  */
@@ -97,6 +98,14 @@ document.addEventListener('keydown', (event: KeyboardEvent) => {
             if (button) {
                 event.preventDefault();
                 button.click();
+            }
+            break;
+        }
+        case 's': {
+            const story = helpOpen ? null : currentCard()?.querySelector<HTMLAnchorElement>('a[data-story-open]');
+            if (story) {
+                event.preventDefault();
+                story.click();
             }
             break;
         }

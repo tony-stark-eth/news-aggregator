@@ -50,6 +50,14 @@ interface ArticleRepositoryInterface
     public function findByIds(array $ids, ?User $mutedFor = null): array;
 
     /**
+     * The members of a story in the order they were reported (`COALESCE(published_at, fetched_at)`, then id), with
+     * source and category; without the articles the mute rules of $mutedFor hide, when given.
+     *
+     * @return list<Article>
+     */
+    public function findStoryMembers(int $clusterId, ?User $mutedFor = null): array;
+
+    /**
      * Articles fetched since $since that a mute rule of the user hides, newest first.
      *
      * @return list<Article>

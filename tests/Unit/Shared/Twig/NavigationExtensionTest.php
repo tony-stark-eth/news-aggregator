@@ -22,6 +22,8 @@ final class NavigationExtensionTest extends TestCase
     {
         yield 'dashboard' => ['app_dashboard', false, 'dashboard'];
         yield 'bookmark filter of the dashboard' => ['app_dashboard', true, 'bookmarks'];
+        yield 'story page belongs to the feed' => ['app_story', false, 'dashboard'];
+        yield 'mark story read belongs to the feed' => ['app_story_read', false, 'dashboard'];
         yield 'search' => ['app_search', false, 'search'];
         yield 'chat' => ['app_chat', false, 'chat'];
         yield 'alert form belongs to alerts' => ['app_alerts_edit', false, 'alerts'];
