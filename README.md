@@ -37,7 +37,7 @@ No web server, no Docker, no database to set up: the standalone app carries the 
 | macOS (Apple silicon) | `…_aarch64.dmg`, about 38 MB | Not signed for macOS: the first time, right-click the app → **Open** → **Open** (or `xattr -dr com.apple.quarantine "/Applications/News Aggregator Standalone.app"`). |
 | Linux (x86_64) | `…_amd64.AppImage` (updates itself) or `…_amd64.deb` | `chmod +x` the AppImage and start it; the `.deb` installs with `sudo apt install ./…deb`. |
 
-- **Updates:** the desktop app checks on start for a newer release and asks before it installs it. Releases and updates are signed (updater key, Android release key), so an update installs only if it comes from this project. The Linux `.deb` updates with the next `.deb`.
+- **Updates:** the desktop app checks on start for a newer release and asks before it installs it ([dialog](docs/screenshots/standalone-update-dialog.png)). Releases and updates are signed (updater key, Android release key), so an update installs only if it comes from this project. The Linux `.deb` updates with the next `.deb`.
 - **Preview:** enrichment is rule-based only (the app has no setting for an AI key yet), and alert matches only go to the notification log (no push). The earlier [debug-signed APK](https://github.com/tony-stark-eth/news-aggregator/releases/tag/apk-preview-2026-12-03) cannot update to a release: uninstall it first. Building from source: [Desktop app](#desktop-app-experimental); measurements and limits: [`docs/desktop.md`](docs/desktop.md).
 
 Want AI summaries, chat and alerts around the clock, for several devices? Run the server version below; the apps and the browser then share one account.
