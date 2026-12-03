@@ -7,7 +7,10 @@ namespace App\Tests\Functional\Mcp;
 use App\Article\Entity\Article;
 use App\Chat\Tool\ArticleSearchTool;
 use App\Chat\Tool\ArticleSearchToolInterface;
+use App\Digest\Entity\DigestConfig;
+use App\Digest\Entity\DigestLog;
 use App\Notification\Entity\AlertRule;
+use App\Notification\Entity\NotificationLog;
 use App\Notification\Repository\AlertRuleRepositoryInterface;
 use App\Notification\ValueObject\AlertRuleType;
 use App\Shared\Entity\Category;
@@ -28,9 +31,10 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
- * The MCP server over streamable HTTP with an API token (firewall `mcp`, package 13 steps 1 and 2): handshake, the
- * tool list, each read tool, the token user's mute rules applied to lists, and the write tools (bookmarks, read marks,
- * alert rules), which only ever touch the token user's own rows.
+ * The MCP server over streamable HTTP with an API token (firewall `mcp`, package 13 steps 1 to 3): handshake, the
+ * tool list, each read tool, the token user's mute rules applied to lists, the write tools (bookmarks, read marks,
+ * alert rules), which only ever touch the token user's own rows, and the alert match and digest tools, which only
+ * show the token user's.
  */
 #[CoversNothing]
 final class McpServerTest extends WebTestCase
@@ -62,6 +66,13 @@ final class McpServerTest extends WebTestCase
     private AlertRule $otherRule;
 
     private ?string $sessionId = null;
+
+    /**
+     * Rows the test created, as [class, id], deleted in reverse order.
+     *
+     * @var list<array{class-string, int|null}>
+     */
+    private array $created = [];
 
     protected function setUp(): void
     {
@@ -116,6 +127,10 @@ final class McpServerTest extends WebTestCase
     protected function tearDown(): void
     {
         $this->em->clear();
+        foreach (array_reverse($this->created) as [$class, $id]) {
+            $this->em->createQuery('DELETE FROM ' . $class . ' e WHERE e.id = :id')->setParameter('id', $id)->execute();
+        }
+
         foreach ([UserArticleBookmark::class, UserArticleRead::class] as $class) {
             $this->em->createQuery('DELETE FROM ' . $class . ' b WHERE b.article = :article')
                 ->setParameter('article', $this->article->getId())->execute();
@@ -162,9 +177,9 @@ final class McpServerTest extends WebTestCase
         self::assertIsArray($tools);
         $names = array_column($tools, 'name');
         sort($names);
-        self::assertSame(['bookmark_article', 'create_alert_rule', 'get_article', 'latest_articles', 'list_alert_rules', 'mark_read', 'search_articles'], $names);
+        self::assertSame(['bookmark_article', 'create_alert_rule', 'get_article', 'latest_articles', 'latest_digest', 'list_alert_rules', 'mark_read', 'recent_alert_matches', 'search_articles'], $names);
 
-        $readOnly = ['search_articles', 'latest_articles', 'get_article', 'list_alert_rules'];
+        $readOnly = ['search_articles', 'latest_articles', 'get_article', 'list_alert_rules', 'recent_alert_matches', 'latest_digest'];
         foreach (array_keys($tools) as $index) {
             $name = $this->at($tools, $index, 'name');
             self::assertIsString($name);
@@ -264,6 +279,54 @@ final class McpServerTest extends WebTestCase
             'keywords' => ['x'],
         ]);
         self::assertSame(\sprintf('There is already an alert rule named "%s" (id %d).', self::OWN_RULE_NAME, $createdId), $duplicate);
+    }
+
+    public function testAlertMatchesAreThoseOfTheTokenUserOnly(): void
+    {
+        $own = new AlertRule('MCP match rule', AlertRuleType::Keyword, $this->user, new \DateTimeImmutable());
+        $this->persistAll([$own]);
+        $ownMatch = new NotificationLog($own, $this->article, 'keyword', true, new \DateTimeImmutable('+1 hour'));
+        $otherMatch = new NotificationLog($this->otherRule, $this->article, 'keyword', true, new \DateTimeImmutable('+2 hours'));
+        $this->persistAll([$ownMatch, $otherMatch]);
+        $this->handshake();
+
+        $matches = $this->call('recent_alert_matches', [
+            'limit' => 50,
+        ]);
+
+        $ids = array_column($matches, 'id');
+        self::assertContains($ownMatch->getId(), $ids);
+        self::assertNotContains($otherMatch->getId(), $ids);
+        $index = array_search($ownMatch->getId(), $ids, true);
+        self::assertIsInt($index);
+        $first = $matches[$index];
+        self::assertSame('MCP match rule', $this->at($first, 'rule', 'name'));
+        self::assertSame($own->getId(), $this->at($first, 'rule', 'id'));
+        self::assertSame('sent', $this->at($first, 'delivery'));
+        self::assertSame($this->article->getId(), $this->at($first, 'article', 'id'));
+    }
+
+    public function testLatestDigestIsTheNewestOfTheTokenUserAndNeverAnotherUsers(): void
+    {
+        $config = new DigestConfig('MCP morning', '0 7 * * *', $this->user, new \DateTimeImmutable());
+        $otherConfig = new DigestConfig('MCP foreign', '0 7 * * *', $this->otherUser, new \DateTimeImmutable());
+        $this->persistAll([$config, $otherConfig]);
+        $mine = new DigestLog($config, new \DateTimeImmutable('+1 hour'), 3, "## Chips\n\nA fab stops.", true);
+        $theirs = new DigestLog($otherConfig, new \DateTimeImmutable('+2 hours'), 9, 'Not yours.', true);
+        $this->persistAll([$mine, $theirs]);
+        $this->handshake();
+
+        $text = $this->callText('latest_digest', []);
+
+        self::assertStringStartsWith("# MCP morning\n\nGenerated ", $text);
+        self::assertStringContainsString(' from 3 articles: http://localhost/digests/log/' . (int) $mine->getId() . "\n\n## Chips\n\nA fab stops.\n", $text);
+        self::assertStringNotContainsString('Not yours.', $text);
+        self::assertSame($text, $this->callText('latest_digest', [
+            'name' => ' MCP morning ',
+        ]));
+        self::assertSame('You have no digest named "MCP foreign".', $this->callError('latest_digest', [
+            'name' => 'MCP foreign',
+        ]));
     }
 
     public function testASeverityOutsideTheSchemaIsAProtocolError(): void
@@ -384,6 +447,22 @@ final class McpServerTest extends WebTestCase
         self::assertSame('There is no article with id 999999999.', $this->text($missing));
     }
 
+    /**
+     * @param list<object> $entities
+     */
+    private function persistAll(array $entities): void
+    {
+        foreach ($entities as $entity) {
+            $this->em->persist($entity);
+        }
+
+        $this->em->flush();
+        foreach ($entities as $entity) {
+            $id = $this->em->getClassMetadata($entity::class)->getIdentifierValues($entity)['id'] ?? null;
+            $this->created[] = [$entity::class, \is_int($id) ? $id : null];
+        }
+    }
+
     private function article(string $title, string $url, string $published): Article
     {
         $article = new Article($title, $url, $this->source, new \DateTimeImmutable());
@@ -432,6 +511,22 @@ final class McpServerTest extends WebTestCase
         self::assertIsArray($data);
 
         return $data;
+    }
+
+    /**
+     * The raw text a tool returned.
+     *
+     * @param array<string, mixed> $arguments
+     */
+    private function callText(string $tool, array $arguments): string
+    {
+        $result = $this->rpc('tools/call', [
+            'name' => $tool,
+            'arguments' => $arguments,
+        ]);
+        self::assertFalse($result['isError'] ?? false, $this->text($result));
+
+        return $this->text($result);
     }
 
     /**

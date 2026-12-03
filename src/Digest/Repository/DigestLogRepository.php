@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Digest\Repository;
 
+use App\Digest\Entity\DigestConfig;
 use App\Digest\Entity\DigestLog;
 use App\User\Entity\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
@@ -45,14 +46,19 @@ final class DigestLogRepository extends ServiceEntityRepository implements Diges
     /**
      * @return list<DigestLog>
      */
-    public function findRecentForUser(User $user, int $limit): array
+    public function findRecentForUser(User $user, int $limit, ?DigestConfig $config = null): array
     {
-        /** @var list<DigestLog> */
-        return $this->createQueryBuilder('l')
+        $queryBuilder = $this->createQueryBuilder('l')
             ->addSelect('c')
             ->innerJoin('l.digestConfig', 'c')
             ->andWhere('c.user = :user')
-            ->setParameter('user', $user)
+            ->setParameter('user', $user);
+        if ($config instanceof DigestConfig) {
+            $queryBuilder->andWhere('l.digestConfig = :config')->setParameter('config', $config);
+        }
+
+        /** @var list<DigestLog> */
+        return $queryBuilder
             ->orderBy('l.generatedAt', 'DESC')
             ->addOrderBy('l.id', 'DESC')
             ->setMaxResults($limit)

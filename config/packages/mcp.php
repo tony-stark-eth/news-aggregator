@@ -17,7 +17,8 @@ return static function (ContainerConfigurator $container): void {
                     . 'latest_articles for what is new (optionally one category, unread or bookmarked only) and '
                     . 'get_article with an id from either for the full text. Cite articles by title and url. '
                     . 'bookmark_article and mark_read change the user\'s own state; list_alert_rules and '
-                    . 'create_alert_rule manage their alerts (keywords first, optionally an AI severity check).',
+                    . 'create_alert_rule manage their alerts (keywords first, optionally an AI severity check); '
+                    . 'recent_alert_matches shows what the alerts caught, latest_digest the newest digest as Markdown.',
                 'registry' => ['App\\Mcp\\'],
                 'http' => [
                     'path' => '/mcp',

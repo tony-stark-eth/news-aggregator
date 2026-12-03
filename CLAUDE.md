@@ -116,7 +116,7 @@ src/
 │   ├── Store/       # ConversationMessageStore (DBAL-backed multi-turn persistence)
 │   ├── Tool/        # ArticleSearchTool (hybrid semantic + keyword search, #[AsTool])
 │   └── ValueObject/ # ChatResponse, ChatSources (an answer's article ids in the assistant message metadata, read back by ChatHistoryController)
-├── Mcp/             # MCP server for assistants (/mcp, symfony/mcp-bundle): McpArticle (compact JSON), McpCaller (token user), McpJson, Tool/ArticleTools (read), Tool/ArticleStateTools (bookmark, read), Tool/AlertRuleTools (alert rules)
+├── Mcp/             # MCP server for assistants (/mcp, symfony/mcp-bundle): McpArticle (compact JSON), McpCaller (token user), McpJson, Tool/ArticleTools (read), Tool/ArticleStateTools (bookmark, read), Tool/AlertRuleTools (alert rules), Tool/AlertMatchTools (alert matches), Tool/DigestTools (latest digest as Markdown)
 ├── User/            # Auth (symfony/security-bundle), per-user read state (UserArticleRead), bookmarks (UserArticleBookmark), mute rules (MuteRule), API tokens (ApiToken)
 │   ├── Controller/  # ToggleBookmarkController, MarkAllReadController
 │   └── Repository/  # UserRepositoryInterface, UserArticleReadRepositoryInterface, UserArticleBookmarkRepositoryInterface
