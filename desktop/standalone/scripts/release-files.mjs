@@ -54,6 +54,26 @@ for (const [platform, matches] of Object.entries(updaters)) {
     url: `https://github.com/${repository}/releases/download/${tag}/${name}`,
   };
 }
+// An installed app looks for {os}-{arch}-{installer} first, then {os}-{arch}: an MSI installation must get the MSI,
+// not the NSIS setup (https://v2.tauri.app/plugin/updater/)
+const installers = {
+  'windows-x86_64-msi': (name) => name.endsWith('.msi'),
+  'windows-x86_64-nsis': (name) => name.endsWith('-setup.exe'),
+  'linux-x86_64-appimage': (name) => name.endsWith('.AppImage'),
+  'darwin-aarch64-app': (name) => name.endsWith('.app.tar.gz'),
+};
+for (const [platform, matches] of Object.entries(installers)) {
+  const name = names.find(matches);
+  if (name && names.includes(`${name}.sig`)) {
+    platforms[platform] = {
+      signature: readFileSync(join(assets, `${name}.sig`), 'utf8').trim(),
+      url: `https://github.com/${repository}/releases/download/${tag}/${name}`,
+    };
+  } else if (platform === 'windows-x86_64-msi') {
+    console.error('No signed MSI: an MSI installation would get the NSIS setup');
+    process.exit(1);
+  }
+}
 const releaseUrl = `https://github.com/${repository}/releases/tag/${tag}`;
 writeFileSync(
   join(out, 'latest.json'),

@@ -142,6 +142,7 @@ jobs:
             bundles: msi,nsis
             artifacts: |
               desktop/standalone/tauri/src-tauri/target/release/bundle/msi/*.msi
+              desktop/standalone/tauri/src-tauri/target/release/bundle/msi/*.msi.sig
               desktop/standalone/tauri/src-tauri/target/release/bundle/nsis/*.exe
               desktop/standalone/tauri/src-tauri/target/release/bundle/nsis/*.exe.sig
           # Apple silicon only; unsigned (docs/todo/package-12-standalone-releases.md)

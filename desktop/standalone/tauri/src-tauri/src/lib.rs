@@ -16,6 +16,9 @@ use tauri::http::{Request, Response, StatusCode};
 use tauri::ipc::InvokeBody;
 use tauri::{AppHandle, Emitter, Manager, UriSchemeResponder, Url, WebviewUrl, WebviewWindowBuilder};
 
+#[cfg(desktop)]
+mod updates;
+
 const SCHEME: &str = "app";
 const SHELL_PATH: &str = "/web/";
 const STATIC_PREFIXES: [&str; 3] = ["/web/", "/node_modules/", "/build/"];
@@ -257,7 +260,10 @@ fn php_respond(request: tauri::ipc::Request<'_>, pending: tauri::State<'_, Pendi
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     started();
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build()).plugin(tauri_plugin_dialog::init());
+    builder
         .manage(Pending::default())
         .register_asynchronous_uri_scheme_protocol(SCHEME, |ctx, request, responder| {
             handle(ctx.app_handle(), request, responder);
@@ -275,6 +281,8 @@ pub fn run() {
                     .min_inner_size(config.min_width.unwrap_or(400.0), config.min_height.unwrap_or(600.0))
             };
             builder.build()?;
+            #[cfg(desktop)]
+            updates::check_on_start(app.handle());
             Ok(())
         })
         .run(tauri::generate_context!())
