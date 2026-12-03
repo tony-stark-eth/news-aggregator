@@ -52,8 +52,20 @@ summaries and read and starred state in sync. FreshRSS, Miniflux, CommaFeed and 
    id is always hex. `unread-count` lists only feeds and labels with unread articles (the reading list always);
    `tag/list` lists every category like Fever's groups. Items have no `author` (articles store none).
    `FeverItemHtml` became `App\ReaderApi\ItemHtml`.
-3. **Google Reader API, write** — `edit-tag` (`a`/`r` read and starred, several `i`), `mark-all-as-read` (`s`, `ts`).
-   Answers `OK`. Recorded request sequences of NetNewsWire and Read You as integration tests.
+3. **Google Reader API, write** (done) — `edit-tag` (`a`/`r` read and starred, several `i`), `mark-all-as-read` (`s`,
+   `ts`). Answers `OK`. Recorded request sequences of NetNewsWire and Read You as integration tests.
+   Done as: `T` is required. Both clients send it on every write: NetNewsWire (`ReaderAPICaller.swift`,
+   `updateStateToEntries`) posts `T=<token>&i=<long id>…&a|r=<state>`, fetches `/token` again and retries once on a
+   401 or 403; Read You (`GoogleReaderAPI.kt`, `postRequest`) appends `T` to every form after re-authenticating and
+   retries after a 401, but keeps the body of `/token` with its line break, so `T` is trimmed (`ActionTokenGuard`).
+   Miniflux ignores `T`, FreshRSS checks it. The sequences in `tests/Functional/ReaderApi/GoogleReaderWriteTest.php`
+   follow those two files (NetNewsWire: form login, long hex ids in batches of up to 1000; Read You:
+   `?output=json`, decimal ids in batches of 500, `T` last). Neither app calls `mark-all-as-read` (both mark read
+   item by item through `edit-tag`); Read You has a wrapper with `s` and `ts`, which the test uses. `ts` below 1e11
+   is read as seconds, else as microseconds; a `ts` that is no number is a 400. `edit-tag` writes only to articles
+   the user sees (mute rules apply, unknown ids are skipped) and applies `r` before `a`; `kept-unread` in `a` means
+   unread, in `r` nothing. `mark-all-as-read` ignores mute rules like Fever's feed and group marks; a label matches
+   the category name. The bookmark repository got `flush()` for the one flush per batch.
 4. **Docs and checks** — `docs/reader-apps.md` (setup per app, what syncs), `PITCH.md` row, screenshots of the
    section and of one real client if one can be run here (Read You or NewsFlash under Linux).
 

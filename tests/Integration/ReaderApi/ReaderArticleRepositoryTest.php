@@ -158,6 +158,15 @@ final class ReaderArticleRepositoryTest extends KernelTestCase
         self::assertSame($this->ids('Match report', 'Late chip news'), $this->own($this->repository->findUnreadIds($this->user)));
     }
 
+    public function testALabelCoversEverySourceOfTheCategoryWithThatName(): void
+    {
+        $marked = $this->repository->markReadBefore($this->user, ReadBefore::label('Fever Tech', new \DateTimeImmutable('2026-12-03 09:30:00')), new \DateTimeImmutable('2026-12-03 12:00:00'));
+
+        self::assertSame(3, $marked);
+        self::assertSame($this->ids('Match report', 'Late chip news'), $this->own($this->repository->findUnreadIds($this->user)));
+        self::assertSame(0, $this->repository->markReadBefore($this->user, ReadBefore::label('Fever', new \DateTimeImmutable('2026-12-03 12:00:00')), new \DateTimeImmutable('2026-12-03 12:00:00')), 'the whole name');
+    }
+
     public function testEverythingIsMarkedReadUpToBefore(): void
     {
         $this->repository->markReadBefore($this->user, ReadBefore::all(new \DateTimeImmutable('2026-12-03 09:00:00')), new \DateTimeImmutable('2026-12-03 12:00:00'));

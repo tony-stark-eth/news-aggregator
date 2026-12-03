@@ -27,4 +27,6 @@ interface UserArticleBookmarkRepositoryInterface
      * @return array<int, true>
      */
     public function getBookmarkedArticleIds(User $user, array $articleIds): array;
+
+    public function flush(): void;
 }
