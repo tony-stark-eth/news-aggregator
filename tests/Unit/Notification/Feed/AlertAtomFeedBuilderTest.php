@@ -55,6 +55,7 @@ final class AlertAtomFeedBuilderTest extends TestCase
         self::assertSame('ai', $this->value($xpath, '//a:entry/na:match-type'));
         self::assertSame('8', $this->value($xpath, '//a:entry/na:severity'));
         self::assertSame('Heise', $this->value($xpath, '//a:entry/na:source'));
+        self::assertStringContainsString('<na:urgency>high</na:urgency>', $xml);
     }
 
     public function testAKeywordMatchFallsBackToTheArticleSummaryThenItsTitle(): void

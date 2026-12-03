@@ -19,7 +19,7 @@ final class AtomFeedBuilder
      */
     public function build(array $articles, string $title, string $homePageUrl, string $feedUrl, \DateTimeImmutable $now): string
     {
-        $updates = array_map(self::updated(...), $articles);
+        $updates = array_map($this->updated(...), $articles);
         $atom = AtomDocument::create($title, $homePageUrl, $feedUrl, $updates === [] ? $now : max($updates));
         foreach ($articles as $article) {
             $this->entry($atom, $article);
@@ -31,7 +31,7 @@ final class AtomFeedBuilder
     /**
      * An article changes after the fetch when the AI enrichment rewrites summary and keywords.
      */
-    public static function updated(Article $article): \DateTimeImmutable
+    private function updated(Article $article): \DateTimeImmutable
     {
         return max($article->getEnrichedAt() ?? $article->getFetchedAt(), $article->getPublishedAt() ?? $article->getFetchedAt());
     }
@@ -44,7 +44,7 @@ final class AtomFeedBuilder
         $atom->text($entry, 'title', $article->getTitle())->setAttribute('type', 'text');
         $atom->link($entry, 'alternate', $article->getUrl());
         $atom->date($entry, 'published', $article->getPublishedAt() ?? $article->getFetchedAt());
-        $atom->date($entry, 'updated', self::updated($article));
+        $atom->date($entry, 'updated', $this->updated($article));
         $atom->text($atom->element($entry, 'author'), 'name', $article->getSource()->getName());
         $atom->text($entry, 'summary', $summary !== '' ? $summary : $article->getTitle())->setAttribute('type', 'text');
 
