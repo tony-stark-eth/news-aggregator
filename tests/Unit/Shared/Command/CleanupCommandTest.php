@@ -59,6 +59,30 @@ final class CleanupCommandTest extends TestCase
         self::assertStringContainsString('Deleted 12 old articles', $tester->getDisplay());
     }
 
+    public function testPrunesStoriesAfterRemovingArticles(): void
+    {
+        $calls = [];
+        $remover = $this->createMock(ExpiredArticleRemoverInterface::class);
+        $remover->expects(self::once())->method('removeFetchedBefore')
+            ->willReturnCallback(static function () use (&$calls): int {
+                $calls[] = 'remove';
+
+                return 0;
+            });
+        $remover->expects(self::once())->method('pruneStories')
+            ->willReturnCallback(static function () use (&$calls): int {
+                $calls[] = 'prune';
+
+                return 4;
+            });
+        $this->expiredArticleRemover = $remover;
+
+        $tester = $this->execute(90, 30);
+
+        self::assertSame(['remove', 'prune'], $calls);
+        self::assertStringContainsString('Deleted 4 stories with fewer than two articles left', $tester->getDisplay());
+    }
+
     public function testDeletesAiCallRecordsOlderThanTheLogRetention(): void
     {
         $repository = $this->createMock(ModelCallRepositoryInterface::class);

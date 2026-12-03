@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Article\Service;
 
 use App\Article\Repository\ArticleRepositoryInterface;
+use App\Article\Repository\StoryClusterRepositoryInterface;
 use App\Shared\Search\Service\ArticleSearchServiceInterface;
 use App\Shared\Service\ExpiredArticleRemoverInterface;
 use Psr\Log\LoggerInterface;
@@ -21,6 +22,7 @@ final readonly class ExpiredArticleRemover implements ExpiredArticleRemoverInter
         private ArticleRepositoryInterface $articleRepository,
         private ArticleSearchServiceInterface $searchService,
         private LoggerInterface $logger,
+        private StoryClusterRepositoryInterface $storyClusterRepository,
     ) {
     }
 
@@ -50,5 +52,10 @@ final readonly class ExpiredArticleRemover implements ExpiredArticleRemoverInter
         } while (\count($ids) === self::BATCH_SIZE);
 
         return $removed;
+    }
+
+    public function pruneStories(): int
+    {
+        return $this->storyClusterRepository->pruneAfterArticleRemoval();
     }
 }

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Article\MessageHandler;
 
+use App\Article\Cluster\StoryArticle;
+use App\Article\Cluster\StoryCandidateSet;
+use App\Article\Cluster\StoryClustererInterface;
 use App\Article\Entity\Article;
 use App\Article\Event\ArticleCreated;
 use App\Article\Message\EnrichArticleMessage;
@@ -57,6 +60,8 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 #[UsesClass(EnrichmentStatus::class)]
 #[UsesClass(FullTextStatus::class)]
 #[UsesClass(Url::class)]
+#[UsesClass(StoryArticle::class)]
+#[UsesClass(StoryCandidateSet::class)]
 final class FetchSourceHandlerTest extends TestCase
 {
     private MockClock $clock;
@@ -583,6 +588,88 @@ final class FetchSourceHandlerTest extends TestCase
         ($handler)(new FetchSourceMessage(1));
     }
 
+    public function testClustersEachStoredArticleBeforeArticleCreated(): void
+    {
+        $order = [];
+        $candidates = new StoryCandidateSet();
+        $clusterer = $this->createMock(StoryClustererInterface::class);
+        $clusterer->expects(self::once())->method('recentCandidates')->willReturn($candidates);
+        $clusterer->expects(self::exactly(2))
+            ->method('cluster')
+            ->willReturnCallback(static function (StoryArticle $article, StoryCandidateSet $set) use (&$order, $candidates): ?int {
+                self::assertSame($candidates, $set);
+                $order[] = 'cluster ' . $article->title;
+
+                return null;
+            });
+        $eventDispatcher = $this->createMock(EventDispatcherInterface::class);
+        $eventDispatcher->expects(self::exactly(2))->method('dispatch')
+            ->willReturnCallback(static function (object $event) use (&$order): object {
+                self::assertInstanceOf(ArticleCreated::class, $event);
+                $order[] = 'created ' . $event->article->getTitle();
+
+                return $event;
+            });
+
+        $handler = $this->createHandler(
+            articleRepository: $this->repositoryAssigningIds(),
+            parser: $this->parserOf('Story A', 'Story B'),
+            eventDispatcher: $eventDispatcher,
+            clusterer: $clusterer,
+        );
+        ($handler)(new FetchSourceMessage(1));
+
+        self::assertSame(['cluster Story A', 'cluster Story B', 'created Story A', 'created Story B'], $order);
+    }
+
+    public function testFailedClusteringIsLoggedAndKeepsTheArticle(): void
+    {
+        $clusterer = $this->createStub(StoryClustererInterface::class);
+        $clusterer->method('recentCandidates')->willReturn(new StoryCandidateSet());
+        $clusterer->method('cluster')->willThrowException(new \RuntimeException('database gone'));
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('warning')->with(
+            self::stringContains('Story clustering failed'),
+            self::callback(static fn (array $context): bool => $context['id'] === 7 && $context['error'] === 'database gone'),
+        );
+        $eventDispatcher = $this->createMock(EventDispatcherInterface::class);
+        $eventDispatcher->expects(self::once())->method('dispatch');
+
+        $handler = $this->createHandler(
+            articleRepository: $this->repositoryAssigningIds(),
+            parser: $this->parserOf('Story A'),
+            eventDispatcher: $eventDispatcher,
+            logger: $logger,
+            clusterer: $clusterer,
+        );
+        ($handler)(new FetchSourceMessage(1));
+    }
+
+    private function repositoryAssigningIds(): ArticleRepositoryInterface
+    {
+        $nextId = 7;
+        $repository = $this->createStub(ArticleRepositoryInterface::class);
+        $repository->method('isConnectionHealthy')->willReturn(true);
+        $repository->method('save')->willReturnCallback(static function (Article $article) use (&$nextId): void {
+            new \ReflectionProperty(Article::class, 'id')->setValue($article, $nextId++);
+        });
+
+        return $repository;
+    }
+
+    private function parserOf(string ...$titles): FeedParserServiceInterface
+    {
+        $items = [];
+        foreach ($titles as $i => $title) {
+            $items[] = new FeedItem($title, 'https://example.com/story-' . $i, null, null, null);
+        }
+
+        $parser = $this->createStub(FeedParserServiceInterface::class);
+        $parser->method('parse')->willReturn(new FeedItemCollection($items));
+
+        return $parser;
+    }
+
     private function createSource(): Source
     {
         $category = new Category('Tech', 'tech', 10, '#3B82F6');
@@ -602,7 +689,13 @@ final class FetchSourceHandlerTest extends TestCase
         ?LoggerInterface $logger = null,
         bool $fullTextEnabled = true,
         string $apiKey = 'sk-test',
+        ?StoryClustererInterface $clusterer = null,
     ): FetchSourceHandler {
+        if (! $clusterer instanceof StoryClustererInterface) {
+            $clusterer = $this->createStub(StoryClustererInterface::class);
+            $clusterer->method('recentCandidates')->willReturn(new StoryCandidateSet());
+        }
+
         if (! $sourceRepository instanceof SourceRepositoryInterface) {
             $sourceRepository = $this->createStub(SourceRepositoryInterface::class);
             $sourceRepository->method('findById')->willReturn($this->source);
@@ -637,6 +730,7 @@ final class FetchSourceHandlerTest extends TestCase
             $this->clock,
             $logger ?? new NullLogger(),
             new ApiKeyAiAvailability(new AiEndpoint(openRouterApiKey: $apiKey)),
+            $clusterer,
             $fullTextEnabled,
         );
     }

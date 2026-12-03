@@ -43,6 +43,7 @@ final class CleanupCommand extends Command
         // Bookmarked articles are kept regardless of age
         $articleDeleted = $this->expiredArticleRemover->removeFetchedBefore($articleCutoff);
         $io->info(sprintf('Deleted %d old articles.', $articleDeleted));
+        $io->info(sprintf('Deleted %d stories with fewer than two articles left.', $this->expiredArticleRemover->pruneStories()));
 
         $logCutoff = $this->clock->now()->modify(sprintf('-%d days', $retentionLogDays));
 

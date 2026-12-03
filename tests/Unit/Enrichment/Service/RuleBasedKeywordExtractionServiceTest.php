@@ -30,6 +30,15 @@ final class RuleBasedKeywordExtractionServiceTest extends TestCase
         self::assertContains('Deutsche Bank', $keywords);
     }
 
+    public function testDropsPhrasesThatStartWithAStopWord(): void
+    {
+        $keywords = $this->service->extract('The White House confirms Biden visit', null);
+
+        self::assertNotContains('The White House', $keywords);
+        self::assertNotContains('The', $keywords);
+        self::assertContains('Biden', $keywords);
+    }
+
     public function testExtractsSingleProperNouns(): void
     {
         $keywords = $this->service->extract(

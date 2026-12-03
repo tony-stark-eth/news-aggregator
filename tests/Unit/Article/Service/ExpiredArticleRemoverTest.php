@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Article\Service;
 
 use App\Article\Repository\ArticleRepositoryInterface;
+use App\Article\Repository\StoryClusterRepositoryInterface;
 use App\Article\Service\ExpiredArticleRemover;
 use App\Shared\Search\Service\ArticleSearchServiceInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -115,8 +116,23 @@ final class ExpiredArticleRemoverTest extends TestCase
         ], $contexts);
     }
 
-    private function remover(LoggerInterface $logger = new NullLogger()): ExpiredArticleRemover
+    public function testPruneStoriesReturnsTheDeletedStories(): void
     {
-        return new ExpiredArticleRemover($this->articleRepository, $this->searchService, $logger);
+        $stories = $this->createMock(StoryClusterRepositoryInterface::class);
+        $stories->expects(self::once())->method('pruneAfterArticleRemoval')->willReturn(3);
+        $this->articleRepository->expects(self::never())->method('deleteByIds');
+        $this->searchService->expects(self::never())->method('removeBatch');
+
+        self::assertSame(3, $this->remover(stories: $stories)->pruneStories());
+    }
+
+    private function remover(LoggerInterface $logger = new NullLogger(), ?StoryClusterRepositoryInterface $stories = null): ExpiredArticleRemover
+    {
+        return new ExpiredArticleRemover(
+            $this->articleRepository,
+            $this->searchService,
+            $logger,
+            $stories ?? $this->createStub(StoryClusterRepositoryInterface::class),
+        );
     }
 }
