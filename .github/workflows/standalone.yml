@@ -40,7 +40,7 @@ jobs:
     outputs:
       app: ${{ steps.changes.outputs.app }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       # The desktop builds (job app) cost three runners: only for PRs that touch the standalone app itself
       - name: Does the PR touch the standalone app?
@@ -160,7 +160,7 @@ jobs:
       APPIMAGE_EXTRACT_AND_RUN: 1
       NO_STRIP: true
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - uses: actions/download-artifact@v4
         with:
@@ -223,7 +223,7 @@ jobs:
       run:
         working-directory: desktop/standalone/tauri
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - uses: actions/download-artifact@v4
         with:
@@ -275,7 +275,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - uses: actions/download-artifact@v4
         with:
