@@ -4,7 +4,7 @@
     <div class="mb-6 max-w-4xl">
         <h1 class="text-2xl font-bold">API Tokens</h1>
         <p class="text-sm text-base-content mt-1">
-            A token lets a feed reader or a dashboard read your articles as a feed, with your mute rules applied. It can only read; revoke it when you stop using it.
+            A token lets a feed reader, a dashboard or an assistant reach your articles, with your mute rules applied. Feeds only read; an assistant can also bookmark, mark read and manage your alert rules. Revoke a token when you stop using it.
         </p>
     </div>
 
@@ -35,6 +35,24 @@
                 </div>
             </section>
         {% endif %}
+
+        <section class="card bg-base-100 shadow-sm" aria-labelledby="connect-assistant-title" data-connect-assistant>
+            <div class="card-body gap-3">
+                <h2 id="connect-assistant-title" class="text-lg font-semibold">Connect an assistant</h2>
+                <p class="text-sm">
+                    Claude Code, Claude Desktop or another MCP client can then search your articles, read and bookmark them, manage your alert rules and read your digests. It sees what you see, with your mute rules applied.
+                    <a href="https://github.com/tony-stark-eth/news-aggregator#assistants-mcp" class="link" target="_blank" rel="noopener">What it can do</a>
+                </p>
+                <div data-connect-assistant-result>
+                    <button type="button" class="btn btn-primary btn-sm h-11 lg:h-8 min-h-0"
+                            hx-post="{{ path('app_api_tokens_connect_assistant') }}"
+                            hx-headers='{"X-CSRF-Token": "{{ csrf_token('connect_assistant') }}"}'
+                            hx-target="closest [data-connect-assistant-result]"
+                            hx-swap="innerHTML"
+                            data-connect-assistant-create>Create a token and show the setup</button>
+                </div>
+            </div>
+        </section>
 
         <section class="card bg-base-100 shadow-sm" aria-labelledby="api-token-add-title" data-api-token-add>
             <div class="card-body gap-3">

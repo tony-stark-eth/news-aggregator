@@ -71,6 +71,64 @@ final class ApiTokensPageTest extends WebTestCase
         self::assertSame(401, $this->createClientlessFeedRequest($client, '/feeds/articles.json', $token)['status']);
     }
 
+    public function testConnectAnAssistantIssuesAnMcpTokenThatOpensTheServer(): void
+    {
+        [$client, $user] = $this->loggedInClient();
+        $tokens = self::getContainer()->get(ApiTokenRepositoryInterface::class);
+        $before = \count($tokens->findByUser($user));
+
+        $crawler = $client->request('GET', '/api-tokens');
+        self::assertSelectorTextContains('[data-connect-assistant] h2', 'Connect an assistant');
+        $headers = $crawler->filter('[data-connect-assistant-create]')->attr('hx-headers');
+        self::assertIsString($headers);
+        /** @var array{'X-CSRF-Token': string} $decoded */
+        $decoded = json_decode($headers, true, flags: \JSON_THROW_ON_ERROR);
+
+        $client->request('POST', '/api-tokens/connect-assistant', server: [
+            'HTTP_HX_REQUEST' => 'true',
+            'HTTP_X_CSRF_TOKEN' => 'wrong',
+        ]);
+        self::assertResponseStatusCodeSame(403);
+        self::assertCount($before, $tokens->findByUser($user));
+
+        $crawler = $client->request('POST', '/api-tokens/connect-assistant', server: [
+            'HTTP_HX_REQUEST' => 'true',
+            'HTTP_X_CSRF_TOKEN' => $decoded['X-CSRF-Token'],
+        ]);
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString('no-store', (string) $client->getResponse()->headers->get('Cache-Control'));
+        self::assertCount($before + 1, $tokens->findByUser($user));
+        $command = $crawler->filter('[data-connect-assistant-claude-code]')->attr('value');
+        self::assertIsString($command);
+        self::assertSame(1, preg_match('#^claude mcp add --transport http news (\S+/mcp) --header "Authorization: Bearer (na_[0-9a-f]{40})"$#', $command, $match));
+        self::assertSame($match[1], $crawler->filter('[data-connect-assistant-url]')->text());
+        /** @var array{mcpServers: array{news: array{args: list<string>, env: array{NEWS_TOKEN: string}}}} $desktop */
+        $desktop = json_decode($crawler->filter('[data-connect-assistant-claude-desktop]')->text(), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertSame($match[2], $desktop['mcpServers']['news']['env']['NEWS_TOKEN']);
+        self::assertContains($match[1], $desktop['mcpServers']['news']['args']);
+
+        $client->getCookieJar()->clear();
+        $client->request('POST', '/mcp', server: [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_ACCEPT' => 'application/json, text/event-stream',
+            'HTTP_AUTHORIZATION' => 'Bearer ' . $match[2],
+        ], content: json_encode([
+            'jsonrpc' => '2.0',
+            'id' => 1,
+            'method' => 'initialize',
+            'params' => [
+                'protocolVersion' => '2025-06-18',
+                'capabilities' => new \stdClass(),
+                'clientInfo' => [
+                    'name' => 'phpunit',
+                    'version' => '1.0',
+                ],
+            ],
+        ], \JSON_THROW_ON_ERROR));
+        self::assertResponseIsSuccessful();
+        self::assertNotNull($client->getResponse()->headers->get('Mcp-Session-Id'));
+    }
+
     public function testAnEmptyNameOrAForgedFormIssuesNothing(): void
     {
         [$client, $user] = $this->loggedInClient();

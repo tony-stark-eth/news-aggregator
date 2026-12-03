@@ -38,9 +38,12 @@ hybrid search of the chat (`ArticleSearchTool`).
    package 11 step 4. Done as: `recent_alert_matches` returns JSON like the other lists (rule, delivery status, AI
    severity and explanation, the article's brief); `latest_digest` takes an optional digest name and returns the
    digest's Markdown with a heading, the generation time and the link to `/digests/log/{id}`.
-4. **Connect page and docs** — "Connect an assistant" on `/api-tokens`: issues a token named "MCP" and shows the URL
+4. **Connect page and docs** (done) — "Connect an assistant" on `/api-tokens`: issues a token named "MCP" and shows the URL
    and copy-ready snippets once, like the Subscribe menu. A recorded session in `docs/mcp.md`, `PITCH.md` row,
    screenshots.
+   Done as: a card on `/api-tokens` above "New token" (not a dropdown: the page is about tokens), htmx answer with
+   the Claude Code command, the Claude Desktop block and URL/transport/header; the session in `docs/mcp.md` was
+   recorded with curl on the dev stack (no alert rule data in it, they are personal).
 
 ## Out of scope
 

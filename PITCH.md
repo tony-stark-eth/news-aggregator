@@ -89,7 +89,7 @@ Checked on 2026-12-01; details, sources and the claims that could not be confirm
 | Sentiment control | No | No | No | No | No | No | **Slider, AI + rule-based** |
 | Briefing or digest | No | No | Daily Briefing | n/c | Email digests | n/c | **Configurable AI digests** |
 | Outgoing feeds | Add-on (miniflux-ai) | User queries as RSS | Tag feeds | n/c | Output feeds (Pro) | n/c | **Atom and JSON Feed of articles, a category, bookmarks; Atom of alert matches and digests; per-user tokens** |
-| MCP server | No | No | Yes | Yes | n/c | n/c | **No** |
+| MCP server | No | No | Yes | Yes | n/c | n/c | **Yes: search, latest, full text, bookmarks, read marks, alert rules and matches, digests; per-user tokens, setup shown on `/api-tokens`** |
 | Client sync API (Fever, Google Reader) | Yes | Yes | Own apps | n/c | API | n/c | **No** |
 | Real-time UI updates | No | No (WebSub for ingestion) | n/c | n/c | n/c | n/c | **Mercure SSE** |
 | Cost | Free | Free | Free self-hosted; $36–99/yr hosted | Free | €6.67/mo | about $7–13/mo | **Free** |
@@ -98,7 +98,7 @@ Checked on 2026-12-01; details, sources and the claims that could not be confirm
 
 **No longer unique:** free AI enrichment in a self-hosted reader. At least eight open-source projects now ship AI summaries, translation or chat (Oksskolten, zenfeed, Glean, feeds.fun, MrRSS, Krss, self-hosted NewsBlur, FreshRSS extensions), and Readwise Reader, Inoreader and Feedly sell AI summaries.
 
-**Where it lags:** no client sync API (Fever, Google Reader), no MCP server, mute rules without regular expressions or AI-judged rules, and an install heavier than the single-binary readers. Shipped since the comparison: an own or local OpenAI-compatible LLM endpoint, a PWA, keyboard navigation, mute rules and outgoing feeds. The ranked list of what to build next is in section 4.3 of the analysis.
+**Where it lags:** no client sync API (Fever, Google Reader), mute rules without regular expressions or AI-judged rules, and an install heavier than the single-binary readers. Shipped since the comparison: an own or local OpenAI-compatible LLM endpoint, a PWA, keyboard navigation, mute rules, outgoing feeds and an MCP server for assistants. The ranked list of what to build next is in section 4.3 of the analysis.
 
 ## Architecture
 

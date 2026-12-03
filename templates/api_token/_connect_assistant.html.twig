@@ -1,0 +1,29 @@
+{#
+    Answer of ConnectAssistantController, swapped into [data-connect-assistant-result] on /api-tokens. The token inside
+    the configs is shown only this once.
+#}
+<div class="flex flex-col gap-2" data-connect-assistant-issued>
+    <p class="text-sm">Token "{{ name }}" created. Copy a config now; the token in it is shown only this once.</p>
+
+    <label for="connect-assistant-claude-code" class="text-xs font-medium mt-1">Claude Code: run this in a terminal</label>
+    <div class="join w-full">
+        <input id="connect-assistant-claude-code" type="text" readonly value="{{ claudeCode }}"
+               class="input input-bordered input-sm join-item w-full min-w-0 h-11 lg:h-8 font-mono text-xs" data-connect-assistant-claude-code>
+        <button type="button" class="btn btn-sm join-item h-11 lg:h-8 min-h-0" data-copy="connect-assistant-claude-code">Copy</button>
+    </div>
+
+    <label for="connect-assistant-claude-desktop" class="text-xs font-medium mt-1">Claude Desktop: add to <code>claude_desktop_config.json</code> (needs Node.js for <code>npx</code>)</label>
+    <textarea id="connect-assistant-claude-desktop" readonly rows="17" spellcheck="false"
+              class="textarea textarea-bordered w-full font-mono text-xs leading-snug" data-connect-assistant-claude-desktop>{{ claudeDesktop }}</textarea>
+    <button type="button" class="btn btn-sm h-11 lg:h-8 min-h-0 self-start" data-copy="connect-assistant-claude-desktop">Copy</button>
+
+    <p class="text-xs font-medium mt-1">Other MCP clients</p>
+    <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+        <dt class="text-secondary">URL</dt>
+        <dd class="font-mono break-all" data-connect-assistant-url>{{ url }}</dd>
+        <dt class="text-secondary">Transport</dt>
+        <dd>Streamable HTTP</dd>
+        <dt class="text-secondary">Header</dt>
+        <dd class="font-mono break-all">Authorization: Bearer {{ token }}</dd>
+    </dl>
+</div>

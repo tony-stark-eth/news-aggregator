@@ -67,7 +67,7 @@ Want AI summaries, chat and alerts around the clock, for several devices? Run th
 - **Article bookmarks** — save for later, persist per-user, filter dashboard
 - **Mute rules** — hide articles by keyword, source or category from feed, search and unread counts; mute a source or category from the article card (with Undo) and see what your rules hid in the last 7 days
 - **Outgoing feeds** — read your enriched articles (summary, keywords, score and tone) as Atom from any feed reader or as a JSON Feed from a dashboard, all articles, one category or your bookmarks, plus your alert matches and digests as Atom, with a per-user read-only API token; **Subscribe** in the feed toolbar and on the alert and digest pages hands out the URLs of the view you are looking at
-- **Assistants (MCP)** — an MCP server at `/mcp` lets Claude Code, Claude Desktop or any other MCP client search your articles, list the latest ones (by category, unread or bookmarked), read one in full, bookmark or mark articles read, list or create your alert rules, see what your alerts caught and read the newest digest, with the same API token and mute rules as the feeds
+- **Assistants (MCP)** — an MCP server at `/mcp` lets Claude Code, Claude Desktop or any other MCP client search your articles, list the latest ones (by category, unread or bookmarked), read one in full, bookmark or mark articles read, list or create your alert rules, see what your alerts caught and read the newest digest, with the same API token and mute rules as the feeds; **Connect an assistant** on `/api-tokens` shows the setup for Claude Code and Claude Desktop with a new token
 - **Deduplication** across sources (URL, title similarity, content fingerprint)
 - **Feed discovery** — paste the address of a website into the source form; "Check feed" lists the RSS and Atom feeds it links to (or finds at common addresses such as `/feed`)
 - **OPML import and export** — bulk source management with duplicate detection
@@ -481,9 +481,13 @@ Homepage and other dashboards that read RSS or JSON work the same way: a feed UR
 | `recent_alert_matches` | optional `limit` (1–50): your newest alert matches with rule, delivery status, AI severity and explanation, and the article |
 | `latest_digest` | optional `name`: your newest digest as Markdown, with when it was generated and a link to it in the app |
 
-Articles come back as compact JSON: id, title, source, category, published, url, summary, keywords and sentiment (-1 to 1).
+Articles come back as compact JSON: id, title, source, category, published, url, summary, keywords and sentiment (-1 to 1). A recorded session and more on connecting: [docs/mcp.md](docs/mcp.md).
 
-Claude Code:
+The quickest way in: **API tokens** → **Connect an assistant** issues a token named "MCP" and shows, once, the command for Claude Code, the block for Claude Desktop and the URL and header for other clients, with the token filled in.
+
+![Connect an assistant](docs/screenshots/mcp-connect-assistant.png)
+
+By hand, with a token from **New token**: Claude Code:
 
 ```bash
 claude mcp add --transport http news https://news.example/mcp --header "Authorization: Bearer na_…"
