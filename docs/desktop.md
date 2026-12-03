@@ -34,9 +34,11 @@ The application code is the same in both: the standalone app needed no change in
      `tauri/android-emulator.sh`): Rust builds of 10+ minutes, and the emulator needs KVM.
    - Dependabot watches the Cargo crates of both Tauri apps and the Bun packages, the php-wasm runtime included
      (monthly, grouped; the runtime lacks apcu, sodium and pdo_pgsql).
-4. **Update path.** `tauri-plugin-updater` needs a signing key pair and a static update manifest (GitHub Releases
-   would do); the APK needs a release key and a channel (side-loading, F-Droid or Play). Nothing of this is set up:
-   it needs a release decision and keys that only the owner should hold.
+4. **Update path (done, package 12).** A tag `app-v<x.y.z>` publishes a pre-release with the desktop bundles and a
+   release-signed arm64 APK (`.github/workflows/standalone.yml`); the desktop app checks `latest.json` on the release
+   `app-updates` on start (`tauri-plugin-updater`, signed with the updater key) and asks before installing. Android
+   updates by side-loading or Obtainium. Windows and macOS builds are not signed for the operating system (no paid
+   certificates yet): SmartScreen and Gatekeeper warn once. Plan: `docs/todo/package-12-standalone-releases.md`.
 
 ## Security notes
 
