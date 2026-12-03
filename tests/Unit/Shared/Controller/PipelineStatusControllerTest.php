@@ -12,6 +12,8 @@ use App\Shared\AI\Service\ModelQualityTrackerInterface;
 use App\Shared\AI\ValueObject\ModelQualityStatsMap;
 use App\Shared\Controller\PipelineStatusController;
 use App\Shared\Service\QueueDepthServiceInterface;
+use App\Shared\ValueObject\PipelineOverview;
+use App\Shared\ValueObject\PipelineState;
 use App\Source\Repository\SourceRepositoryInterface;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -46,6 +48,7 @@ final class PipelineStatusControllerTest extends TestCase
         $embeddingService->method('getModel')->willReturn('embed-model');
         $embeddingBreaker = $this->createStub(EmbeddingBreakerInterface::class);
         $embeddingBreaker->method('dimensionMismatch')->willReturnMap([['embed-model', 768]]);
+        $embeddingBreaker->method('isPaused')->willReturnMap([['embed-model', true]]);
 
         $this->controller = new PipelineStatusController(
             $this->controllerHelper,
@@ -101,6 +104,13 @@ final class PipelineStatusControllerTest extends TestCase
             'unscored' => 60,
             'waiting' => 40,
         ]);
+        $this->articleRepository->expects(self::once())->method('getPipelineStats')
+            ->with(new \DateTimeImmutable('2026-04-11 12:00:00'))
+            ->willReturn([
+                'pending_fulltext' => 4,
+                'pending_enrichment' => 1,
+                'failed_fulltext' => 2,
+            ]);
         $throughput = new EnrichmentThroughput(24, 48, 12, 300, 900);
         $this->articleRepository->expects(self::once())->method('getEnrichmentThroughput')
             ->with(new \DateTimeImmutable('2026-04-12 12:00:00'), 24)
@@ -128,7 +138,20 @@ final class PipelineStatusControllerTest extends TestCase
                 /** @var array{outdated: int} $embeddingStats */
                 $embeddingStats = $params['embeddingStats'];
 
-                return isset($params['feedStats'], $params['sources'], $params['fullTextStats'], $params['enrichmentStats'], $params['enrichQueueDepth'], $params['modelStats'], $params['embeddingStats'], $params['sentimentStats'], $params['sentimentDistribution'])
+                $overview = $params['overview'];
+                if (! $overview instanceof PipelineOverview) {
+                    return false;
+                }
+                $sentences = array_map(static fn (PipelineState $state): string => $state->sentence, $overview->states);
+
+                return $sentences === [
+                    '1 source is degraded.',
+                    '2 pages could not be fetched in the last 24 hours.',
+                    '3 articles are queued.',
+                    'The model returns 768 dimensions, the column holds 2048.',
+                    '60 articles are not scored yet.',
+                ]
+                    && isset($params['feedStats'], $params['sources'], $params['fullTextStats'], $params['enrichmentStats'], $params['enrichQueueDepth'], $params['modelStats'], $params['embeddingStats'], $params['sentimentStats'], $params['sentimentDistribution'])
                     && $feedStats['total'] === 5
                     && $feedStats['enabled'] === 4
                     && $fullTextStats['successRate'] === 94.1
@@ -186,6 +209,11 @@ final class PipelineStatusControllerTest extends TestCase
             'scored' => 0,
             'unscored' => 0,
             'waiting' => 0,
+        ]);
+        $this->articleRepository->method('getPipelineStats')->willReturn([
+            'pending_fulltext' => 0,
+            'pending_enrichment' => 0,
+            'failed_fulltext' => 0,
         ]);
         $this->articleRepository->method('getEnrichmentThroughput')->willReturn(new EnrichmentThroughput(24, 0, 0, null, null));
         $this->articleRepository->method('getSentimentDistribution')->willReturn([

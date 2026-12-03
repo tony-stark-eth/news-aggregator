@@ -11,6 +11,8 @@ use App\Chat\Service\EmbeddingServiceInterface;
 use App\Shared\AI\Service\ModelQualityTrackerInterface;
 use App\Shared\AI\ValueObject\ModelQualityCategory;
 use App\Shared\Service\QueueDepthServiceInterface;
+use App\Shared\ValueObject\PipelineOverview;
+use App\Shared\ValueObject\PipelineState;
 use App\Source\Repository\SourceRepositoryInterface;
 use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\ControllerHelper;
@@ -37,30 +39,51 @@ final readonly class PipelineStatusController
         $health = $this->sourceRepository->countByHealth();
         $enabled = $this->sourceRepository->countEnabled();
         $total = $this->sourceRepository->countAll();
+        $now = $this->clock->now();
+        $feedStats = [
+            'total' => $total,
+            'enabled' => $enabled,
+            'disabled' => $total - $enabled,
+            'healthy' => $health['healthy'],
+            'degraded' => $health['degraded'],
+            'failing' => $health['failing'],
+        ];
+        $pipelineStats = $this->articleRepository->getPipelineStats($now->modify('-24 hours'));
+        $throughput = $this->articleRepository->getEnrichmentThroughput($now, 24);
+        $enrichQueueDepth = $this->queueDepthService->getEnrichQueueDepth();
+        $embeddingModel = $this->embeddingService->getModel();
+        $dimensionMismatch = $this->embeddingBreaker->dimensionMismatch($embeddingModel);
+        $embeddingStats = $this->articleRepository->getEmbeddingStats($embeddingModel);
+        $sentimentStats = $this->articleRepository->getSentimentStats();
 
         return $this->controller->render('settings/pipelines.html.twig', [
-            'feedStats' => [
-                'total' => $total,
-                'enabled' => $enabled,
-                'disabled' => $total - $enabled,
-                'healthy' => $health['healthy'],
-                'degraded' => $health['degraded'],
-                'failing' => $health['failing'],
-            ],
+            'overview' => new PipelineOverview([
+                PipelineState::feeds($feedStats),
+                PipelineState::fullText($pipelineStats['failed_fulltext'], $pipelineStats['pending_fulltext']),
+                PipelineState::enrichment($enrichQueueDepth, $throughput->total),
+                PipelineState::embeddings(
+                    $embeddingStats,
+                    $dimensionMismatch,
+                    EmbeddingService::DIMENSIONS,
+                    $this->embeddingBreaker->isPaused($embeddingModel),
+                ),
+                PipelineState::sentiment($sentimentStats),
+            ]),
+            'feedStats' => $feedStats,
             'sources' => $this->sourceRepository->findAllOrderedByHealth(),
             'fullTextStats' => $this->buildFullTextStats(),
             'enrichmentStats' => $this->articleRepository->getEnrichmentStats(),
-            'throughput' => $this->articleRepository->getEnrichmentThroughput($this->clock->now(), 24),
-            'enrichQueueDepth' => $this->queueDepthService->getEnrichQueueDepth(),
+            'throughput' => $throughput,
+            'enrichQueueDepth' => $enrichQueueDepth,
             'backgroundQueueDepth' => $this->queueDepthService->getBackgroundQueueDepth(),
             'modelStats' => $this->modelQualityTracker->getStatsByCategory(ModelQualityCategory::Enrichment),
-            'embeddingModel' => $this->embeddingService->getModel(),
-            'embeddingDimensionMismatch' => $this->embeddingBreaker->dimensionMismatch($this->embeddingService->getModel()),
+            'embeddingModel' => $embeddingModel,
+            'embeddingDimensionMismatch' => $dimensionMismatch,
             'embeddingColumnDimensions' => EmbeddingService::DIMENSIONS,
-            'embeddingStats' => $this->articleRepository->getEmbeddingStats($this->embeddingService->getModel()),
-            'sentimentStats' => $this->articleRepository->getSentimentStats(),
+            'embeddingStats' => $embeddingStats,
+            'sentimentStats' => $sentimentStats,
             'sentimentDistribution' => $this->articleRepository->getSentimentDistribution(
-                $this->clock->now()->modify('-7 days'),
+                $now->modify('-7 days'),
             ),
         ]);
     }
