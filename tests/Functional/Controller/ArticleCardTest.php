@@ -110,6 +110,8 @@ final class ArticleCardTest extends WebTestCase
         self::assertCount(1, $badge);
         self::assertSame((string) $cluster->getId(), $badge->attr('data-card-cluster'));
         self::assertSame('3 sources', $this->squish($badge->text()));
+        self::assertSame('/stories/' . (int) $cluster->getId(), $badge->attr('href'));
+        self::assertNotNull($badge->attr('data-story-open'));
         self::assertCount(0, $crawler->filter(sprintf('[data-article-card][data-article-id="%d"] [data-card-cluster]', (int) $single->getId())));
     }
 

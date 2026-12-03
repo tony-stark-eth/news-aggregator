@@ -205,6 +205,37 @@ briefing must work fully without an API key.
    - unit tests for the comparison
    - functional tests for the page and the read cascade
    - screenshots in desktop, mobile, light and dark
+
+   **Done as:** `StoryController` (`/stories/{id}`, 404 for an unknown id) and `MarkStoryReadController`
+   (`POST /stories/{id}/read`, CSRF `mark_story_read`) render through `StoryResponder`: the page
+   (`story/show.html.twig`) or, for a script (`X-Requested-With`, `Vary` set), only `story/_story.html.twig`.
+   `CoverageComparisonInterface`, `RuleBasedCoverageComparison` and the value objects `StoryCoverage`,
+   `CoverageMember`, `SentimentSpread` sit in `App\Article\Cluster\`, not in Enrichment: the controller is in Article,
+   and `LayerDependencyTest` forbids Article → Enrichment; step 5's `AiCoverageComparison` can still live in
+   Enrichment and decorate the interface. `ArticleRepository::findStoryMembers($clusterId, $mutedFor)` orders by
+   `COALESCE(published_at, fetched_at)` (a `HIDDEN` select, plain DQL); the comparison sorts again, so it does not
+   rely on the caller. Choices the plan left open:
+   - Offsets round down: "first", "+0 min" … "+59 min", "+1 h" … "+47 h", then days.
+   - "Stresses" compares keywords lower-cased, in the first display language (the translation's keywords when there
+     are any), and is empty when no other visible member has keywords (else every keyword would "stand out").
+   - "Same text as" names the source of the earliest visible member with the same fingerprint; a muted wire source
+     leaves its copies unmarked.
+   - The header's first report and "Updated" come from the visible members (the story's own times when all are
+     hidden); the "N hidden by your mute rules" note links to `/mute-rules`.
+   - Read cascade: `mark-as-read.ts` adds `?story=1` when a story's article is opened (reader, title or "Original"
+     link, `v`), not for the 2-second dwell; `ReadStateController` then calls `StoryReadMarkerInterface`
+     (`App\User\Service`, entities rather than one `INSERT … SELECT`, because the mute rules are DQL). The page's
+     members carry `data-article-id`/`data-story-id` and the card's `data-lang-*` parts, but not
+     `[data-article-card]`, so j/k and the dwell timer skip them.
+   - The badge is a link (`data-story-open`, 44px hit area below lg around the 24px chip); `article-reader.ts`
+     shows the story in `#reader-pane` from 1280px (`data-reader-story`, Esc closes it), else it is a page. `s`
+     opens the story of the current card (row in the shortcuts dialog).
+   - A member's "Read" opens the reader inline below it (`assets/ts/story-page.ts`), also in the pane; "Mark story
+     read" posts in the background, swaps the story and fires `story:read`, so the feed's card turns read too.
+   - No table, so no `MobileLayoutTest` rows; the route maps to Feed in `NavigationExtension`.
+
+   Known UX gap, not changed (ranking needs an owner decision): a story's card stays at its first member's place in
+   the feed, later coverage does not lift it; the story page at least says "Updated".
 4. **Embedding refinement** — `StoryClusterRefiner` in `GenerateEmbeddingHandler` (PHP cosine, join and detach rules,
    only the configured model), `app:cluster-articles` also uses vectors.
    Tests:

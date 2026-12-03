@@ -39,7 +39,8 @@
 }
 
 /* Inline the card already shows source and title above the reader */
-.article-content-area [data-reader-header] {
+.article-content-area [data-reader-header],
+[data-story-member-content] [data-reader-header] {
     display: none;
 }
 

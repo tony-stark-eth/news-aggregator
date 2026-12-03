@@ -26,7 +26,8 @@ function getPreference(): string {
 }
 
 function applyLanguage(lang: string): void {
-  const cards = document.querySelectorAll<HTMLElement>("[data-article-card]");
+  // Cards and the members of a story page (templates/story/_story.html.twig) carry the same data-lang-* parts
+  const cards = document.querySelectorAll<HTMLElement>("[data-article-card], [data-story-member]");
 
   for (const card of cards) {
     const translationsRaw = card.dataset["translations"];

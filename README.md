@@ -61,7 +61,7 @@ Want AI summaries, chat and alerts around the clock, for several devices? Run th
 - **Sentiment scoring** — AI-extracted sentiment (-1.0 to +1.0) at zero extra cost, with rule-based keyword fallback
 - **Mood control** — labelled range (-10 to +10) in the feed toolbar re-ranks articles by tone; extreme values filter the opposite tone; chat tone adapts
 - **Reader** — article cards with tone and score chips; full text in a reader pane next to the feed from 1280px (inline below), keys `j` / `k` / `o` / `Esc`
-- **Keyboard shortcuts** — `?` lists them all; `/` search, `g` then `f` / `u` / `s` / `a` / `o` / `p` for Feed, Unread, Saved, Ask, Sources, Pipeline; `b` bookmarks and `v` opens the original of the current article
+- **Keyboard shortcuts** — `?` lists them all; `/` search, `g` then `f` / `u` / `s` / `a` / `o` / `p` for Feed, Unread, Saved, Ask, Sources, Pipeline; `b` bookmarks, `v` opens the original and `s` the story of the current article
 - **Article scoring & ranking** based on recency, source reliability, and category weights
 - **Score explanation tooltip** — hover to see scoring breakdown
 - **Article bookmarks** — save for later, persist per-user, filter dashboard
@@ -69,7 +69,7 @@ Want AI summaries, chat and alerts around the clock, for several devices? Run th
 - **Outgoing feeds** — read your enriched articles (summary, keywords, score and tone) as Atom from any feed reader or as a JSON Feed from a dashboard, all articles, one category or your bookmarks, plus your alert matches and digests as Atom, with a per-user read-only API token; **Subscribe** in the feed toolbar and on the alert and digest pages hands out the URLs of the view you are looking at
 - **Assistants (MCP)** — an MCP server at `/mcp` lets Claude Code, Claude Desktop or any other MCP client search your articles, list the latest ones (by category, unread or bookmarked), read one in full, bookmark or mark articles read, list or create your alert rules, see what your alerts caught and read the newest digest, with the same API token and mute rules as the feeds; **Connect an assistant** on `/api-tokens` shows the setup for Claude Code and Claude Desktop with a new token
 - **Reader apps (Fever and Google Reader API)** — read and sync in Reeder, Unread, Fiery Feeds, ReadKit or Read You (Fever) or in NetNewsWire, Capy Reader, FeedMe or NewsFlash (Google Reader API at `/greader`): sources and categories, with read state and bookmarks synced both ways (mark read, unread and starred in the app), the AI summary on top of each article and your mute rules applied; **Reader apps** on `/api-tokens` shows both server URLs, user name and password
-- **Story clusters** — articles of different sources about the same event become one story: the feed shows one card with an "N sources" badge, unread counts and digests count stories, all without AI
+- **Story clusters** — articles of different sources about the same event become one story: the feed shows one card with an "N sources" badge, unread counts and digests count stories; the story page compares the coverage (timeline, tone spread, wire copy, what each source stresses) and reading one article marks the story read, all without AI
 - **Deduplication** of reposts (URL, and within a source title similarity and content fingerprint); the same item from another source is kept and joins its story
 - **Feed discovery** — paste the address of a website into the source form; "Check feed" lists the RSS and Atom feeds it links to (or finds at common addresses such as `/feed`)
 - **OPML import and export** — bulk source management with duplicate detection
@@ -413,7 +413,13 @@ When several sources report the same event, the feed shows one card for the stor
 
 The rules prefer a missed story to a wrong one. They compare words, so headlines in different languages or with very different wording stay apart; vectors will join those in a later step.
 
+The **N sources** badge opens the story page (on a wide screen in the reader pane next to the feed; key `s` on the current card). It lists the articles in the order they were reported, each with its source, the time since the first report ("first", "+40 min", "+2 h"), its tone, the headline in your display language with the original when it was translated, and the summary. "Same text as" marks wire copy, and "Stresses" shows the keywords no other article of the story has. The header names the sources, the first report, the last update and the spread of the tone (lowest, mean, highest). Articles your mute rules hide stay hidden; the page says how many. All of this works without AI.
+
+Opening one article of a story (the reader, the headline or the original) marks every article of the story you can see as read, so the story does not come back under **Unread** with another source's card. Scrolling past a card marks only that card. **Mark story read** on the story page does the same for the whole story. Reader apps and assistants (Fever, Google Reader API, MCP) still mark single items.
+
 ![A story card with the N sources badge](docs/screenshots/story-cluster-badge.png)
+
+![The story page: every source with time, tone, headline and what only it mentions](docs/screenshots/story-page.png)
 
 ## Outgoing Feeds and API Tokens
 

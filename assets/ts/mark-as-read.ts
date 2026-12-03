@@ -1,8 +1,15 @@
+/**
+ * Read state of the feed. A card counts as read after 2 s in view, when its reader opens (article:opened) or when
+ * its link is followed. Opening an article of a story (a card with the "N sources" badge, or a member on the story
+ * page) marks every member of the story the user can see (`?story=1`, ReadStateController); scrolling past does not.
+ */
 const DWELL_TIME_MS = 2000;
 const VISIBILITY_THRESHOLD = 0.5;
+const READABLE = '[data-article-card], [data-story-member]';
 
-function markAsRead(articleId: string, card: Element): void {
-    void fetch(`/articles/${articleId}/read`, {
+function markAsRead(articleId: string, card: Element, storyId: string | null = null): void {
+    const query = storyId === null ? '' : '?story=1';
+    void fetch(`/articles/${articleId}/read${query}`, {
         method: 'POST',
         headers: {
             'X-Requested-With': 'XMLHttpRequest',
@@ -10,6 +17,9 @@ function markAsRead(articleId: string, card: Element): void {
     });
 
     applyReadStyle(card);
+    if (storyId !== null) {
+        applyStoryReadStyle(storyId);
+    }
 }
 
 function applyReadStyle(card: Element): void {
@@ -21,28 +31,52 @@ function isAlreadyRead(card: Element): boolean {
     return card.classList.contains('article-read');
 }
 
-// --- Opening the article (link) or its reader (article-reader.ts) ---
+/** The story of a card (its badge) or of a member of the story page. */
+function storyOf(card: HTMLElement): string | null {
+    return card.dataset.storyId
+        ?? card.querySelector<HTMLElement>('[data-card-cluster]')?.dataset.cardCluster
+        ?? null;
+}
+
+/** Every card and story member of the story on the page. */
+function applyStoryReadStyle(storyId: string): void {
+    const id = CSS.escape(storyId);
+    for (const badge of document.querySelectorAll<HTMLElement>(`[data-card-cluster="${id}"]`)) {
+        const card = badge.closest('[data-article-card]');
+        if (card) {
+            applyReadStyle(card);
+        }
+    }
+    for (const member of document.querySelectorAll(`[data-story-member][data-story-id="${id}"]`)) {
+        applyReadStyle(member);
+    }
+}
+
+// --- Opening the article (link) or its reader (article-reader.ts, story-page.ts) ---
 
 document.addEventListener('article:opened', (event: Event) => {
     const card = event.target as HTMLElement;
     const articleId = card.dataset.articleId;
-    if (articleId && !isAlreadyRead(card)) {
-        markAsRead(articleId, card);
+    const storyId = storyOf(card);
+    // A read card of a story may still have unread members
+    if (articleId && (storyId !== null || !isAlreadyRead(card))) {
+        markAsRead(articleId, card, storyId);
     }
 });
-
 
 document.addEventListener('click', (event: Event) => {
     const target = event.target as HTMLElement;
     const link = target.closest<HTMLAnchorElement>('.article-link');
-    if (link) {
-        const articleId = link.dataset.articleId;
-        const card = link.closest<HTMLElement>('[data-article-card]');
-        if (articleId && card) {
-            markAsRead(articleId, card);
-        }
+    const card = link?.closest<HTMLElement>(READABLE);
+    if (link?.dataset.articleId && card) {
+        markAsRead(link.dataset.articleId, card, storyOf(card));
     }
 });
+
+// "Mark story read" on the story page (story-page.ts)
+document.addEventListener('story:read', ((event: CustomEvent<{ storyId: string }>) => {
+    applyStoryReadStyle(event.detail.storyId);
+}) as EventListener);
 
 // --- Scroll-based auto-mark with dwell timer ---
 

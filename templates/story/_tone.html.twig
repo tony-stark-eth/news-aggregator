@@ -1,0 +1,16 @@
+{#
+    Tone chip of the story page, the same as the article card's (article_tone()). Expects: value (?float); optional:
+    neutral (bool, also show weak tone as a quiet "Neutral" chip; the sentiment spread uses it).
+#}
+{% set tone = article_tone(value) %}
+{% if tone %}
+    <span class="inline-flex items-center gap-1 h-6 px-2 rounded-full border text-xs font-medium whitespace-nowrap {{ tone.positive ? 'border-success text-success' : 'border-warning text-warning' }}"
+          title="Tone, from −1 (tense) to +1 (upbeat)" data-story-tone>
+        {{ tone.label }} <span class="font-mono">{{ tone.value }}</span>
+    </span>
+{% elseif neutral|default(false) and value is not null %}
+    <span class="inline-flex items-center gap-1 h-6 px-2 rounded-full border border-base-300 text-xs text-secondary whitespace-nowrap"
+          title="Tone, from −1 (tense) to +1 (upbeat)" data-story-tone>
+        Neutral <span class="font-mono text-base-content">{{ ('%+.1f'|format(value))|replace({'-': '−'}) }}</span>
+    </span>
+{% endif %}
