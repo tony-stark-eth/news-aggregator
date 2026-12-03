@@ -28,8 +28,9 @@ on:
 # Releases (docs/todo/package-12-standalone-releases.md): the version comes from the tag, the desktop bundles carry
 # updater signatures (TAURI_SIGNING_PRIVATE_KEY), the APK is signed with the release keystore (ANDROID_KEYSTORE).
 # Windows and macOS builds stay unsigned for the operating system (no paid certificates).
+# Not SIGN: linuxdeploy's AppImage plugin GPG-signs whenever SIGN is set, even to false
 env:
-  SIGN: ${{ startsWith(github.ref, 'refs/tags/app-v') || inputs.sign == true }}
+  RELEASE_SIGN: ${{ startsWith(github.ref, 'refs/tags/app-v') || inputs.sign == true }}
 
 jobs:
   smoke:
@@ -196,11 +197,11 @@ jobs:
       # bundler wants plugins.updater (public key, endpoint) for that even before the app has the updater plugin
       - name: Build the bundles
         env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ env.SIGN == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ env.SIGN == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ env.RELEASE_SIGN == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ env.RELEASE_SIGN == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
         run: >-
           bunx tauri build --bundles ${{ matrix.bundles }} ${{ matrix.flags }}
-          ${{ env.SIGN == 'true' && '--config src-tauri/tauri.release.conf.json' || '' }}
+          ${{ env.RELEASE_SIGN == 'true' && '--config src-tauri/tauri.release.conf.json' || '' }}
 
       - name: Start the app (login page within 3 minutes)
         run: bash ci-smoke.sh src-tauri/target/release/news-aggregator-standalone
