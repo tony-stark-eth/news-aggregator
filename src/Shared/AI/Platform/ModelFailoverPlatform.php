@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Shared\AI\Platform;
 
+use App\Shared\AI\Service\ModelCallRecorderInterface;
 use App\Shared\Service\QueueDepthServiceInterface;
+use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Symfony\AI\Platform\Exception\RateLimitExceededException;
@@ -12,6 +14,7 @@ use Symfony\AI\Platform\Model;
 use Symfony\AI\Platform\ModelCatalog\ModelCatalogInterface;
 use Symfony\AI\Platform\PlatformInterface;
 use Symfony\AI\Platform\Result\DeferredResult;
+use Symfony\Component\Clock\NativeClock;
 
 /**
  * A PlatformInterface decorator that tries multiple models in sequence
@@ -53,6 +56,7 @@ final readonly class ModelFailoverPlatform implements PlatformInterface
      * @param ?ModelCooldownInterface $cooldown Skips rate-limited models across requests and processes
      * @param string $primaryModel When set, replaces the model the caller asks for: an own endpoint (AiEndpoint)
      *                             does not know OpenRouter's model names
+     * @param ?ModelCallRecorderInterface $callRecorder Records the duration of each call per model (/stats/ai)
      */
     public function __construct(
         private PlatformInterface $innerPlatform,
@@ -64,6 +68,8 @@ final readonly class ModelFailoverPlatform implements PlatformInterface
         private int $queueSkipFreeThreshold = 50,
         private ?ModelCooldownInterface $cooldown = null,
         private string $primaryModel = '',
+        private ?ModelCallRecorderInterface $callRecorder = null,
+        private ClockInterface $clock = new NativeClock(),
     ) {
         if ($this->paidFallbackModel !== '') {
             $fallbackModels[] = $this->paidFallbackModel;
@@ -89,16 +95,7 @@ final readonly class ModelFailoverPlatform implements PlatformInterface
             }
 
             try {
-                $result = $this->innerPlatform->invoke($candidateModel, $input, $options);
-                // Force eager evaluation — DeferredResult throws when the result is read, not on invoke().
-                // getResult() and not asText(): a tool call is a valid answer, not a failure.
-                $result->getResult();
-
-                // Capture the actual model used (OpenRouter resolves openrouter/free to a real model)
-                $actualModel = $result->getRawResult()->getData()['model'] ?? $candidateModel;
-                $result->getMetadata()->add('actual_model', $actualModel);
-
-                return $result;
+                return $this->attempt($candidateModel, $input, $options);
             } catch (\Throwable $e) {
                 $lastException = $e;
                 $freeTierLimited = $this->recordFailure($candidateModel, $e) || $freeTierLimited;
@@ -111,6 +108,45 @@ final readonly class ModelFailoverPlatform implements PlatformInterface
     public function getModelCatalog(): ModelCatalogInterface
     {
         return $this->innerPlatform->getModelCatalog();
+    }
+
+    /**
+     * One call to one model, recorded with its duration
+     *
+     * @param non-empty-string $model
+     * @param array<mixed>|string|object $input
+     * @param array<string, mixed> $options
+     */
+    private function attempt(string $model, object|array|string $input, array $options): DeferredResult
+    {
+        $startedAt = $this->clock->now();
+        try {
+            $result = $this->innerPlatform->invoke($model, $input, $options);
+            // Force eager evaluation — DeferredResult throws when the result is read, not on invoke().
+            // getResult() and not asText(): a tool call is a valid answer, not a failure.
+            $result->getResult();
+        } catch (\Throwable $e) {
+            $this->recordCall($model, $startedAt, false);
+
+            throw $e;
+        }
+
+        // Capture the actual model used (OpenRouter resolves openrouter/free to a real model)
+        $actualModel = $result->getRawResult()->getData()['model'] ?? $model;
+        $result->getMetadata()->add('actual_model', $actualModel);
+        $this->recordCall(\is_string($actualModel) && $actualModel !== '' ? $actualModel : $model, $startedAt, true);
+
+        return $result;
+    }
+
+    private function recordCall(string $model, \DateTimeImmutable $startedAt, bool $succeeded): void
+    {
+        $this->callRecorder?->record($model, $this->milliseconds($this->clock->now()) - $this->milliseconds($startedAt), $succeeded);
+    }
+
+    private function milliseconds(\DateTimeImmutable $time): int
+    {
+        return $time->getTimestamp() * 1000 + intdiv((int) $time->format('u'), 1000);
     }
 
     /**

@@ -34,6 +34,37 @@
         </div>
     </div>
 
+    <h2 class="text-xl font-bold mb-1">Call Durations</h2>
+    <p class="text-sm text-secondary mb-4">Completion calls of enrichment, alerts and digests in the last {{ callHours }} hours. Durations count answered calls only.</p>
+    {% if callStats is empty %}
+        <div class="alert alert-info mb-6">No AI calls in the last {{ callHours }} hours.</div>
+    {% else %}
+        <div class="overflow-x-auto mb-8" data-call-durations>
+            <table class="table table-stack">
+                <thead>
+                    <tr>
+                        <th>Model</th>
+                        <th class="text-right">Calls</th>
+                        <th class="text-right">Failed</th>
+                        <th class="text-right">Median</th>
+                        <th class="text-right">90th percentile</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for stat in callStats %}
+                        <tr>
+                            <td data-cell="primary" class="font-mono text-sm break-all">{{ stat.model }}</td>
+                            <td data-label="Calls" class="text-right tabular-nums">{{ stat.calls }}</td>
+                            <td data-label="Failed" class="text-right tabular-nums {{ stat.failed > 0 ? 'text-warning' : '' }}">{{ stat.failed }}</td>
+                            <td data-label="Median" class="text-right tabular-nums">{{ _self.duration_ms(stat.medianMs) }}</td>
+                            <td data-label="90th percentile" class="text-right tabular-nums">{{ _self.duration_ms(stat.p90Ms) }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% endif %}
+
     {{ _self.stats_table('Enrichment', enrichmentStats) }}
     {{ _self.stats_table('Chat', chatStats) }}
     {{ _self.stats_table('Embedding', embeddingStats) }}
@@ -84,3 +115,5 @@
         </div>
     {% endif %}
 {% endmacro %}
+
+{% macro duration_ms(ms) %}{% if ms is null %}–{% elseif ms < 1000 %}{{ ms }} ms{% else %}{{ (ms / 1000)|number_format(1) }} s{% endif %}{% endmacro %}
