@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Notification\Controller;
 
 use App\Notification\Entity\AlertRule;
+use App\Notification\Exception\InvalidAlertRuleException;
 use App\Notification\Repository\AlertRuleRepositoryInterface;
-use App\Notification\ValueObject\AlertRuleType;
-use App\Notification\ValueObject\AlertUrgency;
+use App\Notification\ValueObject\AlertRuleInput;
 use App\User\Entity\User;
 use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\ControllerHelper;
@@ -55,61 +55,21 @@ final readonly class CreateAlertRuleController
             return new RedirectResponse($this->urlGenerator->generate('app_alerts_new'));
         }
 
-        $name = trim((string) $request->request->get('name'));
-        $typeValue = (string) $request->request->get('type');
-        $keywordsRaw = trim((string) $request->request->get('keywords'));
-        $urgencyValue = (string) $request->request->get('urgency');
-        $contextPrompt = trim((string) $request->request->get('context_prompt'));
-        $severityThreshold = (int) $request->request->get('severity_threshold', 5);
-        $cooldownMinutes = (int) $request->request->get('cooldown_minutes', 60);
-
-        if ($name === '') {
-            $this->controller->addFlash('error', 'Name is required.');
+        try {
+            $input = AlertRuleInput::fromForm($request->request);
+        } catch (InvalidAlertRuleException $exception) {
+            $this->controller->addFlash('error', $exception->getMessage());
 
             return new RedirectResponse($this->urlGenerator->generate('app_alerts_new'));
         }
 
-        $type = AlertRuleType::tryFrom($typeValue);
-        if ($type === null) {
-            $this->controller->addFlash('error', 'Invalid alert type.');
-
-            return new RedirectResponse($this->urlGenerator->generate('app_alerts_new'));
-        }
-
-        $urgency = AlertUrgency::tryFrom($urgencyValue) ?? AlertUrgency::Medium;
-        $keywords = $this->parseKeywords($keywordsRaw);
-
-        $rule = new AlertRule($name, $type, $user, $this->clock->now());
-        $rule->setKeywords($keywords);
-        $rule->setUrgency($urgency);
-        $rule->setSeverityThreshold($severityThreshold);
-        $rule->setCooldownMinutes($cooldownMinutes);
-
-        if ($contextPrompt !== '') {
-            $rule->setContextPrompt($contextPrompt);
-        }
+        $rule = new AlertRule($input->name, $input->type, $user, $this->clock->now());
+        $input->applyTo($rule);
 
         $this->alertRuleRepository->save($rule, flush: true);
 
         $this->controller->addFlash('success', 'Alert rule created.');
 
         return new RedirectResponse($this->urlGenerator->generate('app_alerts'));
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function parseKeywords(string $raw): array
-    {
-        if ($raw === '') {
-            return [];
-        }
-
-        return array_values(
-            array_filter(
-                array_map(trim(...), explode(',', $raw)),
-                static fn (string $k): bool => $k !== '',
-            ),
-        );
     }
 }

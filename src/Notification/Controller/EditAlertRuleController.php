@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Notification\Controller;
 
 use App\Notification\Entity\AlertRule;
+use App\Notification\Exception\InvalidAlertRuleException;
 use App\Notification\Repository\AlertRuleRepositoryInterface;
-use App\Notification\ValueObject\AlertRuleType;
-use App\Notification\ValueObject\AlertUrgency;
+use App\Notification\ValueObject\AlertRuleInput;
 use App\User\Entity\User;
 use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\ControllerHelper;
@@ -67,41 +67,17 @@ final readonly class EditAlertRuleController
             ]));
         }
 
-        $name = trim((string) $request->request->get('name'));
-        $typeValue = (string) $request->request->get('type');
-        $keywordsRaw = trim((string) $request->request->get('keywords'));
-        $urgencyValue = (string) $request->request->get('urgency');
-        $contextPrompt = trim((string) $request->request->get('context_prompt'));
-        $severityThreshold = (int) $request->request->get('severity_threshold', 5);
-        $cooldownMinutes = (int) $request->request->get('cooldown_minutes', 60);
-
-        if ($name === '') {
-            $this->controller->addFlash('error', 'Name is required.');
+        try {
+            $input = AlertRuleInput::fromForm($request->request);
+        } catch (InvalidAlertRuleException $exception) {
+            $this->controller->addFlash('error', $exception->getMessage());
 
             return new RedirectResponse($this->urlGenerator->generate('app_alerts_edit', [
                 'id' => $id,
             ]));
         }
 
-        $type = AlertRuleType::tryFrom($typeValue);
-        if ($type === null) {
-            $this->controller->addFlash('error', 'Invalid alert type.');
-
-            return new RedirectResponse($this->urlGenerator->generate('app_alerts_edit', [
-                'id' => $id,
-            ]));
-        }
-
-        $urgency = AlertUrgency::tryFrom($urgencyValue) ?? AlertUrgency::Medium;
-        $keywords = $this->parseKeywords($keywordsRaw);
-
-        $rule->setName($name);
-        $rule->setType($type);
-        $rule->setKeywords($keywords);
-        $rule->setUrgency($urgency);
-        $rule->setSeverityThreshold($severityThreshold);
-        $rule->setCooldownMinutes($cooldownMinutes);
-        $rule->setContextPrompt($contextPrompt !== '' ? $contextPrompt : null);
+        $input->applyTo($rule);
         $rule->setUpdatedAt($this->clock->now());
 
         $this->alertRuleRepository->save($rule, flush: true);
@@ -109,22 +85,5 @@ final readonly class EditAlertRuleController
         $this->controller->addFlash('success', 'Alert rule updated.');
 
         return new RedirectResponse($this->urlGenerator->generate('app_alerts'));
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function parseKeywords(string $raw): array
-    {
-        if ($raw === '') {
-            return [];
-        }
-
-        return array_values(
-            array_filter(
-                array_map(trim(...), explode(',', $raw)),
-                static fn (string $k): bool => $k !== '',
-            ),
-        );
     }
 }

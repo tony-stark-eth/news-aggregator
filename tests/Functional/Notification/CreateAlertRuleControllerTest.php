@@ -62,6 +62,31 @@ final class CreateAlertRuleControllerTest extends WebTestCase
         self::assertSelectorTextContains('body', 'Invalid CSRF token.');
     }
 
+    public function testASeverityAboveTenIsRefusedWithTheMessage(): void
+    {
+        $client = self::createClient();
+        $user = $this->getOrCreateUser();
+        $client->loginUser($user);
+
+        $crawler = $client->request('GET', '/alerts/new');
+        $name = 'Too severe ' . uniqid();
+        $client->request('POST', '/alerts/new', [
+            '_token' => $crawler->filter('input[name="_token"]')->attr('value') ?? '',
+            'name' => $name,
+            'type' => 'both',
+            'keywords' => 'foo',
+            'urgency' => 'medium',
+            'severity_threshold' => 11,
+            'cooldown_minutes' => 60,
+        ]);
+
+        self::assertResponseRedirects('/alerts/new');
+        self::assertNull(self::getContainer()->get(AlertRuleRepositoryInterface::class)->findByNameAndUser($name, $user));
+
+        $client->followRedirect();
+        self::assertSelectorTextContains('body', 'The minimum severity must be between 1 and 10.');
+    }
+
     private function getOrCreateUser(): User
     {
         $repository = self::getContainer()->get(UserRepositoryInterface::class);

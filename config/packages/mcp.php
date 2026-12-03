@@ -15,7 +15,9 @@ return static function (ContainerConfigurator $container): void {
                 'description' => 'The articles of a self-hosted News Aggregator: search, latest, full text.',
                 'instructions' => 'Tools over the user\'s news feeds. Use search_articles for topics and events, '
                     . 'latest_articles for what is new (optionally one category, unread or bookmarked only) and '
-                    . 'get_article with an id from either for the full text. Cite articles by title and url.',
+                    . 'get_article with an id from either for the full text. Cite articles by title and url. '
+                    . 'bookmark_article and mark_read change the user\'s own state; list_alert_rules and '
+                    . 'create_alert_rule manage their alerts (keywords first, optionally an AI severity check).',
                 'registry' => ['App\\Mcp\\'],
                 'http' => [
                     'path' => '/mcp',

@@ -27,8 +27,13 @@ hybrid search of the chat (`ArticleSearchTool`).
    nothing). Integration test that calls each tool over HTTP with a token (initialize, tools/list, tools/call) and
    gets 401 without one. README section "Assistants (MCP)" with the config for Claude Code
    (`claude mcp add --transport http`) and Claude Desktop.
-2. **Write tools** — `bookmark_article`, `mark_read`, `list_alert_rules`, `create_alert_rule` (keyword rules; AI
+2. **Write tools** (done) — `bookmark_article`, `mark_read`, `list_alert_rules`, `create_alert_rule` (keyword rules; AI
    rules with the same validation as the form). Tests for ownership (another user's article state, rule ids).
+   Done as: `bookmark_article` sets a state (`bookmarked=false` removes) instead of toggling, so a retry changes
+   nothing; `mark_read` takes up to 50 ids; `create_alert_rule` requires keywords (a rule without them never matches)
+   and refuses a duplicate name of the same user. `AlertRuleInput` now validates the form too (severity 1–10,
+   cooldown ≥ 1, which the server did not check before). The web pages `/alerts` still list every user's rules (the
+   whole app is admin only); the tools stay with the caller's own.
 3. **Alerts and digests** — `recent_alert_matches` and `latest_digest` (Markdown), the same data as the Atom feeds of
    package 11 step 4.
 4. **Connect page and docs** — "Connect an assistant" on `/api-tokens`: issues a token named "MCP" and shows the URL
