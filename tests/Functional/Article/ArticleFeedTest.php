@@ -53,6 +53,10 @@ final class ArticleFeedTest extends WebTestCase
             $users->save($user, flush: true);
         }
 
+        // access_control requires ROLE_ADMIN; a user created by another test may lack it
+        $user->setRoles(['ROLE_ADMIN']);
+        $users->save($user, flush: true);
+
         $this->user = $user;
         $issued = ApiToken::issue($user, 'Atom test', new \DateTimeImmutable());
         self::getContainer()->get(ApiTokenRepositoryInterface::class)->save($issued->apiToken, flush: true);
