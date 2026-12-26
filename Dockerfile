@@ -112,7 +112,7 @@ CMD [ "frankenphp", "run", "--config", "/etc/frankenphp/Caddyfile", "--watch" ]
 # Compiles the TypeScript modules and the stylesheet. assets/js/ and assets/styles/tailwind.css are
 # build output and not in the repository; without assets/js/ every "./js/*.js" import of assets/app.js
 # fails in the browser, without tailwind.css the page has no styles at all.
-FROM oven/bun:1.4-slim AS assets_builder
+FROM oven/bun:1.5-slim AS assets_builder
 
 WORKDIR /app
 
