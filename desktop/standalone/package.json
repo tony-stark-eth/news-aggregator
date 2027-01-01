@@ -2,11 +2,11 @@
   "name": "news-aggregator-standalone-spike",
   "version": "0.0.0",
   "dependencies": {
-    "@php-wasm/node": "3.1.67",
-    "@php-wasm/universal": "3.1.67",
-    "@php-wasm/web": "3.1.67",
+    "@php-wasm/node": "3.1.73",
+    "@php-wasm/universal": "3.1.73",
+    "@php-wasm/web": "3.1.73",
     "@tauri-apps/api": "^2",
-    "fflate": "^0.8.2"
+    "fflate": "^0.8.4"
   },
   "private": true,
   "scripts": {
