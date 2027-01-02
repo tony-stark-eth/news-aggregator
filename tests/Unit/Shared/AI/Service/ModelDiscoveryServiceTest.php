@@ -1155,5 +1155,4 @@ final class ModelDiscoveryServiceTest extends TestCase
         $item->expiresAfter(172_800);
         $cache->save($item);
     }
-
 }

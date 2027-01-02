@@ -124,7 +124,7 @@
         "symfony/css-selector": "8.2.*",
         "symfony/maker-bundle": "^1.68",
         "symfony/panther": "^2.4",
-        "symplify/easy-coding-standard": "^13.3.25",
+        "symplify/easy-coding-standard": "^13.4.3",
         "tomasvotruba/cognitive-complexity": "^1.3",
         "tomasvotruba/type-coverage": "^2.5.1",
         "voku/phpstan-rules": "^3.7"
